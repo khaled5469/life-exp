@@ -134,7 +134,8 @@ button.full{width:100%}
   background:transparent;border:0;color:var(--text);padding:0;text-align:left
 }
 .profile-button strong{display:block;font-size:15px}
-.profile-button small{color:var(--muted)}
+.profile-name-label{display:flex;align-items:center;min-height:54px}
+.profile-name-label strong{line-height:1.25;overflow-wrap:anywhere}
 
 /* DASHBOARD CARDS - UNCHANGED */
 .card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -543,6 +544,18 @@ body{padding-bottom:82px}
 <!-- PROFILE EDITOR -->
 <section id="profileScreen" class="screen">
 <div class="container" style="max-width:600px">
+  <div class="topbar">
+    <div class="profile-button">
+      <div class="avatar" id="profileHeaderAvatar">👨🏻</div>
+      <span class="profile-name-label"><strong id="profileHeaderName">My Profile</strong></span>
+    </div>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Switch theme" title="Change theme">
+      <span class="theme-icon-wrap">
+        <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
+        <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2m-17.07 7.07 1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+      </span>
+    </button>
+  </div>
   <button class="secondary back-button" onclick="backFromEditor()">← Back</button>
   <div class="panel">
     <h1 id="editorTitle">Create Your Profile</h1>
@@ -565,6 +578,7 @@ body{padding-bottom:82px}
     <div class="field"><label>My Goals</label><textarea id="profileGoals" placeholder="What do you want to achieve?"></textarea></div>
     <div class="field"><label>My Achievements</label><textarea id="profileAchievements" placeholder="Your milestones and achievements..."></textarea></div>
     <button class="primary full" onclick="saveProfile()">Save Profile</button>
+    <button type="button" id="profileSignOutButton" class="danger full hidden" style="margin-top:12px" onclick="logout()">Sign Out</button>
   </div>
 </div>
 </section>
@@ -620,7 +634,7 @@ body{padding-bottom:82px}
   <div class="topbar">
     <div class="profile-button">
       <div class="avatar" id="dashAvatar">👨🏻</div>
-      <span><strong id="dashName">My Profile</strong><small>Your account</small></span>
+      <span class="profile-name-label"><strong id="dashName">My Profile</strong></span>
     </div>
     <div class="row">
       <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Switch to light mode" title="Change theme">
@@ -632,10 +646,7 @@ body{padding-bottom:82px}
           </svg>
         </span>
       </button>
-      <button class="icon-button signout" onclick="logout()" aria-label="Sign out" title="Sign out">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-      </button>
-    </div>
+     </div>
   </div>
   <div class="panel">
     <p class="small">YOUR JOURNEY</p><h1>Build a better you.</h1>
@@ -950,6 +961,8 @@ function showProfileSetup(){
   editorReturn="setup";
   document.getElementById("editorTitle").textContent="Create Your Profile";
   loadEditor();
+  updateIdentityHeaders();
+  document.getElementById("profileSignOutButton").classList.add("hidden");
   showScreen("profileScreen");
 }
 function editProfile(){
@@ -957,6 +970,8 @@ function editProfile(){
   editorReturn="profile";
   document.getElementById("editorTitle").textContent="Edit Your Profile";
   loadEditor();
+  updateIdentityHeaders();
+  document.getElementById("profileSignOutButton").classList.remove("hidden");
   showScreen("profileScreen");
 }
 function loadEditor(){
@@ -1391,20 +1406,31 @@ function changeCover(){
 }
 
 /* DASHBOARD AND THEME */
-function showDashboard(){
+function updateIdentityHeaders(){
   const p=getProfile();
-  document.getElementById("dashName").textContent=p.name||"My Profile";
-  document.getElementById("dashAvatar").textContent=avatarEmoji(p.avatar);
+  const name=p.name||"My Profile";
+  const avatar=avatarEmoji(p.avatar);
+  const dashName=document.getElementById("dashName");
+  const dashAvatar=document.getElementById("dashAvatar");
+  const profileName=document.getElementById("profileHeaderName");
+  const profileAvatar=document.getElementById("profileHeaderAvatar");
+  if(dashName)dashName.textContent=name;
+  if(dashAvatar)dashAvatar.textContent=avatar;
+  if(profileName)profileName.textContent=name;
+  if(profileAvatar)profileAvatar.textContent=avatar;
+}
+function showDashboard(){
+  updateIdentityHeaders();
   renderCustomCards();
   showScreen("dashboardScreen");
 }
 function updateThemeIcon(){
   const isLight=document.body.classList.contains("light");
-  const toggle=document.getElementById("themeToggle");
-  if(!toggle)return;
   const label=isLight?"Switch to dark mode":"Switch to light mode";
-  toggle.setAttribute("aria-label",label);
-  toggle.setAttribute("title",label);
+  document.querySelectorAll(".theme-toggle").forEach(toggle=>{
+    toggle.setAttribute("aria-label",label);
+    toggle.setAttribute("title",label);
+  });
 }
 function updateThemeColor(){
   const light=document.body.classList.contains("light");
