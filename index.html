@@ -119,8 +119,14 @@ button.full{width:100%}
 .dashboard-card h3{margin-bottom:7px}
 .dashboard-card p{font-size:12px;margin:0}
 .dashboard-card{cursor:pointer;user-select:none}
-.dashboard-card.custom-dragging{opacity:.45;transform:scale(.97);outline:2px dashed var(--accent)}
-.dashboard-card.custom-drop-target{outline:2px solid var(--accent);outline-offset:3px}
+.dashboard-card.custom-dragging{opacity:.3}
+#customCards.custom-drag-active .dashboard-card{opacity:.3}
+.dashboard-card.dashboard-drag-preview{
+  position:fixed!important;z-index:99999!important;pointer-events:none!important;
+  opacity:1!important;transform:scale(1.04) rotate(2deg)!important;
+  animation:none!important;box-shadow:0 18px 45px #0009;
+  border:2px solid var(--accent);cursor:grabbing
+}
 .dashboard-card .dashboard-card-tools{display:none;position:absolute;top:9px;right:9px;gap:7px}
 .dashboard-card .dashboard-card-tools button{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:9px;background:var(--panel2);color:var(--text);padding:6px}
 .dashboard-card .dashboard-card-tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -1415,23 +1421,59 @@ function saveDashboardCardOrder(){
   cards.sort((a,b)=>ids.indexOf(String(a.id))-ids.indexOf(String(b.id)));localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
 }
 function beginDashboardCardDrag(event,el){
-  if(!dashboardCustomizing||event.target.closest("button"))return;
+  if(!dashboardCustomizing||event.target.closest("button")||dashboardDragState)return;
   if(event.button!==undefined&&event.button!==0)return;
-  event.preventDefault();dashboardDragState=el;el.classList.add("custom-dragging");
-  try{el.setPointerCapture(event.pointerId)}catch(e){}
+  event.preventDefault();
+  const rect=el.getBoundingClientRect();
+  const preview=el.cloneNode(true);
+  preview.classList.add("dashboard-drag-preview");
+  preview.classList.remove("custom-dragging");
+  const previewTools=preview.querySelector(".dashboard-card-tools");
+  if(previewTools)previewTools.remove();
+  preview.style.width=rect.width+"px";
+  preview.style.height=rect.height+"px";
+  preview.style.left=rect.left+"px";
+  preview.style.top=rect.top+"px";
+  document.body.appendChild(preview);
+  dashboardDragState={
+    card:el,preview,pointerId:event.pointerId,
+    offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top,
+    startX:event.clientX,startY:event.clientY,moved:false
+  };
+  document.getElementById("customCards").classList.add("drag-active");
 }
 function moveDashboardCardDrag(event){
-  if(!dashboardDragState)return;
-  const under=document.elementFromPoint(event.clientX,event.clientY),target=under?under.closest("#customCards .dashboard-card"):null;
-  document.querySelectorAll("#customCards .dashboard-card").forEach(el=>el.classList.remove("custom-drop-target"));
-  if(target&&target!==dashboardDragState){target.classList.add("custom-drop-target");const r=target.getBoundingClientRect();target.parentNode.insertBefore(dashboardDragState,event.clientY<r.top+r.height/2?target:target.nextSibling)}
+  const state=dashboardDragState;
+  if(!state||event.pointerId!==state.pointerId)return;
+  event.preventDefault();
+  if(Math.hypot(event.clientX-state.startX,event.clientY-state.startY)>5)state.moved=true;
+  state.preview.style.left=(event.clientX-state.offsetX)+"px";
+  state.preview.style.top=(event.clientY-state.offsetY)+"px";
 }
-function finishDashboardCardDrag(){
-  if(!dashboardDragState)return;dashboardDragState.classList.remove("custom-dragging");
-  document.querySelectorAll("#customCards .dashboard-card").forEach(el=>el.classList.remove("custom-drop-target"));
-  dashboardDragState=null;saveDashboardCardOrder();
+function finishDashboardCardDrag(event){
+  const state=dashboardDragState;
+  if(!state||event.pointerId!==state.pointerId)return;
+  const host=document.getElementById("customCards");
+  const elements=document.elementsFromPoint(event.clientX,event.clientY);
+  const target=elements
+    .map(node=>node.closest&&node.closest("#customCards .dashboard-card"))
+    .find(card=>card&&card!==state.card);
+  if(state.moved&&target){
+    const cards=Array.from(host.children);
+    const from=cards.indexOf(state.card),to=cards.indexOf(target);
+    if(from!==-1&&to!==-1){
+      const reordered=cards.slice();
+      reordered[from]=target;
+      reordered[to]=state.card;
+      reordered.forEach(card=>host.appendChild(card));
+      saveDashboardCardOrder();
+    }
+  }
+  state.preview.remove();
+  host.classList.remove("drag-active");
+  dashboardDragState=null;
 }
-document.addEventListener("pointermove",moveDashboardCardDrag,{passive:true});
+document.addEventListener("pointermove",moveDashboardCardDrag,{passive:false});
 document.addEventListener("pointerup",finishDashboardCardDrag);
 document.addEventListener("pointercancel",finishDashboardCardDrag);
 function openAddCard(){
