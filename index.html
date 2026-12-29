@@ -513,8 +513,52 @@ body{padding-bottom:82px}
 </div>
 </section>
 
-<!-- PROFILE EDITOR -->
+<!-- PROFILE VIEW -->
 <section id="profileScreen" class="screen">
+<div class="container" style="max-width:600px">
+  <div class="topbar">
+    <div class="profile-button">
+      <div class="avatar" id="profileHeaderAvatar">👨🏻</div>
+      <span class="profile-name-label"><strong id="profileHeaderName">My Profile</strong></span>
+    </div>
+    <div class="row" style="gap:2px">
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Switch theme" title="Change theme">
+        <span class="theme-icon-wrap">
+          <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
+          <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2m-17.07 7.07 1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+        </span>
+      </button>
+      <button type="button" class="icon-button" onclick="editProfile()" aria-label="Profile settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.09-.02a1.7 1.7 0 0 0-1.72.5l-.06.06h-3.4l-.04-.08a1.7 1.7 0 0 0-1.52-1.02 1.7 1.7 0 0 0-1.53 1.02l-.04.08H6.3l-.06-.06a1.7 1.7 0 0 0-1.72-.5l-.09.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 3.13 15l-.08-.04v-3.4l.08-.04a1.7 1.7 0 0 0 .34-1.88l-.06-.06 1.7-2.94.09.02a1.7 1.7 0 0 0 1.72-.5l.06-.06h3.4l.04.08a1.7 1.7 0 0 0 1.52 1.02 1.7 1.7 0 0 0 1.53-1.02l.04-.08h3.4l.06.06a1.7 1.7 0 0 0 1.72.5l.09-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 20.87 11l.08.04v3.4z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="panel" style="padding:0;overflow:hidden">
+    <div class="profile-cover" id="profileCover"></div>
+    <div class="profile-identity">
+      <div class="profile-avatar-wrap"><div class="big-avatar" id="viewAvatar">👨🏻</div></div>
+      <h1 class="profile-name" id="viewName">My Profile</h1>
+      <p class="profile-headline" id="viewHeadline"></p>
+      <p class="profile-location" id="viewLocation"></p>
+      <div class="profile-stats">
+        <div class="profile-stat"><span class="profile-stat-label">Height</span><span class="profile-stat-value" id="viewHeight">—</span></div>
+        <div class="profile-stat"><span class="profile-stat-label">Weight</span><span class="profile-stat-value" id="viewWeight">—</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="section-heading" style="margin-top:22px">
+    <h2>About &amp; Life Cards</h2>
+    <button type="button" class="icon-button" onclick="openAddProfileCard()" aria-label="Add profile card" title="Add card">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+  <div id="profileGrid" class="profile-grid"></div>
+  <p id="emptyProfileCards" class="empty hidden">No profile cards yet. Tap + to add your first card.</p>
+</div>
+</section>
+
+<!-- PROFILE EDITOR -->
+<section id="profileEditorScreen" class="screen">
 <div class="container" style="max-width:600px">
   <div class="topbar">
     <div class="profile-button">
@@ -528,7 +572,6 @@ body{padding-bottom:82px}
       </span>
     </button>
   </div>
-  <button class="secondary back-button" onclick="backFromEditor()">← Back</button>
   <div class="panel">
     <h1 id="editorTitle">Create Your Profile</h1>
     <p>Tell us a little about yourself.</p>
@@ -849,9 +892,9 @@ function updateBottomNavigation(screenId){
   const nav=document.getElementById("bottomNav");
   if(!nav)return;
   const loggedIn=localStorage.getItem(KEY_LOGIN)==="true";
-  const show=loggedIn&&screenId!=="loginScreen"&&!(screenId==="profileScreen"&&editorReturn==="setup");
+  const show=loggedIn&&screenId!=="loginScreen"&&!((screenId==="profileScreen"||screenId==="profileEditorScreen")&&editorReturn==="setup");
   nav.classList.toggle("hidden",!show);
-  const profileActive=screenId==="profileScreen"&&editorReturn==="profile";
+  const profileActive=(screenId==="profileScreen"||screenId==="profileEditorScreen")&&editorReturn==="profile";
   const dashboard=document.getElementById("navDashboard");
   const profile=document.getElementById("navProfile");
   dashboard.classList.toggle("active",!profileActive);
@@ -861,7 +904,7 @@ function updateBottomNavigation(screenId){
 }
 function openProfileTab(){
   if(localStorage.getItem(KEY_LOGIN)!=="true")return;
-  editProfile();
+  showProfilePage();
 }
 
 /* LOGIN AND REGISTRATION */
@@ -924,6 +967,12 @@ function showProfileSetup(){
   loadEditor();
   updateIdentityHeaders();
   document.getElementById("profileSignOutButton").classList.add("hidden");
+  showScreen("profileEditorScreen");
+}
+function showProfilePage(){
+  editorReturn="profile";
+  updateIdentityHeaders();
+  renderProfile();
   showScreen("profileScreen");
 }
 function editProfile(){
@@ -932,7 +981,7 @@ function editProfile(){
   loadEditor();
   updateIdentityHeaders();
   document.getElementById("profileSignOutButton").classList.remove("hidden");
-  showScreen("profileScreen");
+  showScreen("profileEditorScreen");
 }
 function loadEditor(){
   const p=getProfile();
@@ -968,11 +1017,11 @@ function saveProfile(){
   };
   saveProfileData(p);
   if(editorReturn==="setup")showDashboard();
-  else showDashboard();
+  else showProfilePage();
 }
 function backFromEditor(){
   if(editorReturn==="setup")logout();
-  else showDashboard();
+  else showProfilePage();
 }
 function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
 
@@ -994,7 +1043,7 @@ function addProfileCard(){
   const id="profile_"+Date.now()+"_"+Math.floor(Math.random()*100000);
   cards.push({id,title,content,memo,cols:2,rows:2,size:2});
   saveProfileCards(cards);
-  showDashboard();
+  showProfilePage();
 }
 
 /* FULL PROFILE CARD DETAILS */
