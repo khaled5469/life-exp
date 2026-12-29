@@ -250,17 +250,9 @@ body{padding-bottom:82px}
 @media(min-width:700px){.bottom-nav{padding-left:calc((100% - 500px)/2);padding-right:calc((100% - 500px)/2)}}
 
 @media(max-width:480px){
-  .profile-grid{gap:7px;grid-auto-rows:66px}
-  .profile-card{padding:7px;gap:4px}
   .profile-stat{padding:10px}
   .profile-stat-value{font-size:16px}
   .card-edit-dialog{padding:17px}
-  .profile-card-delete{width:25px;height:25px;top:-10px;left:-9px}
-  .profile-card-edit{width:24px;height:24px;top:-9px;right:-8px}
-  .profile-card-resize{width:27px;height:27px;right:-7px;bottom:-7px}
-}
-@media(prefers-reduced-motion:reduce){
-  .profile-grid.editing .profile-card{animation:none}
 }
 </style>
 </head>
@@ -516,7 +508,7 @@ let dragState=null;
 let editingProfileCardId=null;
 let profileCardResizeObserver=null;
 
-const defaultProfile=const defaultProfile={
+const defaultProfile={
   name:"My Profile",headline:"",bio:"",location:"Malaysia",
   height:"",weight:"",interests:"",goals:"",achievements:"",
   avatar:"male",columns:5,cardOrder:[],cardSizes:{}
@@ -537,22 +529,13 @@ function saveProfileData(p){
   p.columns=5;
   localStorage.setItem(KEY_PROFILE,JSON.stringify(p));
 }
-function getProfileCards(){
-  try{
-    const cards=JSON.parse(localStorage.getItem(KEY_PROFILE_CARDS)||"[]");
-    return Array.isArray(cards)?cards:[];
-  }catch(e){return []}
-}
-function saveProfileCards(cards){
-  localStorage.setItem(KEY_PROFILE_CARDS,JSON.stringify(cards));
-}
 function getCards(){
   try{
     const cards=JSON.parse(localStorage.getItem(KEY_CARDS)||"[]");
     return Array.isArray(cards)?cards:[];
   }catch(e){return []}
 }
-/* NAVIGATION *//* NAVIGATION */
+/* NAVIGATION */
 function showScreen(id){
   const target=document.getElementById(id);
   if(!target){
