@@ -498,35 +498,25 @@ const KEY_PROFILE="life_exp_profile_data";
 const KEY_CARDS="life_exp_custom_cards";
 const KEY_LOGIN="life_exp_logged_in";
 const KEY_THEME="life_exp_theme";
-const KEY_CUSTOMIZE_TIP_SEEN="life_exp_customize_tip_seen";
 
 let selectedAvatar="male";
 let editorReturn="dashboard";
 let coverColour=0;
-let layoutEditing=false;
-let dragState=null;
-let editingProfileCardId=null;
-let profileCardResizeObserver=null;
 
 const defaultProfile={
   name:"My Profile",headline:"",bio:"",location:"Malaysia",
   height:"",weight:"",interests:"",goals:"",achievements:"",
-  avatar:"male",columns:5,cardOrder:[],cardSizes:{}
+  avatar:"male"
 };
 
 /* STORAGE */
 function getProfile(){
   try{
     const saved=JSON.parse(localStorage.getItem(KEY_PROFILE)||"{}");
-    return {
-      ...defaultProfile,...saved,columns:5,
-      cardOrder:Array.isArray(saved.cardOrder)?saved.cardOrder:[],
-      cardSizes:saved.cardSizes||{}
-    };
+    return {...defaultProfile,...saved};
   }catch(e){return {...defaultProfile}}
 }
 function saveProfileData(p){
-  p.columns=5;
   localStorage.setItem(KEY_PROFILE,JSON.stringify(p));
 }
 function getCards(){
