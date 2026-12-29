@@ -124,6 +124,22 @@ button.full{width:100%}
   border-radius:7px;padding:5px 8px
 }
 
+
+/* DASHBOARD DELETE CONFIRMATION POPUP */
+.dashboard-delete-overlay{
+  position:fixed;inset:0;z-index:1200;background:#000b;
+  display:flex;align-items:center;justify-content:center;padding:20px
+}
+.dashboard-delete-dialog{
+  width:min(100%,360px);background:var(--panel);color:var(--text);
+  border:1px solid var(--border);border-radius:18px;padding:22px;
+  box-shadow:0 18px 55px #0008;text-align:center
+}
+.dashboard-delete-dialog h2{margin:0 0 9px}
+.dashboard-delete-dialog p{font-size:13px;margin:0 0 20px}
+.dashboard-delete-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dashboard-delete-actions button{width:100%}
+
 /* PROFILE HEADER */
 .profile-cover{
   height:165px;width:100%;position:relative;
@@ -621,6 +637,21 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
   </div>
 </div>
 </section>
+
+
+<!-- DASHBOARD CARD DELETE CONFIRMATION -->
+<div id="dashboardDeleteOverlay" class="dashboard-delete-overlay hidden"
+     role="dialog" aria-modal="true" aria-labelledby="dashboardDeleteTitle"
+     onclick="handleDashboardDeleteBackdrop(event)">
+  <div class="dashboard-delete-dialog">
+    <h2 id="dashboardDeleteTitle">Delete this card?</h2>
+    <p>This card will be permanently removed from your dashboard.</p>
+    <div class="dashboard-delete-actions">
+      <button type="button" class="secondary" onclick="cancelDashboardCardDelete()">Cancel</button>
+      <button type="button" class="danger" onclick="confirmDashboardCardDelete()">Delete</button>
+    </div>
+  </div>
+</div>
 
 <!-- CUSTOMIZE INSTRUCTIONS -->
 <div id="customizeTip" class="tip-overlay hidden" role="dialog" aria-modal="true">
@@ -1313,11 +1344,31 @@ function addCustomCard(){
   localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
   showDashboard();
 }
+let pendingDashboardCardDeleteId=null;
+
 function deleteCustomCard(id){
-  if(!confirm("Delete this dashboard card?"))return;
-  const cards=getCards().filter(card=>card.id!==id);
+  pendingDashboardCardDeleteId=id;
+  const popup=document.getElementById("dashboardDeleteOverlay");
+  popup.classList.remove("hidden");
+  document.body.style.overflow="hidden";
+  const cancel=popup.querySelector("button");
+  if(cancel)cancel.focus();
+}
+function cancelDashboardCardDelete(){
+  pendingDashboardCardDeleteId=null;
+  document.getElementById("dashboardDeleteOverlay").classList.add("hidden");
+  document.body.style.overflow="";
+}
+function confirmDashboardCardDelete(){
+  if(pendingDashboardCardDeleteId===null)return;
+  const id=pendingDashboardCardDeleteId;
+  const cards=getCards().filter(card=>String(card.id)!==String(id));
   localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
+  cancelDashboardCardDelete();
   renderCustomCards();
+}
+function handleDashboardDeleteBackdrop(event){
+  if(event.target.id==="dashboardDeleteOverlay")cancelDashboardCardDelete();
 }
 function renderCustomCards(){
   const host=document.getElementById("customCards");
@@ -1344,6 +1395,11 @@ function renderCustomCards(){
 /* CLOSE CARD EDITOR WITH ESCAPE */
 document.addEventListener("keydown",event=>{
   if(event.key!=="Escape")return;
+  const dashboardDelete=document.getElementById("dashboardDeleteOverlay");
+  if(dashboardDelete&&!dashboardDelete.classList.contains("hidden")){
+    cancelDashboardCardDelete();
+    return;
+  }
   if(!document.getElementById("cardEditOverlay").classList.contains("hidden")){
     closeEditProfileCard();
   }else if(!document.getElementById("cardReadOverlay").classList.contains("hidden")){
