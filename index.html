@@ -121,7 +121,7 @@ button.full{width:100%}
 .dashboard-card p{font-size:12px;margin:0}
 .dashboard-card{cursor:pointer;user-select:none}
 .dashboard-card.custom-dragging{opacity:.3}
-#customCards.custom-drag-active .dashboard-card{opacity:.3}
+#customCards.custom-drag-active .dashboard-card,#customCardsProfile.custom-drag-active .dashboard-card{opacity:.3}
 .dashboard-card.dashboard-drag-preview{
   position:fixed!important;z-index:99999!important;pointer-events:none!important;
   opacity:1!important;transform:scale(1.04) rotate(2deg)!important;
@@ -131,12 +131,12 @@ button.full{width:100%}
 .dashboard-card .dashboard-card-tools{display:none;position:absolute;top:9px;right:9px;gap:7px}
 .dashboard-card .dashboard-card-tools button{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:9px;background:var(--panel2);color:var(--text);padding:6px}
 .dashboard-card .dashboard-card-tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#customCards.customizing .dashboard-card{border-color:var(--accent);cursor:grab;touch-action:none;animation:dashboardJiggle .22s ease-in-out infinite alternate}
-#customCards.customizing .dashboard-card:nth-child(even){animation-delay:.1s}
-#customCards.customizing .dashboard-card .dashboard-card-tools{display:flex}
-#customCards.customizing .dashboard-card .card-icon{padding-right:75px}
+#customCards.customizing .dashboard-card,#customCardsProfile.customizing .dashboard-card{border-color:var(--accent);cursor:grab;touch-action:none;animation:dashboardJiggle .22s ease-in-out infinite alternate}
+#customCards.customizing .dashboard-card:nth-child(even),#customCardsProfile.customizing .dashboard-card:nth-child(even){animation-delay:.1s}
+#customCards.customizing .dashboard-card .dashboard-card-tools,#customCardsProfile.customizing .dashboard-card .dashboard-card-tools{display:flex}
+#customCards.customizing .dashboard-card .card-icon,#customCardsProfile.customizing .dashboard-card .card-icon{padding-right:75px}
 @keyframes dashboardJiggle{from{transform:rotate(-.35deg)}to{transform:rotate(.35deg)}}
-#customCards.customizing .dashboard-card.custom-dragging{animation:none;cursor:grabbing;z-index:10}
+#customCards.customizing .dashboard-card.custom-dragging,#customCardsProfile.customizing .dashboard-card.custom-dragging{animation:none;cursor:grabbing;z-index:10}
 .dashboard-toolbar{display:flex;align-items:center;gap:8px}
 .dashboard-toolbar .icon-button{
   width:32px;height:32px;padding:4px;
@@ -496,6 +496,7 @@ body{padding-bottom:82px}
 const KEY_ACCOUNT="life_exp_account";
 const KEY_PROFILE="life_exp_profile_data";
 const KEY_CARDS="life_exp_custom_cards";
+const KEY_PROFILE_CARDS="life_exp_profile_custom_cards";
 const KEY_LOGIN="life_exp_logged_in";
 const KEY_THEME="life_exp_theme";
 
@@ -519,11 +520,20 @@ function getProfile(){
 function saveProfileData(p){
   localStorage.setItem(KEY_PROFILE,JSON.stringify(p));
 }
-function getCards(){
+function getCards(scope="dashboard"){
+  const key=scope==="profile"?KEY_PROFILE_CARDS:KEY_CARDS;
   try{
-    const cards=JSON.parse(localStorage.getItem(KEY_CARDS)||"[]");
+    const cards=JSON.parse(localStorage.getItem(key)||"[]");
     return Array.isArray(cards)?cards:[];
   }catch(e){return []}
+}
+function saveCards(cards,scope="dashboard"){
+  const key=scope==="profile"?KEY_PROFILE_CARDS:KEY_CARDS;
+  localStorage.setItem(key,JSON.stringify(cards));
+}
+function initializeProfileCards(){
+  if(localStorage.getItem(KEY_PROFILE_CARDS)!==null)return;
+  saveCards(getCards("dashboard"),"profile");
 }
 /* NAVIGATION */
 function showScreen(id){
@@ -688,6 +698,7 @@ function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
 /* ADD PROFILE CARDS */
 function renderProfile(){
   updateIdentityHeaders();
+  initializeProfileCards();
   renderCustomCards();
 }
 
@@ -737,9 +748,9 @@ function loadTheme(){
 }
 
 /* DASHBOARD CARD MANAGEMENT */
-let dashboardCustomizing=false,editingDashboardCardId=null,dashboardDragState=null;
-function openSection(name){
-  const card=getCards().find(item=>item.title===name);if(!card)return;
+let dashboardCustomizing=false,editingDashboardCardId=null,editingDashboardCardScope="dashboard",dashboardDragState=null;
+function openSection(name,scope="dashboard"){
+  const card=getCards(scope).find(item=>item.title===name);if(!card)return;
   document.getElementById("dashboardDetailIcon").textContent=card.icon||"⭐";
   document.getElementById("dashboardDetailTitle").textContent=card.title||"Untitled";
   document.getElementById("dashboardDetailDescription").textContent=card.description||"Your personal tracker.";
@@ -756,9 +767,10 @@ function toggleDashboardCustomize(){
   });
   renderCustomCards();
 }
-function openDashboardCardEdit(id){
-  const c=getCards().find(x=>String(x.id)===String(id));if(!c)return;
+function openDashboardCardEdit(id,scope="dashboard"){
+  const c=getCards(scope).find(x=>String(x.id)===String(id));if(!c)return;
   editingDashboardCardId=id;
+  editingDashboardCardScope=scope;
   document.getElementById("dashboardEditIcon").value=c.icon||"";
   document.getElementById("dashboardEditTitle").value=c.title||"";
   document.getElementById("dashboardEditDescription").value=c.description||"";
@@ -768,14 +780,15 @@ function closeDashboardCardEdit(){document.getElementById("dashboardEditOverlay"
 function saveDashboardCardEdit(){
   if(editingDashboardCardId===null)return;
   const title=document.getElementById("dashboardEditTitle").value.trim();if(!title){alert("Please enter a card name.");return}
-  const cards=getCards(),c=cards.find(x=>String(x.id)===String(editingDashboardCardId));if(!c)return;
+  const cards=getCards(editingDashboardCardScope),c=cards.find(x=>String(x.id)===String(editingDashboardCardId));if(!c)return;
   c.icon=document.getElementById("dashboardEditIcon").value.trim()||"⭐";c.title=title;c.description=document.getElementById("dashboardEditDescription").value.trim();
-  localStorage.setItem(KEY_CARDS,JSON.stringify(cards));closeDashboardCardEdit();renderCustomCards();
+  saveCards(cards,editingDashboardCardScope);closeDashboardCardEdit();renderCustomCards();
 }
 function saveDashboardCardOrder(host){
-  const ids=Array.from(host.children).map(el=>el.dataset.cardId),cards=getCards();
+  const scope=host.id==="customCardsProfile"?"profile":"dashboard";
+  const ids=Array.from(host.children).map(el=>el.dataset.cardId),cards=getCards(scope);
   cards.sort((a,b)=>ids.indexOf(String(a.id))-ids.indexOf(String(b.id)));
-  localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
+  saveCards(cards,scope);
 }
 function beginDashboardCardDrag(event,el){
   if(!dashboardCustomizing||event.target.closest("button")||dashboardDragState)return;
@@ -851,17 +864,19 @@ function addCustomCard(){
   const title=document.getElementById("cardTitle").value.trim();
   const description=document.getElementById("cardDescription").value.trim();
   if(!title)return alert("Please enter a card title.");
-  const cards=getCards();
+  const scope=cardReturnScreen==="profile"?"profile":"dashboard";
+  const cards=getCards(scope);
   cards.push({id:Date.now(),icon,title,description});
-  localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
+  saveCards(cards,scope);
   renderCustomCards();
   if(cardReturnScreen==="profile")showProfilePage();
   else showDashboard();
 }
-let pendingDashboardCardDeleteId=null;
+let pendingDashboardCardDeleteId=null,pendingDashboardCardDeleteScope="dashboard";
 
-function deleteCustomCard(id){
+function deleteCustomCard(id,scope="dashboard"){
   pendingDashboardCardDeleteId=id;
+  pendingDashboardCardDeleteScope=scope;
   const popup=document.getElementById("dashboardDeleteOverlay");
   popup.classList.remove("hidden");
   document.body.style.overflow="hidden";
@@ -876,8 +891,8 @@ function cancelDashboardCardDelete(){
 function confirmDashboardCardDelete(){
   if(pendingDashboardCardDeleteId===null)return;
   const id=pendingDashboardCardDeleteId;
-  const cards=getCards().filter(card=>String(card.id)!==String(id));
-  localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
+  const cards=getCards(pendingDashboardCardDeleteScope).filter(card=>String(card.id)!==String(id));
+  saveCards(cards,pendingDashboardCardDeleteScope);
   cancelDashboardCardDelete();
   renderCustomCards();
 }
@@ -885,10 +900,13 @@ function handleDashboardDeleteBackdrop(event){
   if(event.target.id==="dashboardDeleteOverlay")cancelDashboardCardDelete();
 }
 function renderCustomCards(){
-  const cards=getCards();
-  ["customCards","customCardsProfile"].forEach(hostId=>{
+  [
+    {hostId:"customCards",scope:"dashboard"},
+    {hostId:"customCardsProfile",scope:"profile"}
+  ].forEach(({hostId,scope})=>{
     const host=document.getElementById(hostId);
     if(!host)return;
+    const cards=getCards(scope);
     host.innerHTML="";
     host.classList.toggle("customizing",dashboardCustomizing);
     cards.forEach(card=>{
@@ -900,19 +918,19 @@ function renderCustomCards(){
       const edit=document.createElement("button");edit.type="button";edit.title="Edit card";edit.setAttribute("aria-label","Edit card");
       edit.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
       edit.addEventListener("pointerdown",e=>e.stopPropagation());
-      edit.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openDashboardCardEdit(card.id)});
+      edit.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openDashboardCardEdit(card.id,scope)});
       const remove=document.createElement("button");remove.type="button";remove.title="Delete card";remove.setAttribute("aria-label","Delete card");
       remove.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"/></svg>';
       remove.addEventListener("pointerdown",e=>e.stopPropagation());
-      remove.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();deleteCustomCard(card.id)});
+      remove.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();deleteCustomCard(card.id,scope)});
       tools.append(edit,remove);wrapper.append(icon,title,description,tools);
-      wrapper.addEventListener("click",()=>{if(!dashboardCustomizing)openSection(card.title)});
+      wrapper.addEventListener("click",()=>{if(!dashboardCustomizing)openSection(card.title,scope)});
       wrapper.addEventListener("pointerdown",e=>beginDashboardCardDrag(e,wrapper));
       host.appendChild(wrapper);
     });
   });
   const empty=document.getElementById("emptyProfileCards");
-  if(empty)empty.classList.toggle("hidden",cards.length>0);
+  if(empty)empty.classList.toggle("hidden",getCards("profile").length>0);
 }
 
 /* CLOSE CARD EDITOR WITH ESCAPE */
