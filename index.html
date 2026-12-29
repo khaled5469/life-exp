@@ -536,62 +536,6 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 </div>
 </section>
 
-<!-- MY PROFILE -->
-<section id="publicProfileScreen" class="screen">
-<div class="container">
-  <div class="topbar">
-    <button class="secondary" onclick="showDashboard()">← Dashboard</button>
-    <button class="secondary" onclick="toggleProfileSettings()">⚙ Settings</button>
-  </div>
-
-  <div class="panel" style="padding:0;overflow:hidden">
-    <div class="profile-cover" id="profileCover">
-      <button class="profile-cover-edit" onclick="changeCover()">Change cover</button>
-    </div>
-    <div class="profile-identity">
-      <div class="profile-avatar-wrap"><div class="big-avatar" id="viewAvatar">👨🏻</div></div>
-      <div class="profile-identity-row">
-        <div class="profile-identity-info">
-          <h1 class="profile-name" id="viewName">Your Name</h1>
-          <p class="profile-headline" id="viewHeadline"></p>
-          <p class="profile-location" id="viewLocation"></p>
-        </div>
-      </div>
-      <div class="profile-stats">
-        <div class="profile-stat"><span class="profile-stat-label">HEIGHT</span><span class="profile-stat-value" id="viewHeight">—</span></div>
-        <div class="profile-stat"><span class="profile-stat-label">WEIGHT</span><span class="profile-stat-value" id="viewWeight">—</span></div>
-      </div>
-    </div>
-  </div>
-
-  <div id="profileSettingsPanel" class="settings-panel hidden" role="dialog" aria-modal="true" onclick="handleSettingsBackdrop(event)">
-    <div class="settings-dialog">
-      <div class="settings-heading"><h2>⚙ Profile Settings</h2><button class="secondary" onclick="toggleProfileSettings()">Close</button></div>
-      <p class="small" style="margin-top:12px">Manage your profile.</p>
-      <div class="settings-actions"><button class="secondary full" onclick="editProfile()">Edit Profile</button></div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="section-heading">
-      <h2>My Profile Sections</h2>
-      <button class="icon-button" id="layoutButton" onclick="toggleLayoutEditor()" title="Customize profile layout" aria-label="Customize profile layout">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
-          <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
-          <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
-          <line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/>
-          <line x1="18" y1="16" x2="22" y2="16"/>
-        </svg>
-      </button>
-    </div>
-    <button class="primary full" id="addProfileCardButton" onclick="openAddProfileCard()" style="margin-bottom:14px">+ Add Card</button>
-    <div id="profileGrid" class="profile-grid"></div>
-    <p id="emptyProfileCards" class="empty" style="text-align:center;margin:12px 0 2px">No profile cards yet. Tap + Add Card to create your first one.</p>
-  </div>
-</div>
-</section>
-
 <!-- PROFILE CARD EDIT POPUP -->
 <div id="cardEditOverlay" class="card-edit-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cardEditHeading">
   <div class="card-edit-dialog">
@@ -626,10 +570,10 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 <section id="dashboardScreen" class="screen">
 <div class="container">
   <div class="topbar">
-    <button class="profile-button" onclick="openProfile()">
+    <div class="profile-button">
       <div class="avatar" id="dashAvatar">👨🏻</div>
-      <span><strong id="dashName">My Profile</strong><small>View profile</small></span>
-    </button>
+      <span><strong id="dashName">My Profile</strong><small>Your account</small></span>
+    </div>
     <div class="row">
       <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Switch to light mode" title="Change theme">
         <span class="theme-icon-wrap">
@@ -954,22 +898,6 @@ function backFromEditor(){
 function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
 
 /* OPEN PROFILE */
-function openProfile(){
-  layoutEditing=false;
-  updateLayoutButton();
-  closeEditProfileCard();
-  renderProfile();
-  showScreen("publicProfileScreen");
-}
-
-/* PROFILE SETTINGS */
-function toggleProfileSettings(){
-  document.getElementById("profileSettingsPanel").classList.toggle("hidden");
-}
-function handleSettingsBackdrop(event){
-  if(event.target.id==="profileSettingsPanel")document.getElementById("profileSettingsPanel").classList.add("hidden");
-}
-
 /* ADD PROFILE CARDS */
 function openAddProfileCard(){
   document.getElementById("profileCardTitle").value="";
