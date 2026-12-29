@@ -1,1 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101820">
+<title>LIFE EXP</title>
+<link rel="manifest" href="manifest.json">
 
+<style>
+:root{
+  --bg:#101820;--panel:#192A38;--panel2:#22394A;
+  --text:#F1F6FA;--muted:#AABBC8;--accent:#00BCD4;
+  --border:#30495C;--danger:#e87979;
+  --theme-transition:650ms ease-in-out;
+}
+body.light{
+  --bg:#F2F5F7;--panel:#FFFFFF;--panel2:#E8EEF2;
+  --text:#172630;--muted:#71818C;--accent:#0097B2;
+  --border:#D9E2E8;--danger:#c33e3e;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:Arial,sans-serif;min-height:100vh;
+  transition:background-color var(--theme-transition),color var(--theme-transition)
+}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+.panel,input,textarea,button,.avatar,.big-avatar,.avatar-choice,
+.profile-stat,.dashboard-card,.profile-card,.settings-dialog,
+.card-edit-dialog,.tip-popup,.profile-button,.profile-card-tools{
+  transition:background-color var(--theme-transition),color var(--theme-transition),
+  border-color var(--theme-transition),box-shadow var(--theme-transition)
+}
+.screen{display:none;min-height:100vh}
+.screen.active{display:block}
+.container{width:min(100% - 28px,760px);margin:auto;padding:22px 0 40px}
+.panel{
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:18px;padding:18px;margin-bottom:15px
+}
+h1,h2,h3,p{margin-top:0}
+h1{font-size:25px}
+h2{font-size:19px}
+p{color:var(--muted);line-height:1.5}
+.small{font-size:12px;color:var(--muted)}
+.field{margin-bottom:15px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:7px}
+input,textarea{
+  width:100%;padding:13px;border-radius:11px;
+  border:1px solid var(--border);background:var(--bg);
+  color:var(--text);outline:none
+}
+textarea{min-height:110px;resize:vertical}
+button.primary{
+  background:var(--accent);color:#092027;border:0;
+  border-radius:11px;padding:13px 17px;font-weight:bold
+}
+button.secondary{
+  background:var(--panel2);color:var(--text);
+  border:1px solid var(--border);border-radius:11px;padding:10px 13px
+}
+button.danger{
+  background:transparent;border:1px solid var(--danger);
+  color:var(--danger);border-radius:11px;padding:10px 13px
+}
+button.full{width:100%}
+.row{display:flex;align-items:center;gap:12px}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;gap:10px
+}
+.section-heading{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-bottom:14px
+}
+.section-heading h2{margin:0}
+.hidden{display:none!important}
+.back-button{margin-bottom:17px}
+
+/* AVATARS */
+.avatar{
+  width:54px;height:54px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--panel2);border:1px solid var(--border);
+  border-radius:50%;font-size:29px
+}
+.big-avatar{
+  width:82px;height:82px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:50%;background:var(--panel2);
+  border:4px solid var(--panel);font-size:45px;
+  box-shadow:0 2px 8px #0004
+}
+.avatar-choice{
+  flex:1;text-align:center;border:1px solid var(--border);
+  border-radius:13px;padding:14px;background:var(--panel);color:var(--text)
+}
+.avatar-choice.selected{border:2px solid var(--accent)}
+.avatar-choice span{
+  display:flex;align-items:center;justify-content:center;font-size:35px;height:45px
+}
+.profile-button{
+  display:flex;align-items:center;gap:10px;
+  background:transparent;border:0;color:var(--text);padding:0;text-align:left
+}
+.profile-button strong{display:block;font-size:15px}
+.profile-button small{color:var(--muted)}
+
+/* DASHBOARD CARDS - UNCHANGED */
+.card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dashboard-card{
+  min-height:145px;background:var(--panel);
+  border:1px solid var(--border);border-radius:17px;
+  padding:17px;color:var(--text);text-align:left;position:relative
+}
+.dashboard-card .card-icon{font-size:28px;margin-bottom:14px}
+.dashboard-card h3{margin-bottom:7px}
+.dashboard-card p{font-size:12px;margin:0}
+.delete-card{
+  position:absolute;top:9px;right:9px;border:0;
+  background:var(--panel2);color:var(--danger);
+  border-radius:7px;padding:5px 8px
+}
+
+/* PROFILE HEADER */
+.profile-cover{
+  height:165px;width:100%;position:relative;
+  background:linear-gradient(120deg,#123c30,#276d50,#162a24);
+  border-radius:17px 17px 0 0
+}
+.profile-cover-edit{
+  position:absolute;right:12px;top:12px;
+  background:#10251dcc;color:white;border:1px solid #ffffff44;
+  padding:8px 10px;border-radius:9px;font-size:12px
+}
+.profile-identity{padding:0 18px 18px}
+.profile-avatar-wrap{margin-top:-42px;position:relative;margin-bottom:12px;width:max-content}
+.profile-identity-row{display:flex;align-items:center;gap:15px}
+.profile-identity-info{min-width:0;flex:1}
+.profile-name{font-size:24px;margin:0 0 5px;overflow-wrap:anywhere}
+.profile-headline{margin:0 0 6px;color:var(--muted)}
+.profile-location{font-size:12px;color:var(--muted);margin:0}
+.profile-stats{display:flex;gap:10px;margin-top:16px}
+.profile-stat{
+  flex:1;min-width:0;padding:12px;background:var(--panel2);
+  border:1px solid var(--border);border-radius:12px
+}
+.profile-stat-label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}
+.profile-stat-value{font-size:18px;font-weight:bold;overflow-wrap:anywhere}
+
+/* PROFILE SETTINGS */
+.settings-panel{
+  position:fixed;inset:0;z-index:900;background:#0009;
+  display:flex;align-items:center;justify-content:center;padding:18px
+}
+.settings-dialog{
+  width:min(100%,440px);background:var(--panel);
+  border:1px solid var(--border);border-radius:18px;
+  padding:20px;box-shadow:0 15px 45px #0006
+}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.settings-heading h2{margin:0}
+.settings-actions{margin-top:20px}
+
+/* ICON BUTTONS */
+.icon-button{
+  width:42px;height:42px;flex-shrink:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;color:var(--text);
+  border:1px solid transparent;border-radius:11px;padding:9px
+}
+.icon-button svg{
+  width:21px;height:21px;display:block;fill:none;
+  stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round
+}
+.icon-button:active{transform:scale(.96)}
+.icon-button.signout{color:var(--danger)}
+
+/* THEME TOGGLE */
+.theme-toggle{
+  width:42px;height:42px;flex-shrink:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:8px;border:0;border-radius:50%;
+  background:transparent;color:var(--text);
+  -webkit-tap-highlight-color:transparent
+}
+.theme-toggle:active{transform:scale(.92)}
+.theme-icon-wrap{width:25px;height:25px;position:relative;display:block}
+.theme-icon{
+  width:25px;height:25px;position:absolute;inset:0;
+  fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;
+  transition:opacity var(--theme-transition),transform var(--theme-transition)
+}
+.theme-moon{fill:currentColor;stroke:none;opacity:1;transform:rotate(0deg) scale(1)}
+.theme-sun{opacity:0;transform:rotate(-90deg) scale(.5)}
+body.light .theme-moon{opacity:0;transform:rotate(90deg) scale(.5)}
+body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
+
+/* PROFILE CARD GRID - FIVE COLUMNS */
+.profile-grid{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  grid-auto-rows:70px;
+  grid-auto-flow:row dense;
+  gap:10px;
+  align-items:stretch
+}
+.profile-card{
+  min-width:0;min-height:0;height:100%;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:15px;padding:clamp(7px,2vw,14px);
+  overflow:hidden;position:relative;align-self:stretch;
+  grid-column:span 2;grid-row:span 2;
+  display:flex;flex-direction:column;
+  gap:clamp(3px,1vw,8px);
+  container-type:inline-size;cursor:pointer
+}
+.profile-card-name{
+  font-size:clamp(32.8px,13.125cqi,54.7px);
+  font-weight:800;line-height:1.08;margin:0;
+  min-width:0;min-height:0;overflow-wrap:anywhere;flex:0 0 auto;letter-spacing:-0.035em;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  overflow:hidden
+}
+.profile-card-content{
+  font-size:clamp(22.3px,7.44cqi,31.6px);
+  font-weight:400;line-height:1.18;color:var(--text);
+  margin:0;min-width:0;min-height:0;overflow-wrap:anywhere;white-space:pre-wrap;
+  flex:1 1 0;display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:var(--content-lines,1);overflow:hidden
+}
+.profile-card-memo{
+  font-size:11px;font-weight:400;line-height:1.3;
+  color:var(--muted);margin:auto 0 0;overflow-wrap:anywhere;
+  white-space:pre-wrap;min-width:0;min-height:0;flex:0 0 auto;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+}
+
+/* IOS-STYLE PROFILE CARD EDIT MODE */
+.profile-grid.editing .profile-card{
+  overflow:visible;
+  border:1px solid var(--accent);
+  touch-action:pan-y;
+  animation:widgetJiggle .28s ease-in-out infinite alternate
+}
+.profile-grid.editing .profile-card:nth-child(even){animation-delay:.12s}
+@keyframes widgetJiggle{
+  from{transform:rotate(-.45deg)}
+  to{transform:rotate(.45deg)}
+}
+.profile-grid.editing .profile-card.dragging{
+  animation:none;opacity:.55;z-index:20;
+  transform:scale(1.035);box-shadow:0 12px 30px #0005
+}
+.profile-grid.editing .profile-card.drop-target{
+  outline:2px solid var(--accent);outline-offset:3px
+}
+.profile-grid.editing .profile-card *{user-select:none}
+
+/* IOS MINUS BUTTON */
+.profile-card-delete{
+  position:absolute;z-index:15;top:-11px;left:-10px;
+  width:27px;height:27px;
+  display:flex;align-items:center;justify-content:center;
+  padding:0;border:2px solid var(--panel);
+  border-radius:50%;background:#e5484d;color:white;
+  font-size:20px;font-weight:700;line-height:1;
+  box-shadow:0 2px 6px #0004;animation:controlPop .2s ease-out
+}
+.profile-card-delete:active{transform:scale(.88)}
+.profile-card-edit{
+  position:absolute;z-index:15;top:-10px;right:-9px;
+  width:26px;height:26px;
+  display:flex;align-items:center;justify-content:center;
+  padding:0;border:2px solid var(--panel);
+  border-radius:50%;background:var(--panel2);color:var(--text);
+  box-shadow:0 2px 6px #0004;animation:controlPop .2s ease-out
+}
+.profile-card-edit svg{
+  width:13px;height:13px;fill:none;stroke:currentColor;
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round
+}
+
+/* BOTTOM-RIGHT RESIZE HANDLE */
+.profile-card-resize{
+  position:absolute;z-index:16;right:-8px;bottom:-8px;
+  width:29px;height:29px;
+  display:flex;align-items:center;justify-content:center;
+  border:2px solid var(--panel);border-radius:50%;
+  background:var(--accent);color:#08242b;padding:0;
+  touch-action:none;box-shadow:0 2px 7px #0004;
+  cursor:nwse-resize;animation:controlPop .2s ease-out
+}
+.profile-card-resize svg{
+  width:15px;height:15px;fill:none;stroke:currentColor;
+  stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round
+}
+.profile-card-resize:active{transform:scale(.9)}
+@keyframes controlPop{
+  from{opacity:0;transform:scale(.5)}
+  to{opacity:1;transform:scale(1)}
+}
+.profile-grid:not(.editing) .profile-card-delete,
+.profile-grid:not(.editing) .profile-card-edit,
+.profile-grid:not(.editing) .profile-card-resize{display:none}
+.profile-grid.editing .profile-card{padding-bottom:clamp(7px,2vw,14px)}
+
+/* PROFILE CARD EDIT POPUP */
+.card-edit-overlay{
+  position:fixed;inset:0;z-index:1100;background:#000b;
+  display:flex;align-items:center;justify-content:center;
+  padding:18px;overflow-y:auto
+}
+.card-edit-dialog{
+  width:min(100%,460px);max-height:calc(100vh - 36px);
+  overflow-y:auto;background:var(--panel);color:var(--text);
+  border:1px solid var(--border);border-radius:19px;
+  padding:20px;box-shadow:0 18px 55px #0008;margin:auto
+}
+.card-edit-heading{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-bottom:18px
+}
+.card-edit-heading h2{margin:0}
+.card-edit-close{
+  width:35px;height:35px;border:0;border-radius:9px;
+  background:var(--panel2);color:var(--text);font-size:22px;line-height:1
+}
+.card-edit-dialog .field{margin-bottom:15px}
+.card-edit-dialog textarea{min-height:95px}
+.card-edit-actions{
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px
+}
+.card-edit-delete{
+  width:100%;margin-top:11px;padding:12px;
+  border:1px solid var(--danger);background:transparent;
+  color:var(--danger);border-radius:11px;font-weight:600
+}
+
+/* FULL PROFILE CARD VIEW POPUP */
+.card-read-overlay{
+  position:fixed;inset:0;z-index:1150;background:#000b;
+  display:flex;align-items:center;justify-content:center;
+  padding:18px;overflow-y:auto
+}
+.card-read-dialog{
+  width:min(100%,480px);max-height:calc(100vh - 36px);
+  overflow-y:auto;background:var(--panel);color:var(--text);
+  border:1px solid var(--border);border-radius:19px;
+  padding:22px;box-shadow:0 18px 55px #0008;margin:auto
+}
+.card-read-heading{
+  display:flex;align-items:flex-start;justify-content:space-between;
+  gap:14px;margin-bottom:16px
+}
+.card-read-heading h2{
+  margin:0;font-size:clamp(22px,5vw,29px);line-height:1.2;
+  overflow-wrap:anywhere
+}
+.card-read-content{
+  white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;
+  font-size:15px;margin:0
+}
+.card-read-memo{
+  margin:18px 0 0;padding-top:13px;border-top:1px solid var(--border);
+  color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;
+  line-height:1.45;font-size:13px
+}
+.card-read-memo:empty{display:none}
+
+/* CUSTOMIZE INSTRUCTIONS */
+.tip-overlay{
+  position:fixed;inset:0;z-index:1000;background:#0009;
+  display:flex;align-items:center;justify-content:center;padding:22px
+}
+.tip-popup{
+  width:min(100%,380px);background:var(--panel);color:var(--text);
+  border:1px solid var(--border);border-radius:18px;
+  padding:22px;box-shadow:0 15px 45px #0006
+}
+.tip-popup h2{margin-bottom:10px}
+.tip-popup p{font-size:13px;margin-bottom:18px}
+.tip-list{
+  padding-left:20px;margin:0 0 20px;color:var(--text);
+  font-size:13px;line-height:1.7
+}
+.tip-popup .primary{width:100%}
+.empty{color:var(--muted);font-size:13px}
+
+@media(max-width:480px){
+  .profile-grid{gap:7px;grid-auto-rows:66px}
+  .profile-card{padding:7px;gap:4px}
+  .profile-stat{padding:10px}
+  .profile-stat-value{font-size:16px}
+  .card-edit-dialog{padding:17px}
+  .profile-card-delete{width:25px;height:25px;top:-10px;left:-9px}
+  .profile-card-edit{width:24px;height:24px;top:-9px;right:-8px}
+  .profile-card-resize{width:27px;height:27px;right:-7px;bottom:-7px}
+}
+@media(prefers-reduced-motion:reduce){
+  .profile-grid.editing .profile-card{animation:none}
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<section id="loginScreen" class="screen">
+<div class="container" style="max-width:420px;padding-top:12vh">
+  <div class="panel">
+    <h1 style="text-align:center">LIFE EXP</h1>
+    <p style="text-align:center">Your journey. Your progress.</p>
+    <div id="loginForm">
+      <h2>Welcome back</h2>
+      <div class="field"><label>Username</label><input id="loginUsername" autocomplete="username" placeholder="Your username"></div>
+      <div class="field"><label>PIN</label><input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter your PIN"></div>
+      <button class="primary full" onclick="login()">Login</button>
+      <p class="small" style="text-align:center;margin-top:18px">New here? <a href="#" onclick="showRegister();return false" style="color:var(--accent)">Create account</a></p>
+    </div>
+    <div id="registerForm" class="hidden">
+      <h2>Create account</h2>
+      <div class="field"><label>Username</label><input id="newUsername" autocomplete="username" placeholder="Create username"></div>
+      <div class="field"><label>PIN (4–6 digits)</label><input id="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="Create PIN"></div>
+      <div class="field"><label>Confirm PIN</label><input id="confirmPin" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN"></div>
+      <button class="primary full" onclick="register()">Create account</button>
+      <p class="small" style="text-align:center;margin-top:18px">Already registered? <a href="#" onclick="showLogin();return false" style="color:var(--accent)">Login</a></p>
+    </div>
+    <p id="authMessage" class="small"></p>
+  </div>
+</div>
+</section>
+
+<!-- PROFILE EDITOR -->
+<section id="profileScreen" class="screen">
+<div class="container" style="max-width:600px">
+  <button class="secondary back-button" onclick="backFromEditor()">← Back</button>
+  <div class="panel">
+    <h1 id="editorTitle">Create Your Profile</h1>
+    <p>Tell us a little about yourself.</p>
+    <div class="field">
+      <label>Choose your avatar</label>
+      <div class="row">
+        <button type="button" id="maleChoice" class="avatar-choice selected" onclick="chooseAvatar('male')"><span>👨🏻</span>Male</button>
+        <button type="button" id="femaleChoice" class="avatar-choice" onclick="chooseAvatar('female')"><span>👩🏻</span>Female</button>
+      </div>
+    </div>
+    <div class="field"><label>Display name</label><input id="profileName" placeholder="Your name"></div>
+    <div class="field"><label>Headline</label><input id="profileHeadline" placeholder="Your personal headline"></div>
+    <div class="field"><label>About Me</label><textarea id="profileBio" placeholder="Tell us about yourself..."></textarea></div>
+    <div class="field"><label>Location</label><input id="profileLocation" placeholder="Example: Malaysia"></div>
+    <div class="row">
+      <div class="field" style="flex:1"><label>Height (cm)</label><input id="profileHeight" type="number" min="1" max="300" placeholder="175"></div>
+      <div class="field" style="flex:1"><label>Weight (kg)</label><input id="profileWeight" type="number" min="1" max="500" step="0.1" placeholder="75"></div>
+    </div>
+    <div class="field"><label>Interests (separate with commas)</label><input id="profileInterests" placeholder="Fitness, Finance, Travel"></div>
+    <div class="field"><label>My Goals</label><textarea id="profileGoals" placeholder="What do you want to achieve?"></textarea></div>
+    <div class="field"><label>My Achievements</label><textarea id="profileAchievements" placeholder="Your milestones and achievements..."></textarea></div>
+    <button class="primary full" onclick="saveProfile()">Save Profile</button>
+  </div>
+</div>
+</section>
+
+<!-- ADD PROFILE CARD -->
+<section id="addProfileCardScreen" class="screen">
+<div class="container" style="max-width:600px">
+  <button class="secondary back-button" onclick="openProfile()">← Back</button>
+  <div class="panel">
+    <h1>Add Profile Card</h1>
+    <p>Create your own profile section.</p>
+    <div class="field"><label>Card name</label><input id="profileCardTitle" maxlength="60" placeholder="Example: My Hobbies"></div>
+    <div class="field"><label>Content</label><textarea id="profileCardContent" placeholder="Write the main content of this card..."></textarea></div>
+    <div class="field"><label>Memo (optional)</label><textarea id="profileCardMemo" placeholder="Add a small note or reminder..."></textarea></div>
+    <button class="primary full" onclick="addProfileCard()">Save Card</button>
+  </div>
+</div>
+</section>
+
+<!-- MY PROFILE -->
+<section id="publicProfileScreen" class="screen">
+<div class="container">
+  <div class="topbar">
+    <button class="secondary" onclick="showDashboard()">← Dashboard</button>
+    <button class="secondary" onclick="toggleProfileSettings()">⚙ Settings</button>
+  </div>
+
+  <div class="panel" style="padding:0;overflow:hidden">
+    <div class="profile-cover" id="profileCover">
+      <button class="profile-cover-edit" onclick="changeCover()">Change cover</button>
+    </div>
+    <div class="profile-identity">
+      <div class="profile-avatar-wrap"><div class="big-avatar" id="viewAvatar">👨🏻</div></div>
+      <div class="profile-identity-row">
+        <div class="profile-identity-info">
+          <h1 class="profile-name" id="viewName">Your Name</h1>
+          <p class="profile-headline" id="viewHeadline"></p>
+          <p class="profile-location" id="viewLocation"></p>
+        </div>
+      </div>
+      <div class="profile-stats">
+        <div class="profile-stat"><span class="profile-stat-label">HEIGHT</span><span class="profile-stat-value" id="viewHeight">—</span></div>
+        <div class="profile-stat"><span class="profile-stat-label">WEIGHT</span><span class="profile-stat-value" id="viewWeight">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="profileSettingsPanel" class="settings-panel hidden" role="dialog" aria-modal="true" onclick="handleSettingsBackdrop(event)">
+    <div class="settings-dialog">
+      <div class="settings-heading"><h2>⚙ Profile Settings</h2><button class="secondary" onclick="toggleProfileSettings()">Close</button></div>
+      <p class="small" style="margin-top:12px">Manage your profile.</p>
+      <div class="settings-actions"><button class="secondary full" onclick="editProfile()">Edit Profile</button></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-heading">
+      <h2>My Profile Sections</h2>
+      <button class="icon-button" id="layoutButton" onclick="toggleLayoutEditor()" title="Customize profile layout" aria-label="Customize profile layout">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+          <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+          <line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/>
+          <line x1="18" y1="16" x2="22" y2="16"/>
+        </svg>
+      </button>
+    </div>
+    <button class="primary full" id="addProfileCardButton" onclick="openAddProfileCard()" style="margin-bottom:14px">+ Add Card</button>
+    <div id="profileGrid" class="profile-grid"></div>
+    <p id="emptyProfileCards" class="empty" style="text-align:center;margin:12px 0 2px">No profile cards yet. Tap + Add Card to create your first one.</p>
+  </div>
+</div>
+</section>
+
+<!-- PROFILE CARD EDIT POPUP -->
+<div id="cardEditOverlay" class="card-edit-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cardEditHeading">
+  <div class="card-edit-dialog">
+    <div class="card-edit-heading">
+      <h2 id="cardEditHeading">Edit Profile Card</h2>
+      <button type="button" class="card-edit-close" onclick="closeEditProfileCard()" aria-label="Close">×</button>
+    </div>
+    <div class="field"><label for="editProfileCardTitle">Title</label><input id="editProfileCardTitle" maxlength="60" placeholder="Card title"></div>
+    <div class="field"><label for="editProfileCardContent">Content</label><textarea id="editProfileCardContent" placeholder="Write your main content..."></textarea></div>
+    <div class="field"><label for="editProfileCardMemo">Memo</label><textarea id="editProfileCardMemo" placeholder="Add a small note or reminder..."></textarea></div>
+    <div class="card-edit-actions">
+      <button type="button" class="secondary full" onclick="closeEditProfileCard()">Cancel</button>
+      <button type="button" class="primary full" onclick="saveEditedProfileCard()">Save</button>
+    </div>
+    <button type="button" class="card-edit-delete" onclick="deleteEditedProfileCard()">Delete Card</button>
+  </div>
+</div>
+
+<!-- FULL PROFILE CARD VIEW POPUP -->
+<div id="cardReadOverlay" class="card-read-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cardReadTitle" onclick="handleCardReadBackdrop(event)">
+  <div class="card-read-dialog">
+    <div class="card-read-heading">
+      <h2 id="cardReadTitle"></h2>
+      <button type="button" class="card-edit-close" onclick="closeProfileCardDetails()" aria-label="Close">×</button>
+    </div>
+    <p id="cardReadContent" class="card-read-content"></p>
+    <p id="cardReadMemo" class="card-read-memo"></p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<section id="dashboardScreen" class="screen">
+<div class="container">
+  <div class="topbar">
+    <button class="profile-button" onclick="openProfile()">
+      <div class="avatar" id="dashAvatar">👨🏻</div>
+      <span><strong id="dashName">My Profile</strong><small>View profile</small></span>
+    </button>
+    <div class="row">
+      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Switch to light mode" title="Change theme">
+        <span class="theme-icon-wrap">
+          <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
+          <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2m-7.07-15.07 1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2m-17.07 7.07 1.42-1.42m11.3-11.3 1.42-1.42"/>
+          </svg>
+        </span>
+      </button>
+      <button class="icon-button signout" onclick="logout()" aria-label="Sign out" title="Sign out">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="panel">
+    <p class="small">YOUR JOURNEY</p><h1>Build a better you.</h1>
+    <p>Manage your money, improve your health and make progress every day.</p>
+  </div>
+  <div class="section-heading"><h2>Your Life</h2></div>
+  <div class="card-grid">
+    <button class="dashboard-card" onclick="openSection('Finance')"><div class="card-icon">💰</div><h3>Finance</h3><p>Manage your money, expenses and financial goals.</p></button>
+    <button class="dashboard-card" onclick="openSection('Health')"><div class="card-icon">❤️</div><h3>Health</h3><p>Track your calories, weight and physical progress.</p></button>
+  </div>
+  <div class="section-heading" style="margin-top:25px"><h2>My Cards</h2><button class="secondary" onclick="openAddCard()">+ Add Card</button></div>
+  <div class="card-grid" id="customCards"></div>
+  <p class="small" style="text-align:center;margin-top:35px">LIFE EXP · LEVEL UP YOUR REAL LIFE</p>
+</div>
+</section>
+
+<!-- ADD DASHBOARD CARD -->
+<section id="addCardScreen" class="screen">
+<div class="container" style="max-width:500px">
+  <button class="secondary back-button" onclick="showDashboard()">← Back</button>
+  <div class="panel">
+    <h1>Add Dashboard Card</h1>
+    <div class="field"><label>Card icon (emoji)</label><input id="cardIcon" placeholder="📚"></div>
+    <div class="field"><label>Card title</label><input id="cardTitle" placeholder="Example: Learning"></div>
+    <div class="field"><label>Description</label><textarea id="cardDescription" placeholder="What will you track?"></textarea></div>
+    <button class="primary full" onclick="addCustomCard()">Add Card</button>
+  </div>
+</div>
+</section>
+
+<!-- CUSTOMIZE INSTRUCTIONS -->
+<div id="customizeTip" class="tip-overlay hidden" role="dialog" aria-modal="true">
+  <div class="tip-popup">
+    <h2>Customise your profile cards</h2>
+    <p>Arrange and resize your cards:</p>
+    <ul class="tip-list">
+      <li>New cards start at 2 × 2 grid units.</li>
+      <li>Tap the red minus icon to delete a card.</li>
+      <li>Use the bottom-right handle to resize a card.</li>
+      <li>Drag the card to move it around the grid.</li>
+      <li>Use the pencil icon to edit card content.</li>
+      <li>Drag a card into any of the five columns, including the middle.</li>
+      <li>Cards can shrink or grow by resizing; text never changes the card size.</li>
+      <li>Titles use up to two lines; content shows an ellipsis when it does not fit. Memo stays at the bottom.</li>
+      <li>Tap a card outside edit mode to read its full content.</li>
+    </ul>
+    <button class="primary" onclick="closeCustomizeTip()">Got It</button>
+  </div>
+</div>
+
+<script>
+/* STORAGE KEYS */
+const KEY_ACCOUNT="life_exp_account";
+const KEY_PROFILE="life_exp_profile_data";
+const KEY_CARDS="life_exp_custom_cards";
+const KEY_LOGIN="life_exp_logged_in";
+const KEY_THEME="life_exp_theme";
+const KEY_CUSTOMIZE_TIP_SEEN="life_exp_customize_tip_seen";
+const KEY_PROFILE_CARDS="life_exp_profile_cards";
+const KEY_PROFILE_RESET="life_exp_profile_cards_reset_v1";
+
+let selectedAvatar="male";
+let editorReturn="dashboard";
+let coverColour=0;
+let layoutEditing=false;
+let dragState=null;
+let editingProfileCardId=null;
+let profileCardResizeObserver=null;
+
+function updateProfileCardTextFit(card){
+  if(!card)return;
+  const title=card.querySelector(".profile-card-name");
+  const content=card.querySelector(".profile-card-content");
+  const memo=card.querySelector(".profile-card-memo");
+  if(!title||!content)return;
+  const styles=getComputedStyle(card);
+  const gap=parseFloat(styles.rowGap)||0;
+  const paddingTop=parseFloat(styles.paddingTop)||0;
+  const paddingBottom=parseFloat(styles.paddingBottom)||0;
+  const titleHeight=title.getBoundingClientRect().height;
+  const memoHeight=memo?memo.getBoundingClientRect().height:0;
+  const available=Math.max(0,card.clientHeight-paddingTop-paddingBottom-titleHeight-memoHeight-gap*(memo?2:1));
+  const lineHeight=parseFloat(getComputedStyle(content).lineHeight)||24;
+  const lines=Math.max(0,Math.floor((available+0.5)/lineHeight));
+  content.style.setProperty("--content-lines",String(lines));
+  content.style.visibility=lines>0?"visible":"hidden";
+}
+
+function observeProfileCardTextFit(card){
+  requestAnimationFrame(()=>updateProfileCardTextFit(card));
+  if(!profileCardResizeObserver){
+    profileCardResizeObserver=new ResizeObserver(entries=>{
+      entries.forEach(entry=>updateProfileCardTextFit(entry.target));
+    });
+  }
+  profileCardResizeObserver.observe(card);
+}
+
+const defaultProfile={
+  name:"My Profile",headline:"",bio:"",location:"Malaysia",
+  height:"",weight:"",interests:"",goals:"",achievements:"",
+  avatar:"male",columns:5,cardOrder:[],cardSizes:{}
+};
+
+/* STORAGE */
+function getProfile(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(KEY_PROFILE)||"{}");
+    return {
+      ...defaultProfile,...saved,columns:5,
+      cardOrder:Array.isArray(saved.cardOrder)?saved.cardOrder:[],
+      cardSizes:saved.cardSizes||{}
+    };
+  }catch(e){return {...defaultProfile}}
+}
+function saveProfileData(p){
+  p.columns=5;
+  localStorage.setItem(KEY_PROFILE,JSON.stringify(p));
+}
+function getProfileCards(){
+  try{
+    const cards=JSON.parse(localStorage.getItem(KEY_PROFILE_CARDS)||"[]");
+    return Array.isArray(cards)?cards:[];
+  }catch(e){return []}
+}
+function saveProfileCards(cards){
+  localStorage.setItem(KEY_PROFILE_CARDS,JSON.stringify(cards));
+}
+function getCards(){
+  try{
+    const cards=JSON.parse(localStorage.getItem(KEY_CARDS)||"[]");
+    return Array.isArray(cards)?cards:[];
+  }catch(e){return []}
+}
+function resetOldProfileCardsOnce(){
+  if(localStorage.getItem(KEY_PROFILE_RESET)==="true")return;
+  saveProfileCards([]);
+  const p=getProfile();
+  p.cardOrder=[];
+  p.cardSizes={};
+  saveProfileData(p);
+  localStorage.setItem(KEY_PROFILE_RESET,"true");
+}
+
+/* NAVIGATION */
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  const target=document.getElementById(id);
+  if(!target){console.error("Screen not found:",id);return}
+  target.classList.add("active");
+  window.scrollTo(0,0);
+}
+
+/* LOGIN AND REGISTRATION */
+function showRegister(){
+  document.getElementById("loginForm").classList.add("hidden");
+  document.getElementById("registerForm").classList.remove("hidden");
+  message("");
+}
+function showLogin(){
+  document.getElementById("registerForm").classList.add("hidden");
+  document.getElementById("loginForm").classList.remove("hidden");
+  message("");
+}
+function message(text){document.getElementById("authMessage").textContent=text}
+async function hashPin(pin){
+  if(window.crypto&&crypto.subtle){
+    const data=new TextEncoder().encode(pin);
+    const hash=await crypto.subtle.digest("SHA-256",data);
+    return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,"0")).join("");
+  }
+  return "plain:"+pin;
+}
+async function register(){
+  const username=document.getElementById("newUsername").value.trim();
+  const pin=document.getElementById("newPin").value;
+  const confirm=document.getElementById("confirmPin").value;
+  if(!username||!/^\d{4,6}$/.test(pin))return message("Enter a username and a 4–6 digit PIN.");
+  if(pin!==confirm)return message("PIN confirmation does not match.");
+  if(localStorage.getItem(KEY_ACCOUNT))return message("An account already exists on this device.");
+  const pinHash=await hashPin(pin);
+  localStorage.setItem(KEY_ACCOUNT,JSON.stringify({username,pinHash}));
+  localStorage.setItem(KEY_LOGIN,"true");
+  showProfileSetup();
+}
+async function login(){
+  let account;
+  try{account=JSON.parse(localStorage.getItem(KEY_ACCOUNT)||"null")}
+  catch(e){return message("Account data could not be read.")}
+  if(!account)return message("No account found. Please create an account.");
+  const username=document.getElementById("loginUsername").value.trim();
+  const pin=document.getElementById("loginPin").value;
+  const pinHash=await hashPin(pin);
+  if(username!==account.username||pinHash!==account.pinHash)return message("Incorrect username or PIN.");
+  localStorage.setItem(KEY_LOGIN,"true");
+  if(!localStorage.getItem(KEY_PROFILE))showProfileSetup();
+  else showDashboard();
+}
+function logout(){
+  localStorage.removeItem(KEY_LOGIN);
+  document.getElementById("loginUsername").value="";
+  document.getElementById("loginPin").value="";
+  showLogin();
+  showScreen("loginScreen");
+}
+
+/* PROFILE CREATION AND EDITING */
+function showProfileSetup(){
+  editorReturn="setup";
+  document.getElementById("editorTitle").textContent="Create Your Profile";
+  loadEditor();
+  showScreen("profileScreen");
+}
+function editProfile(){
+  document.getElementById("profileSettingsPanel").classList.add("hidden");
+  editorReturn="profile";
+  document.getElementById("editorTitle").textContent="Edit Your Profile";
+  loadEditor();
+  showScreen("profileScreen");
+}
+function loadEditor(){
+  const p=getProfile();
+  selectedAvatar=p.avatar||"male";
+  document.getElementById("profileName").value=p.name==="My Profile"?"":p.name;
+  document.getElementById("profileHeadline").value=p.headline||"";
+  document.getElementById("profileBio").value=p.bio||"";
+  document.getElementById("profileLocation").value=p.location||"";
+  document.getElementById("profileHeight").value=p.height||"";
+  document.getElementById("profileWeight").value=p.weight||"";
+  document.getElementById("profileInterests").value=p.interests||"";
+  document.getElementById("profileGoals").value=p.goals||"";
+  document.getElementById("profileAchievements").value=p.achievements||"";
+  updateAvatarChoices();
+}
+function chooseAvatar(value){selectedAvatar=value;updateAvatarChoices()}
+function updateAvatarChoices(){
+  document.getElementById("maleChoice").classList.toggle("selected",selectedAvatar==="male");
+  document.getElementById("femaleChoice").classList.toggle("selected",selectedAvatar==="female");
+}
+function saveProfile(){
+  const old=getProfile();
+  const p={
+    ...old,
+    name:document.getElementById("profileName").value.trim()||"My Profile",
+    headline:document.getElementById("profileHeadline").value.trim(),
+    bio:document.getElementById("profileBio").value.trim(),
+    location:document.getElementById("profileLocation").value.trim(),
+    height:document.getElementById("profileHeight").value,
+    weight:document.getElementById("profileWeight").value,
+    interests:document.getElementById("profileInterests").value.trim(),
+    goals:document.getElementById("profileGoals").value.trim(),
+    achievements:document.getElementById("profileAchievements").value.trim(),
+    avatar:selectedAvatar,columns:5
+  };
+  saveProfileData(p);
+  if(editorReturn==="setup")showDashboard();
+  else openProfile();
+}
+function backFromEditor(){
+  if(editorReturn==="setup")logout();
+  else openProfile();
+}
+function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
+
+/* OPEN PROFILE */
+function openProfile(){
+  layoutEditing=false;
+  updateLayoutButton();
+  closeEditProfileCard();
+  renderProfile();
+  showScreen("publicProfileScreen");
+}
+
+/* PROFILE SETTINGS */
+function toggleProfileSettings(){
+  document.getElementById("profileSettingsPanel").classList.toggle("hidden");
+}
+function handleSettingsBackdrop(event){
+  if(event.target.id==="profileSettingsPanel")document.getElementById("profileSettingsPanel").classList.add("hidden");
+}
+
+/* ADD PROFILE CARDS */
+function openAddProfileCard(){
+  document.getElementById("profileCardTitle").value="";
+  document.getElementById("profileCardContent").value="";
+  document.getElementById("profileCardMemo").value="";
+  showScreen("addProfileCardScreen");
+}
+function addProfileCard(){
+  const title=document.getElementById("profileCardTitle").value.trim();
+  const content=document.getElementById("profileCardContent").value.trim();
+  const memo=document.getElementById("profileCardMemo").value.trim();
+  if(!title)return alert("Please enter a card name.");
+  if(!content)return alert("Please enter some card content.");
+  const cards=getProfileCards();
+  const id="profile_"+Date.now()+"_"+Math.floor(Math.random()*100000);
+  cards.push({id,title,content,memo,cols:2,rows:2,size:2});
+  saveProfileCards(cards);
+  openProfile();
+}
+
+/* FULL PROFILE CARD DETAILS */
+function openProfileCardDetails(id){
+  if(layoutEditing)return;
+  const card=getProfileCards().find(item=>String(item.id)===String(id));
+  if(!card)return;
+  document.getElementById("cardReadTitle").textContent=card.title||"Untitled";
+  document.getElementById("cardReadContent").textContent=card.content||"";
+  const memo=document.getElementById("cardReadMemo");
+  memo.textContent=card.memo||"";
+  memo.classList.toggle("hidden",!card.memo);
+  document.getElementById("cardReadOverlay").classList.remove("hidden");
+  document.body.style.overflow="hidden";
+}
+function closeProfileCardDetails(){
+  document.getElementById("cardReadOverlay").classList.add("hidden");
+  document.body.style.overflow="";
+}
+function handleCardReadBackdrop(event){
+  if(event.target.id==="cardReadOverlay")closeProfileCardDetails();
+}
+
+/* PROFILE CARD EDIT POPUP */
+function openEditProfileCard(id){
+  const card=getProfileCards().find(item=>String(item.id)===String(id));
+  if(!card)return;
+  editingProfileCardId=id;
+  document.getElementById("editProfileCardTitle").value=card.title||"";
+  document.getElementById("editProfileCardContent").value=card.content||"";
+  document.getElementById("editProfileCardMemo").value=card.memo||"";
+  document.getElementById("cardEditOverlay").classList.remove("hidden");
+  document.body.style.overflow="hidden";
+  setTimeout(()=>document.getElementById("editProfileCardTitle").focus(),50);
+}
+function closeEditProfileCard(){
+  document.getElementById("cardEditOverlay").classList.add("hidden");
+  document.body.style.overflow="";
+  editingProfileCardId=null;
+}
+function saveEditedProfileCard(){
+  if(editingProfileCardId===null)return;
+  const title=document.getElementById("editProfileCardTitle").value.trim();
+  const content=document.getElementById("editProfileCardContent").value.trim();
+  const memo=document.getElementById("editProfileCardMemo").value.trim();
+  if(!title){alert("Please enter a card title.");document.getElementById("editProfileCardTitle").focus();return}
+  if(!content){alert("Please enter some card content.");document.getElementById("editProfileCardContent").focus();return}
+  const cards=getProfileCards();
+  const card=cards.find(item=>String(item.id)===String(editingProfileCardId));
+  if(!card)return;
+  card.title=title;card.content=content;card.memo=memo;
+  saveProfileCards(cards);
+  closeEditProfileCard();
+  renderProfileGrid();
+}
+function deleteEditedProfileCard(){
+  if(editingProfileCardId===null)return;
+  deleteProfileCard(editingProfileCardId,false);
+  closeEditProfileCard();
+}
+function deleteProfileCard(id,ask=true){
+  if(ask&&!confirm("Delete this profile card?"))return;
+  const cards=getProfileCards();
+  const updated=cards.filter(item=>String(item.id)!==String(id));
+  if(updated.length===cards.length)return;
+  saveProfileCards(updated);
+  const p=getProfile();
+  p.cardOrder=(p.cardOrder||[]).filter(cardId=>String(cardId)!==String(id));
+  if(p.cardSizes)delete p.cardSizes[id];
+  saveProfileData(p);
+  renderProfileGrid();
+}
+
+/* CUSTOMIZE MODE */
+function updateLayoutButton(){
+  const button=document.getElementById("layoutButton");
+  if(!button)return;
+  button.title=layoutEditing?"Finish customizing":"Customize profile layout";
+  button.setAttribute("aria-label",button.title);
+  button.style.color=layoutEditing?"var(--accent)":"var(--text)";
+}
+function toggleLayoutEditor(){
+  layoutEditing=!layoutEditing;
+  dragState=null;
+  updateLayoutButton();
+  renderProfileGrid();
+  if(layoutEditing&&localStorage.getItem(KEY_CUSTOMIZE_TIP_SEEN)!=="true"){
+    document.getElementById("customizeTip").classList.remove("hidden");
+  }
+}
+function closeCustomizeTip(){
+  document.getElementById("customizeTip").classList.add("hidden");
+  localStorage.setItem(KEY_CUSTOMIZE_TIP_SEEN,"true");
+}
+
+/* PROFILE CARD ORDER */
+function getOrderedProfileCards(){
+  const cards=getProfileCards();
+  const p=getProfile();
+  const order=Array.isArray(p.cardOrder)?p.cardOrder:[];
+  const ordered=[];
+  order.forEach(id=>{
+    const card=cards.find(item=>String(item.id)===String(id));
+    if(card&&!ordered.includes(card))ordered.push(card);
+  });
+  cards.forEach(card=>{if(!ordered.includes(card))ordered.push(card)});
+  return ordered;
+}
+function saveCardOrder(cards){
+  const p=getProfile();
+  p.cardOrder=cards.map(card=>card.id);
+  saveProfileData(p);
+}
+
+/* CARD DIMENSIONS */
+function getCardDimensions(item){
+  let cols=Number(item.cols);
+  let rows=Number(item.rows);
+  if(!Number.isFinite(cols)||cols<1)cols=Number(item.size)||2;
+  if(!Number.isFinite(rows)||rows<1)rows=2;
+  cols=Math.max(1,Math.min(5,Math.round(cols)));
+  const rawCol=Number(item.col);
+  const col=Number.isFinite(rawCol)&&rawCol>=1
+    ?Math.max(1,Math.min(6-cols,Math.round(rawCol))):0;
+  return {cols,rows:Math.max(1,Math.round(rows)),col};
+}
+function saveCardDimensions(id,cols,rows){
+  const cards=getProfileCards();
+  const card=cards.find(item=>String(item.id)===String(id));
+  if(!card)return;
+  card.cols=Math.max(1,Math.min(5,Math.round(cols)));
+  card.rows=Math.max(1,Math.round(rows));
+  if(card.col)card.col=Math.max(1,Math.min(6-card.cols,Math.round(card.col)));
+  card.size=card.cols;
+  saveProfileCards(cards);
+}
+function saveCardColumn(id,col){
+  const cards=getProfileCards();
+  const card=cards.find(item=>String(item.id)===String(id));
+  if(!card)return;
+  const dimensions=getCardDimensions(card);
+  card.col=Math.max(1,Math.min(6-dimensions.cols,Math.round(col)));
+  saveProfileCards(cards);
+}
+
+/* CARD DRAGGING AND RESIZING */
+function beginCardInteraction(event,id,card,mode,dimensions){
+  if(!layoutEditing)return;
+  if(event.button!==undefined&&event.button!==0)return;
+  event.preventDefault();
+  event.stopPropagation();
+  try{card.setPointerCapture(event.pointerId)}catch(e){}
+  dragState={
+    type:mode,id,card,pointerId:event.pointerId,
+    startX:event.clientX,startY:event.clientY,
+    pointerOffsetX:event.clientX-card.getBoundingClientRect().left,
+    startCols:dimensions.cols,startRows:dimensions.rows,
+    startCol:dimensions.col||0,moved:false
+  };
+  if(mode==="move")card.classList.add("dragging");
+  document.addEventListener("pointermove",handleCardPointerMove,{passive:false});
+  document.addEventListener("pointerup",finishCardPointer);
+  document.addEventListener("pointercancel",finishCardPointer);
+}
+function getProfileGridColumnAt(clientX,cols){
+  const grid=document.getElementById("profileGrid");
+  const rect=grid.getBoundingClientRect();
+  const styles=getComputedStyle(grid);
+  const gap=parseFloat(styles.columnGap)||10;
+  const step=(grid.clientWidth-gap*4)/5+gap;
+  const column=Math.floor((clientX-rect.left)/step)+1;
+  return Math.max(1,Math.min(6-cols,column));
+}
+function handleCardPointerMove(event){
+  if(!dragState)return;
+  const state=dragState;
+  if(event.pointerId!==undefined&&state.pointerId!==undefined&&event.pointerId!==state.pointerId)return;
+  const dx=event.clientX-state.startX;
+  const dy=event.clientY-state.startY;
+
+  if(state.type==="move"){
+    if(Math.abs(dx)+Math.abs(dy)>8)state.moved=true;
+    if(!state.moved)return;
+    event.preventDefault();
+    const under=document.elementFromPoint(event.clientX,event.clientY);
+    const target=under?under.closest(".profile-card"):null;
+    document.querySelectorAll(".profile-card").forEach(c=>c.classList.remove("drop-target"));
+    if(target&&target!==state.card)target.classList.add("drop-target");
+    const col=getProfileGridColumnAt(event.clientX-state.pointerOffsetX,state.startCols);
+    state.previewCol=col;
+    return;
+  }
+
+  if(state.type==="resize"){
+    event.preventDefault();
+    const grid=document.getElementById("profileGrid");
+    const styles=getComputedStyle(grid);
+    const gapX=parseFloat(styles.columnGap)||10;
+    const gapY=parseFloat(styles.rowGap)||10;
+    const cellWidth=(grid.clientWidth-gapX*4)/5;
+    const cellHeight=parseFloat(styles.gridAutoRows)||70;
+    const stepX=cellWidth+gapX;
+    const stepY=cellHeight+gapY;
+    const cols=Math.max(1,Math.min(5,state.startCols+Math.round(dx/stepX)));
+    const rows=Math.max(1,state.startRows+Math.round(dy/stepY));
+    const col=state.startCol?Math.min(state.startCol,6-cols):0;
+    state.previewCols=cols;
+    state.previewRows=rows;
+    state.card.style.gridColumn=col?col+" / span "+cols:"span "+cols;
+    state.card.style.gridRow="span "+rows;
+  }
+}
+function finishCardPointer(event){
+  if(!dragState)return;
+  const state=dragState;
+  if(event&&state.pointerId!==undefined&&event.pointerId!==undefined&&event.pointerId!==state.pointerId)return;
+
+  if(state.type==="move"&&state.moved){
+    const under=document.elementFromPoint(event.clientX,event.clientY);
+    const target=under?under.closest(".profile-card"):null;
+    if(target&&target!==state.card){
+      const cards=getOrderedProfileCards();
+      const from=cards.findIndex(c=>String(c.id)===String(state.id));
+      const to=cards.findIndex(c=>String(c.id)===String(target.dataset.key));
+      if(from!==-1&&to!==-1){
+        const moved=cards.splice(from,1)[0];
+        cards.splice(to,0,moved);
+        saveCardOrder(cards);
+      }
+    }
+    saveCardColumn(state.id,state.previewCol||getProfileGridColumnAt(event.clientX-state.pointerOffsetX,state.startCols));
+  }
+  if(state.type==="resize"){
+    saveCardDimensions(
+      state.id,
+      state.previewCols||state.startCols,
+      state.previewRows||state.startRows
+    );
+  }
+  dragState=null;
+  document.removeEventListener("pointermove",handleCardPointerMove);
+  document.removeEventListener("pointerup",finishCardPointer);
+  document.removeEventListener("pointercancel",finishCardPointer);
+  renderProfileGrid();
+}
+
+/* IOS-STYLE CARD CONTROLS */
+function makeCardControls(id,card){
+  const remove=document.createElement("button");
+  remove.type="button";
+  remove.className="profile-card-delete";
+  remove.textContent="−";
+  remove.title="Delete card";
+  remove.setAttribute("aria-label","Delete profile card");
+  remove.addEventListener("pointerdown",event=>event.stopPropagation());
+  remove.addEventListener("click",event=>{
+    event.preventDefault();event.stopPropagation();
+    deleteProfileCard(id,true);
+  });
+
+  const edit=document.createElement("button");
+  edit.type="button";
+  edit.className="profile-card-edit";
+  edit.title="Edit card";
+  edit.setAttribute("aria-label","Edit profile card");
+  edit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
+  edit.addEventListener("pointerdown",event=>event.stopPropagation());
+  edit.addEventListener("click",event=>{
+    event.preventDefault();event.stopPropagation();
+    openEditProfileCard(id);
+  });
+
+  const resize=document.createElement("button");
+  resize.type="button";
+  resize.className="profile-card-resize";
+  resize.title="Drag to resize";
+  resize.setAttribute("aria-label","Resize profile card");
+  resize.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8"/><path d="M10 8h6v6"/></svg>';
+  resize.addEventListener("pointerdown",event=>{
+    const item=getProfileCards().find(c=>String(c.id)===String(id));
+    if(!item)return;
+    beginCardInteraction(event,id,card,"resize",getCardDimensions(item));
+  });
+  card.append(remove,edit,resize);
+}
+
+/* RENDER PROFILE GRID */
+function renderProfileGrid(){
+  const grid=document.getElementById("profileGrid");
+  if(!grid)return;
+  grid.classList.toggle("editing",layoutEditing);
+  if(profileCardResizeObserver)profileCardResizeObserver.disconnect();
+  grid.innerHTML="";
+  const cards=getOrderedProfileCards();
+  const empty=document.getElementById("emptyProfileCards");
+  if(empty)empty.classList.toggle("hidden",cards.length>0);
+
+  cards.forEach(item=>{
+    const dimensions=getCardDimensions(item);
+    const card=document.createElement("div");
+    card.className="profile-card";
+    card.dataset.key=item.id;
+    card.style.gridColumn=dimensions.col
+      ?dimensions.col+" / span "+dimensions.cols
+      :"span "+dimensions.cols;
+    card.style.gridRow="span "+dimensions.rows;
+
+    const heading=document.createElement("h3");
+    heading.className="profile-card-name";
+    heading.textContent=item.title||"Untitled";
+
+    const content=document.createElement("p");
+    content.className="profile-card-content";
+    content.textContent=item.content||"";
+    card.append(heading,content);
+
+    if(item.memo){
+      const memo=document.createElement("p");
+      memo.className="profile-card-memo";
+      memo.textContent=item.memo;
+      card.appendChild(memo);
+    }
+
+    if(layoutEditing){
+      makeCardControls(item.id,card);
+      card.style.cursor="grab";
+      card.addEventListener("pointerdown",event=>{
+        if(event.target.closest("button"))return;
+        beginCardInteraction(event,item.id,card,"move",dimensions);
+      });
+    }else{
+      card.setAttribute("role","button");
+      card.setAttribute("tabindex","0");
+      card.setAttribute("aria-label","View full details for "+(item.title||"profile card"));
+      card.addEventListener("click",()=>openProfileCardDetails(item.id));
+      card.addEventListener("keydown",event=>{
+        if(event.key==="Enter"||event.key===" "){
+          event.preventDefault();openProfileCardDetails(item.id);
+        }
+      });
+    }
+    grid.appendChild(card);
+    observeProfileCardTextFit(card);
+  });
+}
+
+/* RENDER PROFILE */
+function renderProfile(){
+  const p=getProfile();
+  document.getElementById("viewAvatar").textContent=avatarEmoji(p.avatar);
+  document.getElementById("viewName").textContent=p.name||"My Profile";
+  document.getElementById("viewHeadline").textContent=p.headline||"";
+  document.getElementById("viewLocation").textContent=p.location||"";
+  document.getElementById("viewHeight").textContent=p.height?p.height+" cm":"—";
+  document.getElementById("viewWeight").textContent=p.weight?p.weight+" kg":"—";
+  renderProfileGrid();
+}
+
+/* PROFILE COVER */
+function changeCover(){
+  const colours=[
+    "linear-gradient(120deg,#123c30,#276d50,#162a24)",
+    "linear-gradient(120deg,#172d46,#315d80,#1c2b3b)",
+    "linear-gradient(120deg,#49304b,#79516d,#2c2639)",
+    "linear-gradient(120deg,#594126,#967343,#29251d)"
+  ];
+  coverColour=(coverColour+1)%colours.length;
+  document.getElementById("profileCover").style.background=colours[coverColour];
+}
+
+/* DASHBOARD AND THEME */
+function showDashboard(){
+  const p=getProfile();
+  document.getElementById("dashName").textContent=p.name||"My Profile";
+  document.getElementById("dashAvatar").textContent=avatarEmoji(p.avatar);
+  renderCustomCards();
+  showScreen("dashboardScreen");
+}
+function updateThemeIcon(){
+  const isLight=document.body.classList.contains("light");
+  const toggle=document.getElementById("themeToggle");
+  if(!toggle)return;
+  const label=isLight?"Switch to dark mode":"Switch to light mode";
+  toggle.setAttribute("aria-label",label);
+  toggle.setAttribute("title",label);
+}
+function updateThemeColor(){
+  const light=document.body.classList.contains("light");
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute("content",light?"#F2F5F7":"#101820");
+}
+function toggleTheme(){
+  const light=document.body.classList.toggle("light");
+  localStorage.setItem(KEY_THEME,light?"light":"dark");
+  updateThemeColor();
+  updateThemeIcon();
+}
+function loadTheme(){
+  const light=localStorage.getItem(KEY_THEME)==="light";
+  document.body.classList.toggle("light",light);
+  updateThemeColor();
+  updateThemeIcon();
+}
+
+/* DASHBOARD CARD MANAGEMENT - UNCHANGED */
+function openSection(name){
+  alert(name+" section is ready for development. We can build its features next!");
+}
+function openAddCard(){
+  document.getElementById("cardIcon").value="";
+  document.getElementById("cardTitle").value="";
+  document.getElementById("cardDescription").value="";
+  showScreen("addCardScreen");
+}
+function addCustomCard(){
+  const icon=document.getElementById("cardIcon").value.trim()||"⭐";
+  const title=document.getElementById("cardTitle").value.trim();
+  const description=document.getElementById("cardDescription").value.trim();
+  if(!title)return alert("Please enter a card title.");
+  const cards=getCards();
+  cards.push({id:Date.now(),icon,title,description});
+  localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
+  showDashboard();
+}
+function deleteCustomCard(id){
+  if(!confirm("Delete this dashboard card?"))return;
+  const cards=getCards().filter(card=>card.id!==id);
+  localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
+  renderCustomCards();
+}
+function renderCustomCards(){
+  const host=document.getElementById("customCards");
+  host.innerHTML="";
+  getCards().forEach(card=>{
+    const wrapper=document.createElement("div");
+    wrapper.className="dashboard-card";
+    const icon=document.createElement("div");
+    icon.className="card-icon";icon.textContent=card.icon;
+    const title=document.createElement("h3");title.textContent=card.title;
+    const description=document.createElement("p");
+    description.textContent=card.description||"Your personal tracker.";
+    const remove=document.createElement("button");
+    remove.className="delete-card";remove.textContent="Delete";
+    remove.addEventListener("click",event=>{
+      event.stopPropagation();deleteCustomCard(card.id);
+    });
+    wrapper.append(icon,title,description,remove);
+    wrapper.addEventListener("click",()=>openSection(card.title));
+    host.appendChild(wrapper);
+  });
+}
+
+/* CLOSE CARD EDITOR WITH ESCAPE */
+document.addEventListener("keydown",event=>{
+  if(event.key!=="Escape")return;
+  if(!document.getElementById("cardEditOverlay").classList.contains("hidden")){
+    closeEditProfileCard();
+  }else if(!document.getElementById("cardReadOverlay").classList.contains("hidden")){
+    closeProfileCardDetails();
+  }
+});
+
+/* APP STARTUP */
+function startApp(){
+  loadTheme();
+  resetOldProfileCardsOnce();
+  const loggedIn=localStorage.getItem(KEY_LOGIN)==="true";
+  if(loggedIn){
+    if(localStorage.getItem(KEY_PROFILE))showDashboard();
+    else showProfileSetup();
+  }else{
+    showLogin();
+    showScreen("loginScreen");
+  }
+}
+startApp();
+</script>
+
+</body>
+</html>
