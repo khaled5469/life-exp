@@ -308,7 +308,7 @@ body{padding-bottom:82px}
   <div class="section-heading" style="margin-top:8px">
     <h2>My Cards</h2>
     <div class="dashboard-toolbar">
-      <button type="button" class="icon-button" id="profileCustomizeButton" onclick="toggleDashboardCustomize()" aria-label="Customize cards" title="Customize cards">
+      <button type="button" class="icon-button" id="profileCustomizeButton" onclick="toggleDashboardCustomize('profile')" aria-label="Customize cards" title="Customize cards">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3"/><path d="M1 14h6m2-6h6m2 8h6"/></svg>
       </button>
       <button type="button" class="icon-button" onclick="openAddCard('profile')" aria-label="Add card" title="Add card">
@@ -394,7 +394,7 @@ body{padding-bottom:82px}
   <div class="section-heading" style="margin-top:25px">
     <h2>My Cards</h2>
     <div class="dashboard-toolbar">
-      <button type="button" class="icon-button" id="dashboardCustomizeButton" onclick="toggleDashboardCustomize()" aria-label="Customize dashboard cards" title="Customize cards">
+      <button type="button" class="icon-button" id="dashboardCustomizeButton" onclick="toggleDashboardCustomize('dashboard')" aria-label="Customize dashboard cards" title="Customize cards">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3"/><path d="M1 14h6m2-6h6m2 8h6"/></svg>
       </button>
       <button type="button" class="icon-button" onclick="openAddCard()" aria-label="Add dashboard card" title="Add card">
@@ -749,7 +749,7 @@ function loadTheme(){
 }
 
 /* DASHBOARD CARD MANAGEMENT */
-let dashboardCustomizing=false,editingDashboardCardId=null,editingDashboardCardScope="dashboard",dashboardDragState=null;
+let dashboardCustomizing=false,profileCustomizing=false,editingDashboardCardId=null,editingDashboardCardScope="dashboard",dashboardDragState=null;
 function openSection(name,scope="dashboard"){
   const card=getCards(scope).find(item=>item.title===name);if(!card)return;
   document.getElementById("dashboardDetailIcon").textContent=card.icon||"⭐";
@@ -757,15 +757,17 @@ function openSection(name,scope="dashboard"){
   document.getElementById("dashboardDetailDescription").textContent=card.description||"Your personal tracker.";
   showScreen("dashboardCardDetailScreen");
 }
-function toggleDashboardCustomize(){
-  dashboardCustomizing=!dashboardCustomizing;
-  ["dashboardCustomizeButton","profileCustomizeButton"].forEach(id=>{
-    const b=document.getElementById(id);
-    if(!b)return;
-    b.classList.toggle("active",dashboardCustomizing);
-    b.title=dashboardCustomizing?"Finish customizing":"Customize cards";
-    b.setAttribute("aria-label",b.title);
-  });
+function toggleDashboardCustomize(scope="dashboard"){
+  const isProfile=scope==="profile";
+  if(isProfile)profileCustomizing=!profileCustomizing;
+  else dashboardCustomizing=!dashboardCustomizing;
+  const active=isProfile?profileCustomizing:dashboardCustomizing;
+  const button=document.getElementById(isProfile?"profileCustomizeButton":"dashboardCustomizeButton");
+  if(button){
+    button.classList.toggle("active",active);
+    button.title=active?"Finish customizing":"Customize cards";
+    button.setAttribute("aria-label",button.title);
+  }
   renderCustomCards();
 }
 function openDashboardCardEdit(id,scope="dashboard"){
@@ -799,7 +801,9 @@ function saveDashboardCardOrder(host){
   saveCards(cards,scope);
 }
 function beginDashboardCardDrag(event,el){
-  if(!dashboardCustomizing||event.target.closest("button")||dashboardDragState)return;
+  const scope=el.parentElement&&el.parentElement.id==="customCardsProfile"?"profile":"dashboard";
+  const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;
+  if(!customizing||event.target.closest("button")||dashboardDragState)return;
   if(event.button!==undefined&&event.button!==0)return;
   event.preventDefault();
   const rect=el.getBoundingClientRect();
@@ -916,7 +920,8 @@ function renderCustomCards(){
     if(!host)return;
     const cards=getCards(scope);
     host.innerHTML="";
-    host.classList.toggle("customizing",dashboardCustomizing);
+    const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;
+    host.classList.toggle("customizing",customizing);
     cards.forEach(card=>{
       const wrapper=document.createElement("div");wrapper.className="dashboard-card";wrapper.dataset.cardId=String(card.id);
       const icon=document.createElement("div");icon.className="card-icon";icon.textContent=card.icon||"⭐";
@@ -928,7 +933,7 @@ function renderCustomCards(){
       edit.addEventListener("pointerdown",e=>e.stopPropagation());
       edit.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openDashboardCardEdit(card.id,scope)});
       tools.append(edit);wrapper.append(icon,title,description,tools);
-      wrapper.addEventListener("click",()=>{if(!dashboardCustomizing)openSection(card.title,scope)});
+      wrapper.addEventListener("click",()=>{const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;if(!customizing)openSection(card.title,scope)});
       wrapper.addEventListener("pointerdown",e=>beginDashboardCardDrag(e,wrapper));
       host.appendChild(wrapper);
     });
