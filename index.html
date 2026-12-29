@@ -455,8 +455,7 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
       </div>
     </div>
     <div class="field"><label>Display name</label><input id="profileName" placeholder="Your name"></div>
-    <div class="field"><label>Headline</label><input id="profileHeadline" placeholder="Your personal headline"></div>
-    <div class="field"><label>About Me</label><textarea id="profileBio" placeholder="Tell us about yourself..."></textarea></div>
+    <div class="field"><label>About Me</label><textarea id="profileHeadline" placeholder="Tell us about yourself..."></textarea></div>
     <div class="field"><label>Location</label><input id="profileLocation" placeholder="Example: Malaysia"></div>
     <div class="row">
       <div class="field" style="flex:1"><label>Height (cm)</label><input id="profileHeight" type="number" min="1" max="300" placeholder="175"></div>
@@ -818,7 +817,6 @@ function loadEditor(){
   selectedAvatar=p.avatar||"male";
   document.getElementById("profileName").value=p.name==="My Profile"?"":p.name;
   document.getElementById("profileHeadline").value=p.headline||"";
-  document.getElementById("profileBio").value=p.bio||"";
   document.getElementById("profileLocation").value=p.location||"";
   document.getElementById("profileHeight").value=p.height||"";
   document.getElementById("profileWeight").value=p.weight||"";
@@ -838,7 +836,6 @@ function saveProfile(){
     ...old,
     name:document.getElementById("profileName").value.trim()||"My Profile",
     headline:document.getElementById("profileHeadline").value.trim(),
-    bio:document.getElementById("profileBio").value.trim(),
     location:document.getElementById("profileLocation").value.trim(),
     height:document.getElementById("profileHeight").value,
     weight:document.getElementById("profileWeight").value,
