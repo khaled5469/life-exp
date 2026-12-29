@@ -28,8 +28,8 @@ body{
 button,input,textarea{font:inherit}
 button{cursor:pointer}
 .panel,input,textarea,button,.avatar,.big-avatar,.avatar-choice,
-.profile-stat,.dashboard-card,.profile-card,.settings-dialog,
-.card-edit-dialog,.tip-popup,.profile-button,.profile-card-tools{
+.profile-stat,.dashboard-card,.settings-dialog,
+.card-edit-dialog,.tip-popup,.profile-button{
   transition:background-color var(--theme-transition),color var(--theme-transition),
   border-color var(--theme-transition),box-shadow var(--theme-transition)
 }
@@ -139,12 +139,11 @@ button.full{width:100%}
 #customCards.customizing .dashboard-card.custom-dragging{animation:none;cursor:grabbing;z-index:10}
 .dashboard-toolbar{display:flex;align-items:center;gap:8px}
 .dashboard-toolbar .icon-button{
-  width:26px;height:26px;padding:0;
-  border:2px solid var(--panel);border-radius:50%;
-  background:var(--panel2);color:var(--text);
-  box-shadow:0 2px 6px #0004
+  width:32px;height:32px;padding:4px;
+  border:0;border-radius:0;background:transparent;color:var(--text);
+  box-shadow:none
 }
-.dashboard-toolbar .icon-button svg{width:13px;height:13px;stroke-width:2}
+.dashboard-toolbar .icon-button svg{width:20px;height:20px;stroke-width:2}
 .dashboard-toolbar .icon-button.active{color:var(--accent)}
 .dashboard-detail-panel{min-height:180px}
 .dashboard-detail-icon{font-size:42px;margin-bottom:14px}
@@ -177,31 +176,7 @@ button.full{width:100%}
 .dashboard-delete-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dashboard-delete-actions button{width:100%}
 
-/* PROFILE HEADER */
-.profile-cover{
-  height:165px;width:100%;position:relative;
-  background:linear-gradient(120deg,#123c30,#276d50,#162a24);
-  border-radius:17px 17px 0 0
-}
-.profile-cover-edit{
-  position:absolute;right:12px;top:12px;
-  background:#10251dcc;color:white;border:1px solid #ffffff44;
-  padding:8px 10px;border-radius:9px;font-size:12px
-}
-.profile-identity{padding:0 18px 18px}
-.profile-avatar-wrap{margin-top:-42px;position:relative;margin-bottom:12px;width:max-content}
-.profile-identity-row{display:flex;align-items:center;gap:15px}
-.profile-identity-info{min-width:0;flex:1}
-.profile-name{font-size:24px;margin:0 0 5px;overflow-wrap:anywhere}
-.profile-headline{margin:0 0 6px;color:var(--muted)}
-.profile-location{font-size:12px;color:var(--muted);margin:0}
-.profile-stats{display:flex;gap:10px;margin-top:16px}
-.profile-stat{
-  flex:1;min-width:0;padding:12px;background:var(--panel2);
-  border:1px solid var(--border);border-radius:12px
-}
-.profile-stat-label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}
-.profile-stat-value{font-size:18px;font-weight:bold;overflow-wrap:anywhere}
+/* Profile identity panel removed; identity remains in the topbar. */
 
 /* PROFILE SETTINGS */
 .settings-panel{
@@ -253,202 +228,7 @@ button.full{width:100%}
 body.light .theme-moon{opacity:0;transform:rotate(90deg) scale(.5)}
 body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 
-/* PROFILE CARD GRID - FIVE COLUMNS */
-.profile-grid{
-  display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));
-  grid-auto-rows:70px;
-  grid-auto-flow:row dense;
-  gap:10px;
-  align-items:stretch
-}
-.profile-card{
-  min-width:0;min-height:0;height:100%;
-  background:var(--panel);border:1px solid var(--border);
-  border-radius:15px;padding:clamp(7px,2vw,14px);
-  overflow:hidden;position:relative;align-self:stretch;
-  grid-column:span 2;grid-row:span 2;
-  display:flex;flex-direction:column;
-  gap:clamp(3px,1vw,8px);
-  container-type:inline-size;cursor:pointer
-}
-.profile-card-name,.profile-card-content,.profile-card-memo{
-  min-width:0;min-height:0;overflow:hidden;text-overflow:ellipsis
-}
-.profile-card-name{
-  font-size:clamp(32.8px,13.125cqi,54.7px);
-  font-weight:800;line-height:1.08;margin:0;
-  min-width:0;min-height:0;max-height:2.16em;overflow-wrap:anywhere;
-  flex:0 1 auto;letter-spacing:-0.035em;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-  overflow:hidden;text-overflow:ellipsis
-}
-.profile-card-content{
-  font-size:clamp(22.3px,7.44cqi,31.6px);
-  font-weight:400;line-height:1.18;color:var(--text);
-  margin:0;min-width:0;min-height:0;overflow-wrap:anywhere;white-space:pre-wrap;
-  flex:1 1 0;display:-webkit-box;-webkit-box-orient:vertical;
-  -webkit-line-clamp:var(--content-lines,1);overflow:hidden;text-overflow:ellipsis
-}
-.profile-card-memo{
-  font-size:11px;font-weight:400;line-height:1.3;
-  color:var(--muted);margin:auto 0 0;overflow-wrap:anywhere;
-  white-space:pre-wrap;min-width:0;min-height:0;max-height:2.6em;flex:0 1 auto;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-  overflow:hidden;text-overflow:ellipsis
-}
-
-/* IOS-STYLE PROFILE CARD EDIT MODE */
-.profile-grid.editing .profile-card{
-  overflow:visible;
-  border:1px solid var(--accent);
-  touch-action:pan-y;
-  animation:widgetJiggle .28s ease-in-out infinite alternate
-}
-.profile-grid.editing .profile-card:nth-child(even){animation-delay:.12s}
-@keyframes widgetJiggle{
-  from{transform:rotate(-.45deg)}
-  to{transform:rotate(.45deg)}
-}
-.profile-grid.editing .profile-card.dragging{
-  animation:none;opacity:.55;z-index:20;
-  transform:scale(1.035);box-shadow:0 12px 30px #0005
-}
-.profile-grid.editing .profile-card.drop-target{
-  outline:2px solid var(--accent);outline-offset:3px
-}
-.profile-grid.editing .profile-card *{user-select:none}
-
-/* IOS MINUS BUTTON */
-.profile-card-delete{
-  position:absolute;z-index:15;top:-11px;left:-10px;
-  width:27px;height:27px;
-  display:flex;align-items:center;justify-content:center;
-  padding:0;border:2px solid var(--panel);
-  border-radius:50%;background:#e5484d;color:white;
-  font-size:20px;font-weight:700;line-height:1;
-  box-shadow:0 2px 6px #0004;animation:controlPop .2s ease-out
-}
-.profile-card-delete:active{transform:scale(.88)}
-.profile-card-edit{
-  position:absolute;z-index:15;top:-10px;right:-9px;
-  width:26px;height:26px;
-  display:flex;align-items:center;justify-content:center;
-  padding:0;border:2px solid var(--panel);
-  border-radius:50%;background:var(--panel2);color:var(--text);
-  box-shadow:0 2px 6px #0004;animation:controlPop .2s ease-out
-}
-.profile-card-edit svg{
-  width:13px;height:13px;fill:none;stroke:currentColor;
-  stroke-width:2;stroke-linecap:round;stroke-linejoin:round
-}
-
-/* BOTTOM-RIGHT RESIZE HANDLE */
-.profile-card-resize{
-  position:absolute;z-index:16;right:-8px;bottom:-8px;
-  width:29px;height:29px;
-  display:flex;align-items:center;justify-content:center;
-  border:2px solid var(--panel);border-radius:50%;
-  background:var(--accent);color:#08242b;padding:0;
-  touch-action:none;box-shadow:0 2px 7px #0004;
-  cursor:nwse-resize;animation:controlPop .2s ease-out
-}
-.profile-card-resize svg{
-  width:15px;height:15px;fill:none;stroke:currentColor;
-  stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round
-}
-.profile-card-resize:active{transform:scale(.9)}
-@keyframes controlPop{
-  from{opacity:0;transform:scale(.5)}
-  to{opacity:1;transform:scale(1)}
-}
-.profile-grid:not(.editing) .profile-card-delete,
-.profile-grid:not(.editing) .profile-card-edit,
-.profile-grid:not(.editing) .profile-card-resize{display:none}
-.profile-grid.editing .profile-card{padding-bottom:clamp(7px,2vw,14px)}
-
-/* PROFILE CARD EDIT POPUP */
-.card-edit-overlay{
-  position:fixed;inset:0;z-index:1100;background:#000b;
-  display:flex;align-items:center;justify-content:center;
-  padding:18px;overflow-y:auto
-}
-.card-edit-dialog{
-  width:min(100%,460px);max-height:calc(100vh - 36px);
-  overflow-y:auto;background:var(--panel);color:var(--text);
-  border:1px solid var(--border);border-radius:19px;
-  padding:20px;box-shadow:0 18px 55px #0008;margin:auto
-}
-.card-edit-heading{
-  display:flex;align-items:center;justify-content:space-between;
-  gap:12px;margin-bottom:18px
-}
-.card-edit-heading h2{margin:0}
-.card-edit-close{
-  width:35px;height:35px;border:0;border-radius:9px;
-  background:var(--panel2);color:var(--text);font-size:22px;line-height:1
-}
-.card-edit-dialog .field{margin-bottom:15px}
-.card-edit-dialog textarea{min-height:95px}
-.card-edit-actions{
-  display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px
-}
-.card-edit-delete{
-  width:100%;margin-top:11px;padding:12px;
-  border:1px solid var(--danger);background:transparent;
-  color:var(--danger);border-radius:11px;font-weight:600
-}
-
-/* FULL PROFILE CARD VIEW POPUP */
-.card-read-overlay{
-  position:fixed;inset:0;z-index:1150;background:#000b;
-  display:flex;align-items:center;justify-content:center;
-  padding:18px;overflow-y:auto
-}
-.card-read-dialog{
-  width:min(100%,480px);max-height:calc(100vh - 36px);
-  overflow-y:auto;background:var(--panel);color:var(--text);
-  border:1px solid var(--border);border-radius:19px;
-  padding:22px;box-shadow:0 18px 55px #0008;margin:auto
-}
-.card-read-heading{
-  display:flex;align-items:flex-start;justify-content:space-between;
-  gap:14px;margin-bottom:16px
-}
-.card-read-heading h2{
-  margin:0;font-size:clamp(22px,5vw,29px);line-height:1.2;
-  overflow-wrap:anywhere
-}
-.card-read-content{
-  white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;
-  font-size:15px;margin:0
-}
-.card-read-memo{
-  margin:18px 0 0;padding-top:13px;border-top:1px solid var(--border);
-  color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;
-  line-height:1.45;font-size:13px
-}
-.card-read-memo:empty{display:none}
-
-/* CUSTOMIZE INSTRUCTIONS */
-.tip-overlay{
-  position:fixed;inset:0;z-index:1000;background:#0009;
-  display:flex;align-items:center;justify-content:center;padding:22px
-}
-.tip-popup{
-  width:min(100%,380px);background:var(--panel);color:var(--text);
-  border:1px solid var(--border);border-radius:18px;
-  padding:22px;box-shadow:0 15px 45px #0006
-}
-.tip-popup h2{margin-bottom:10px}
-.tip-popup p{font-size:13px;margin-bottom:18px}
-.tip-list{
-  padding-left:20px;margin:0 0 20px;color:var(--text);
-  font-size:13px;line-height:1.7
-}
-.tip-popup .primary{width:100%}
-.empty{color:var(--muted);font-size:13px}
-
+/* Profile now uses the shared dashboard card grid. */
 
 /* BOTTOM NAVIGATION */
 body{padding-bottom:82px}
@@ -529,31 +309,23 @@ body{padding-bottom:82px}
         </span>
       </button>
       <button type="button" class="icon-button" onclick="editProfile()" aria-label="Profile settings" title="Settings">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.09-.02a1.7 1.7 0 0 0-1.72.5l-.06.06h-3.4l-.04-.08a1.7 1.7 0 0 0-1.52-1.02 1.7 1.7 0 0 0-1.53 1.02l-.04.08H6.3l-.06-.06a1.7 1.7 0 0 0-1.72-.5l-.09.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 3.13 15l-.08-.04v-3.4l.08-.04a1.7 1.7 0 0 0 .34-1.88l-.06-.06 1.7-2.94.09.02a1.7 1.7 0 0 0 1.72-.5l.06-.06h3.4l.04.08a1.7 1.7 0 0 0 1.52 1.02 1.7 1.7 0 0 0 1.53-1.02l.04-.08h3.4l.06.06a1.7 1.7 0 0 0 1.72.5l.09-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 20.87 11l.08.04v3.4z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2m0 15v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2.5 12h2m15 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
       </button>
     </div>
   </div>
-  <div class="panel" style="padding:0;overflow:hidden">
-    <div class="profile-cover" id="profileCover"></div>
-    <div class="profile-identity">
-      <div class="profile-avatar-wrap"><div class="big-avatar" id="viewAvatar">👨🏻</div></div>
-      <h1 class="profile-name" id="viewName">My Profile</h1>
-      <p class="profile-headline" id="viewHeadline"></p>
-      <p class="profile-location" id="viewLocation"></p>
-      <div class="profile-stats">
-        <div class="profile-stat"><span class="profile-stat-label">Height</span><span class="profile-stat-value" id="viewHeight">—</span></div>
-        <div class="profile-stat"><span class="profile-stat-label">Weight</span><span class="profile-stat-value" id="viewWeight">—</span></div>
-      </div>
+  <div class="section-heading" style="margin-top:8px">
+    <h2>My Cards</h2>
+    <div class="dashboard-toolbar">
+      <button type="button" class="icon-button" id="profileCustomizeButton" onclick="toggleDashboardCustomize()" aria-label="Customize cards" title="Customize cards">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3"/><path d="M1 14h6m2-6h6m2 8h6"/></svg>
+      </button>
+      <button type="button" class="icon-button" onclick="openAddCard('profile')" aria-label="Add card" title="Add card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+      </button>
     </div>
   </div>
-  <div class="section-heading" style="margin-top:22px">
-    <h2>About &amp; Life Cards</h2>
-    <button type="button" class="icon-button" onclick="openAddProfileCard()" aria-label="Add profile card" title="Add card">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-  </div>
-  <div id="profileGrid" class="profile-grid"></div>
-  <p id="emptyProfileCards" class="empty hidden">No profile cards yet. Tap + to add your first card.</p>
+  <div class="card-grid" id="customCardsProfile"></div>
+  <p class="empty hidden" id="emptyProfileCards">No cards yet. Tap + to add your first card.</p>
 </div>
 </section>
 
@@ -597,51 +369,6 @@ body{padding-bottom:82px}
   </div>
 </div>
 </section>
-
-<!-- ADD PROFILE CARD -->
-<section id="addProfileCardScreen" class="screen">
-<div class="container" style="max-width:600px">
-  <button class="secondary back-button" onclick="showDashboard()">← Dashboard</button>
-  <div class="panel">
-    <h1>Add Profile Card</h1>
-    <p>Create your own profile section.</p>
-    <div class="field"><label>Card name</label><input id="profileCardTitle" maxlength="60" placeholder="Example: My Hobbies"></div>
-    <div class="field"><label>Content</label><textarea id="profileCardContent" placeholder="Write the main content of this card..."></textarea></div>
-    <div class="field"><label>Memo (optional)</label><textarea id="profileCardMemo" placeholder="Add a small note or reminder..."></textarea></div>
-    <button class="primary full" onclick="addProfileCard()">Save Card</button>
-  </div>
-</div>
-</section>
-
-<!-- PROFILE CARD EDIT POPUP -->
-<div id="cardEditOverlay" class="card-edit-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cardEditHeading">
-  <div class="card-edit-dialog">
-    <div class="card-edit-heading">
-      <h2 id="cardEditHeading">Edit Profile Card</h2>
-      <button type="button" class="card-edit-close" onclick="closeEditProfileCard()" aria-label="Close">×</button>
-    </div>
-    <div class="field"><label for="editProfileCardTitle">Title</label><input id="editProfileCardTitle" maxlength="60" placeholder="Card title"></div>
-    <div class="field"><label for="editProfileCardContent">Content</label><textarea id="editProfileCardContent" placeholder="Write your main content..."></textarea></div>
-    <div class="field"><label for="editProfileCardMemo">Memo</label><textarea id="editProfileCardMemo" placeholder="Add a small note or reminder..."></textarea></div>
-    <div class="card-edit-actions">
-      <button type="button" class="secondary full" onclick="closeEditProfileCard()">Cancel</button>
-      <button type="button" class="primary full" onclick="saveEditedProfileCard()">Save</button>
-    </div>
-    <button type="button" class="card-edit-delete" onclick="deleteEditedProfileCard()">Delete Card</button>
-  </div>
-</div>
-
-<!-- FULL PROFILE CARD VIEW POPUP -->
-<div id="cardReadOverlay" class="card-read-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cardReadTitle" onclick="handleCardReadBackdrop(event)">
-  <div class="card-read-dialog">
-    <div class="card-read-heading">
-      <h2 id="cardReadTitle"></h2>
-      <button type="button" class="card-edit-close" onclick="closeProfileCardDetails()" aria-label="Close">×</button>
-    </div>
-    <p id="cardReadContent" class="card-read-content"></p>
-    <p id="cardReadMemo" class="card-read-memo"></p>
-  </div>
-</div>
 
 <!-- DASHBOARD -->
 <section id="dashboardScreen" class="screen">
@@ -691,7 +418,7 @@ body{padding-bottom:82px}
 <!-- ADD DASHBOARD CARD -->
 <section id="addCardScreen" class="screen">
 <div class="container" style="max-width:500px">
-  <button class="secondary back-button" onclick="showDashboard()">← Back</button>
+  <button class="secondary back-button" onclick="cancelAddCard()">← Back</button>
   <div class="panel">
     <h1>Add Dashboard Card</h1>
     <div class="field"><label>Card icon (emoji)</label><input id="cardIcon" placeholder="📚"></div>
@@ -780,8 +507,6 @@ const KEY_CARDS="life_exp_custom_cards";
 const KEY_LOGIN="life_exp_logged_in";
 const KEY_THEME="life_exp_theme";
 const KEY_CUSTOMIZE_TIP_SEEN="life_exp_customize_tip_seen";
-const KEY_PROFILE_CARDS="life_exp_profile_cards";
-const KEY_PROFILE_RESET="life_exp_profile_cards_reset_v1";
 
 let selectedAvatar="male";
 let editorReturn="dashboard";
@@ -791,36 +516,7 @@ let dragState=null;
 let editingProfileCardId=null;
 let profileCardResizeObserver=null;
 
-function updateProfileCardTextFit(card){
-  if(!card)return;
-  const title=card.querySelector(".profile-card-name");
-  const content=card.querySelector(".profile-card-content");
-  const memo=card.querySelector(".profile-card-memo");
-  if(!title||!content)return;
-  const styles=getComputedStyle(card);
-  const gap=parseFloat(styles.rowGap)||0;
-  const paddingTop=parseFloat(styles.paddingTop)||0;
-  const paddingBottom=parseFloat(styles.paddingBottom)||0;
-  const titleHeight=title.getBoundingClientRect().height;
-  const memoHeight=memo?memo.getBoundingClientRect().height:0;
-  const available=Math.max(0,card.clientHeight-paddingTop-paddingBottom-titleHeight-memoHeight-gap*(memo?2:1));
-  const lineHeight=parseFloat(getComputedStyle(content).lineHeight)||24;
-  const lines=Math.max(0,Math.floor((available+0.5)/lineHeight));
-  content.style.setProperty("--content-lines",String(lines));
-  content.style.visibility=lines>0?"visible":"hidden";
-}
-
-function observeProfileCardTextFit(card){
-  requestAnimationFrame(()=>updateProfileCardTextFit(card));
-  if(!profileCardResizeObserver){
-    profileCardResizeObserver=new ResizeObserver(entries=>{
-      entries.forEach(entry=>updateProfileCardTextFit(entry.target));
-    });
-  }
-  profileCardResizeObserver.observe(card);
-}
-
-const defaultProfile={
+const defaultProfile=const defaultProfile={
   name:"My Profile",headline:"",bio:"",location:"Malaysia",
   height:"",weight:"",interests:"",goals:"",achievements:"",
   avatar:"male",columns:5,cardOrder:[],cardSizes:{}
@@ -856,17 +552,7 @@ function getCards(){
     return Array.isArray(cards)?cards:[];
   }catch(e){return []}
 }
-function resetOldProfileCardsOnce(){
-  if(localStorage.getItem(KEY_PROFILE_RESET)==="true")return;
-  saveProfileCards([]);
-  const p=getProfile();
-  p.cardOrder=[];
-  p.cardSizes={};
-  saveProfileData(p);
-  localStorage.setItem(KEY_PROFILE_RESET,"true");
-}
-
-/* NAVIGATION */
+/* NAVIGATION *//* NAVIGATION */
 function showScreen(id){
   const target=document.getElementById(id);
   if(!target){
@@ -1027,391 +713,9 @@ function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
 
 /* OPEN PROFILE */
 /* ADD PROFILE CARDS */
-function openAddProfileCard(){
-  document.getElementById("profileCardTitle").value="";
-  document.getElementById("profileCardContent").value="";
-  document.getElementById("profileCardMemo").value="";
-  showScreen("addProfileCardScreen");
-}
-function addProfileCard(){
-  const title=document.getElementById("profileCardTitle").value.trim();
-  const content=document.getElementById("profileCardContent").value.trim();
-  const memo=document.getElementById("profileCardMemo").value.trim();
-  if(!title)return alert("Please enter a card name.");
-  if(!content)return alert("Please enter some card content.");
-  const cards=getProfileCards();
-  const id="profile_"+Date.now()+"_"+Math.floor(Math.random()*100000);
-  cards.push({id,title,content,memo,cols:2,rows:2,size:2});
-  saveProfileCards(cards);
-  showProfilePage();
-}
-
-/* FULL PROFILE CARD DETAILS */
-function openProfileCardDetails(id){
-  if(layoutEditing)return;
-  const card=getProfileCards().find(item=>String(item.id)===String(id));
-  if(!card)return;
-  document.getElementById("cardReadTitle").textContent=card.title||"Untitled";
-  document.getElementById("cardReadContent").textContent=card.content||"";
-  const memo=document.getElementById("cardReadMemo");
-  memo.textContent=card.memo||"";
-  memo.classList.toggle("hidden",!card.memo);
-  document.getElementById("cardReadOverlay").classList.remove("hidden");
-  document.body.style.overflow="hidden";
-}
-function closeProfileCardDetails(){
-  document.getElementById("cardReadOverlay").classList.add("hidden");
-  document.body.style.overflow="";
-}
-function handleCardReadBackdrop(event){
-  if(event.target.id==="cardReadOverlay")closeProfileCardDetails();
-}
-
-/* PROFILE CARD EDIT POPUP */
-function openEditProfileCard(id){
-  const card=getProfileCards().find(item=>String(item.id)===String(id));
-  if(!card)return;
-  editingProfileCardId=id;
-  document.getElementById("editProfileCardTitle").value=card.title||"";
-  document.getElementById("editProfileCardContent").value=card.content||"";
-  document.getElementById("editProfileCardMemo").value=card.memo||"";
-  document.getElementById("cardEditOverlay").classList.remove("hidden");
-  document.body.style.overflow="hidden";
-  setTimeout(()=>document.getElementById("editProfileCardTitle").focus(),50);
-}
-function closeEditProfileCard(){
-  document.getElementById("cardEditOverlay").classList.add("hidden");
-  document.body.style.overflow="";
-  editingProfileCardId=null;
-}
-function saveEditedProfileCard(){
-  if(editingProfileCardId===null)return;
-  const title=document.getElementById("editProfileCardTitle").value.trim();
-  const content=document.getElementById("editProfileCardContent").value.trim();
-  const memo=document.getElementById("editProfileCardMemo").value.trim();
-  if(!title){alert("Please enter a card title.");document.getElementById("editProfileCardTitle").focus();return}
-  if(!content){alert("Please enter some card content.");document.getElementById("editProfileCardContent").focus();return}
-  const cards=getProfileCards();
-  const card=cards.find(item=>String(item.id)===String(editingProfileCardId));
-  if(!card)return;
-  card.title=title;card.content=content;card.memo=memo;
-  saveProfileCards(cards);
-  closeEditProfileCard();
-  renderProfileGrid();
-}
-function deleteEditedProfileCard(){
-  if(editingProfileCardId===null)return;
-  deleteProfileCard(editingProfileCardId,false);
-  closeEditProfileCard();
-}
-function deleteProfileCard(id,ask=true){
-  if(ask&&!confirm("Delete this profile card?"))return;
-  const cards=getProfileCards();
-  const updated=cards.filter(item=>String(item.id)!==String(id));
-  if(updated.length===cards.length)return;
-  saveProfileCards(updated);
-  const p=getProfile();
-  p.cardOrder=(p.cardOrder||[]).filter(cardId=>String(cardId)!==String(id));
-  if(p.cardSizes)delete p.cardSizes[id];
-  saveProfileData(p);
-  renderProfileGrid();
-}
-
-/* CUSTOMIZE MODE */
-function updateLayoutButton(){
-  const button=document.getElementById("layoutButton");
-  if(!button)return;
-  button.title=layoutEditing?"Finish customizing":"Customize profile layout";
-  button.setAttribute("aria-label",button.title);
-  button.style.color=layoutEditing?"var(--accent)":"var(--text)";
-}
-function toggleLayoutEditor(){
-  layoutEditing=!layoutEditing;
-  dragState=null;
-  updateLayoutButton();
-  renderProfileGrid();
-  if(layoutEditing&&localStorage.getItem(KEY_CUSTOMIZE_TIP_SEEN)!=="true"){
-    document.getElementById("customizeTip").classList.remove("hidden");
-  }
-}
-function closeCustomizeTip(){
-  document.getElementById("customizeTip").classList.add("hidden");
-  localStorage.setItem(KEY_CUSTOMIZE_TIP_SEEN,"true");
-}
-
-/* PROFILE CARD ORDER */
-function getOrderedProfileCards(){
-  const cards=getProfileCards();
-  const p=getProfile();
-  const order=Array.isArray(p.cardOrder)?p.cardOrder:[];
-  const ordered=[];
-  order.forEach(id=>{
-    const card=cards.find(item=>String(item.id)===String(id));
-    if(card&&!ordered.includes(card))ordered.push(card);
-  });
-  cards.forEach(card=>{if(!ordered.includes(card))ordered.push(card)});
-  return ordered;
-}
-function saveCardOrder(cards){
-  const p=getProfile();
-  p.cardOrder=cards.map(card=>card.id);
-  saveProfileData(p);
-}
-
-/* CARD DIMENSIONS */
-function getCardDimensions(item){
-  let cols=Number(item.cols);
-  let rows=Number(item.rows);
-  if(!Number.isFinite(cols)||cols<1)cols=Number(item.size)||2;
-  if(!Number.isFinite(rows)||rows<1)rows=2;
-  cols=Math.max(1,Math.min(5,Math.round(cols)));
-  const rawCol=Number(item.col);
-  const col=Number.isFinite(rawCol)&&rawCol>=1
-    ?Math.max(1,Math.min(6-cols,Math.round(rawCol))):0;
-  return {cols,rows:Math.max(1,Math.round(rows)),col};
-}
-function saveCardDimensions(id,cols,rows){
-  const cards=getProfileCards();
-  const card=cards.find(item=>String(item.id)===String(id));
-  if(!card)return;
-  card.cols=Math.max(1,Math.min(5,Math.round(cols)));
-  card.rows=Math.max(1,Math.round(rows));
-  if(card.col)card.col=Math.max(1,Math.min(6-card.cols,Math.round(card.col)));
-  card.size=card.cols;
-  saveProfileCards(cards);
-}
-function saveCardColumn(id,col){
-  const cards=getProfileCards();
-  const card=cards.find(item=>String(item.id)===String(id));
-  if(!card)return;
-  const dimensions=getCardDimensions(card);
-  card.col=Math.max(1,Math.min(6-dimensions.cols,Math.round(col)));
-  saveProfileCards(cards);
-}
-
-/* CARD DRAGGING AND RESIZING */
-function beginCardInteraction(event,id,card,mode,dimensions){
-  if(!layoutEditing)return;
-  if(event.button!==undefined&&event.button!==0)return;
-  event.preventDefault();
-  event.stopPropagation();
-  try{card.setPointerCapture(event.pointerId)}catch(e){}
-  dragState={
-    type:mode,id,card,pointerId:event.pointerId,
-    startX:event.clientX,startY:event.clientY,
-    pointerOffsetX:event.clientX-card.getBoundingClientRect().left,
-    startCols:dimensions.cols,startRows:dimensions.rows,
-    startCol:dimensions.col||0,moved:false
-  };
-  if(mode==="move")card.classList.add("dragging");
-  document.addEventListener("pointermove",handleCardPointerMove,{passive:false});
-  document.addEventListener("pointerup",finishCardPointer);
-  document.addEventListener("pointercancel",finishCardPointer);
-}
-function getProfileGridColumnAt(clientX,cols){
-  const grid=document.getElementById("profileGrid");
-  const rect=grid.getBoundingClientRect();
-  const styles=getComputedStyle(grid);
-  const gap=parseFloat(styles.columnGap)||10;
-  const step=(grid.clientWidth-gap*4)/5+gap;
-  const column=Math.floor((clientX-rect.left)/step)+1;
-  return Math.max(1,Math.min(6-cols,column));
-}
-function handleCardPointerMove(event){
-  if(!dragState)return;
-  const state=dragState;
-  if(event.pointerId!==undefined&&state.pointerId!==undefined&&event.pointerId!==state.pointerId)return;
-  const dx=event.clientX-state.startX;
-  const dy=event.clientY-state.startY;
-
-  if(state.type==="move"){
-    if(Math.abs(dx)+Math.abs(dy)>8)state.moved=true;
-    if(!state.moved)return;
-    event.preventDefault();
-    const under=document.elementFromPoint(event.clientX,event.clientY);
-    const target=under?under.closest(".profile-card"):null;
-    document.querySelectorAll(".profile-card").forEach(c=>c.classList.remove("drop-target"));
-    if(target&&target!==state.card)target.classList.add("drop-target");
-    const col=getProfileGridColumnAt(event.clientX-state.pointerOffsetX,state.startCols);
-    state.previewCol=col;
-    return;
-  }
-
-  if(state.type==="resize"){
-    event.preventDefault();
-    const grid=document.getElementById("profileGrid");
-    const styles=getComputedStyle(grid);
-    const gapX=parseFloat(styles.columnGap)||10;
-    const gapY=parseFloat(styles.rowGap)||10;
-    const cellWidth=(grid.clientWidth-gapX*4)/5;
-    const cellHeight=parseFloat(styles.gridAutoRows)||70;
-    const stepX=cellWidth+gapX;
-    const stepY=cellHeight+gapY;
-    const cols=Math.max(1,Math.min(5,state.startCols+Math.round(dx/stepX)));
-    const rows=Math.max(1,state.startRows+Math.round(dy/stepY));
-    const col=state.startCol?Math.min(state.startCol,6-cols):0;
-    state.previewCols=cols;
-    state.previewRows=rows;
-    state.card.style.gridColumn=col?col+" / span "+cols:"span "+cols;
-    state.card.style.gridRow="span "+rows;
-  }
-}
-function finishCardPointer(event){
-  if(!dragState)return;
-  const state=dragState;
-  if(event&&state.pointerId!==undefined&&event.pointerId!==undefined&&event.pointerId!==state.pointerId)return;
-
-  if(state.type==="move"&&state.moved){
-    const under=document.elementFromPoint(event.clientX,event.clientY);
-    const target=under?under.closest(".profile-card"):null;
-    if(target&&target!==state.card){
-      const cards=getOrderedProfileCards();
-      const from=cards.findIndex(c=>String(c.id)===String(state.id));
-      const to=cards.findIndex(c=>String(c.id)===String(target.dataset.key));
-      if(from!==-1&&to!==-1){
-        const moved=cards.splice(from,1)[0];
-        cards.splice(to,0,moved);
-        saveCardOrder(cards);
-      }
-    }
-    saveCardColumn(state.id,state.previewCol||getProfileGridColumnAt(event.clientX-state.pointerOffsetX,state.startCols));
-  }
-  if(state.type==="resize"){
-    saveCardDimensions(
-      state.id,
-      state.previewCols||state.startCols,
-      state.previewRows||state.startRows
-    );
-  }
-  dragState=null;
-  document.removeEventListener("pointermove",handleCardPointerMove);
-  document.removeEventListener("pointerup",finishCardPointer);
-  document.removeEventListener("pointercancel",finishCardPointer);
-  renderProfileGrid();
-}
-
-/* IOS-STYLE CARD CONTROLS */
-function makeCardControls(id,card){
-  const remove=document.createElement("button");
-  remove.type="button";
-  remove.className="profile-card-delete";
-  remove.textContent="−";
-  remove.title="Delete card";
-  remove.setAttribute("aria-label","Delete profile card");
-  remove.addEventListener("pointerdown",event=>event.stopPropagation());
-  remove.addEventListener("click",event=>{
-    event.preventDefault();event.stopPropagation();
-    deleteProfileCard(id,true);
-  });
-
-  const edit=document.createElement("button");
-  edit.type="button";
-  edit.className="profile-card-edit";
-  edit.title="Edit card";
-  edit.setAttribute("aria-label","Edit profile card");
-  edit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
-  edit.addEventListener("pointerdown",event=>event.stopPropagation());
-  edit.addEventListener("click",event=>{
-    event.preventDefault();event.stopPropagation();
-    openEditProfileCard(id);
-  });
-
-  const resize=document.createElement("button");
-  resize.type="button";
-  resize.className="profile-card-resize";
-  resize.title="Drag to resize";
-  resize.setAttribute("aria-label","Resize profile card");
-  resize.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8"/><path d="M10 8h6v6"/></svg>';
-  resize.addEventListener("pointerdown",event=>{
-    const item=getProfileCards().find(c=>String(c.id)===String(id));
-    if(!item)return;
-    beginCardInteraction(event,id,card,"resize",getCardDimensions(item));
-  });
-  card.append(remove,edit,resize);
-}
-
-/* RENDER PROFILE GRID */
-function renderProfileGrid(){
-  const grid=document.getElementById("profileGrid");
-  if(!grid)return;
-  grid.classList.toggle("editing",layoutEditing);
-  if(profileCardResizeObserver)profileCardResizeObserver.disconnect();
-  grid.innerHTML="";
-  const cards=getOrderedProfileCards();
-  const empty=document.getElementById("emptyProfileCards");
-  if(empty)empty.classList.toggle("hidden",cards.length>0);
-
-  cards.forEach(item=>{
-    const dimensions=getCardDimensions(item);
-    const card=document.createElement("div");
-    card.className="profile-card";
-    card.dataset.key=item.id;
-    card.style.gridColumn=dimensions.col
-      ?dimensions.col+" / span "+dimensions.cols
-      :"span "+dimensions.cols;
-    card.style.gridRow="span "+dimensions.rows;
-
-    const heading=document.createElement("h3");
-    heading.className="profile-card-name";
-    heading.textContent=item.title||"Untitled";
-
-    const content=document.createElement("p");
-    content.className="profile-card-content";
-    content.textContent=item.content||"";
-    card.append(heading,content);
-
-    if(item.memo){
-      const memo=document.createElement("p");
-      memo.className="profile-card-memo";
-      memo.textContent=item.memo;
-      card.appendChild(memo);
-    }
-
-    if(layoutEditing){
-      makeCardControls(item.id,card);
-      card.style.cursor="grab";
-      card.addEventListener("pointerdown",event=>{
-        if(event.target.closest("button"))return;
-        beginCardInteraction(event,item.id,card,"move",dimensions);
-      });
-    }else{
-      card.setAttribute("role","button");
-      card.setAttribute("tabindex","0");
-      card.setAttribute("aria-label","View full details for "+(item.title||"profile card"));
-      card.addEventListener("click",()=>openProfileCardDetails(item.id));
-      card.addEventListener("keydown",event=>{
-        if(event.key==="Enter"||event.key===" "){
-          event.preventDefault();openProfileCardDetails(item.id);
-        }
-      });
-    }
-    grid.appendChild(card);
-    observeProfileCardTextFit(card);
-  });
-}
-
-/* RENDER PROFILE */
 function renderProfile(){
-  const p=getProfile();
-  document.getElementById("viewAvatar").textContent=avatarEmoji(p.avatar);
-  document.getElementById("viewName").textContent=p.name||"My Profile";
-  document.getElementById("viewHeadline").textContent=p.headline||"";
-  document.getElementById("viewLocation").textContent=p.location||"";
-  document.getElementById("viewHeight").textContent=p.height?p.height+" cm":"—";
-  document.getElementById("viewWeight").textContent=p.weight?p.weight+" kg":"—";
-  renderProfileGrid();
-}
-
-/* PROFILE COVER */
-function changeCover(){
-  const colours=[
-    "linear-gradient(120deg,#123c30,#276d50,#162a24)",
-    "linear-gradient(120deg,#172d46,#315d80,#1c2b3b)",
-    "linear-gradient(120deg,#49304b,#79516d,#2c2639)",
-    "linear-gradient(120deg,#594126,#967343,#29251d)"
-  ];
-  coverColour=(coverColour+1)%colours.length;
-  document.getElementById("profileCover").style.background=colours[coverColour];
+  updateIdentityHeaders();
+  renderCustomCards();
 }
 
 /* DASHBOARD AND THEME */
@@ -1470,8 +774,13 @@ function openSection(name){
 }
 function toggleDashboardCustomize(){
   dashboardCustomizing=!dashboardCustomizing;
-  const b=document.getElementById("dashboardCustomizeButton");
-  b.classList.toggle("active",dashboardCustomizing);b.title=dashboardCustomizing?"Finish customizing":"Customize dashboard cards";b.setAttribute("aria-label",b.title);
+  ["dashboardCustomizeButton","profileCustomizeButton"].forEach(id=>{
+    const b=document.getElementById(id);
+    if(!b)return;
+    b.classList.toggle("active",dashboardCustomizing);
+    b.title=dashboardCustomizing?"Finish customizing":"Customize cards";
+    b.setAttribute("aria-label",b.title);
+  });
   renderCustomCards();
 }
 function openDashboardCardEdit(id){
@@ -1490,9 +799,10 @@ function saveDashboardCardEdit(){
   c.icon=document.getElementById("dashboardEditIcon").value.trim()||"⭐";c.title=title;c.description=document.getElementById("dashboardEditDescription").value.trim();
   localStorage.setItem(KEY_CARDS,JSON.stringify(cards));closeDashboardCardEdit();renderCustomCards();
 }
-function saveDashboardCardOrder(){
-  const ids=Array.from(document.getElementById("customCards").children).map(el=>el.dataset.cardId),cards=getCards();
-  cards.sort((a,b)=>ids.indexOf(String(a.id))-ids.indexOf(String(b.id)));localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
+function saveDashboardCardOrder(host){
+  const ids=Array.from(host.children).map(el=>el.dataset.cardId),cards=getCards();
+  cards.sort((a,b)=>ids.indexOf(String(a.id))-ids.indexOf(String(b.id)));
+  localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
 }
 function beginDashboardCardDrag(event,el){
   if(!dashboardCustomizing||event.target.closest("button")||dashboardDragState)return;
@@ -1509,12 +819,13 @@ function beginDashboardCardDrag(event,el){
   preview.style.left=rect.left+"px";
   preview.style.top=rect.top+"px";
   document.body.appendChild(preview);
+  const host=el.parentElement;
   dashboardDragState={
-    card:el,preview,pointerId:event.pointerId,
+    card:el,preview,host,pointerId:event.pointerId,
     offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top,
     startX:event.clientX,startY:event.clientY,moved:false
   };
-  document.getElementById("customCards").classList.add("drag-active");
+  host.classList.add("drag-active");
 }
 function moveDashboardCardDrag(event){
   const state=dashboardDragState;
@@ -1527,11 +838,11 @@ function moveDashboardCardDrag(event){
 function finishDashboardCardDrag(event){
   const state=dashboardDragState;
   if(!state||event.pointerId!==state.pointerId)return;
-  const host=document.getElementById("customCards");
+  const host=state.host;
   const elements=document.elementsFromPoint(event.clientX,event.clientY);
   const target=elements
-    .map(node=>node.closest&&node.closest("#customCards .dashboard-card"))
-    .find(card=>card&&card!==state.card);
+    .map(node=>node.closest&&node.closest(".dashboard-card"))
+    .find(card=>card&&card!==state.card&&host.contains(card));
   if(state.moved&&target){
     const cards=Array.from(host.children);
     const from=cards.indexOf(state.card),to=cards.indexOf(target);
@@ -1540,7 +851,7 @@ function finishDashboardCardDrag(event){
       reordered[from]=target;
       reordered[to]=state.card;
       reordered.forEach(card=>host.appendChild(card));
-      saveDashboardCardOrder();
+      saveDashboardCardOrder(host);
     }
   }
   state.preview.remove();
@@ -1550,11 +861,17 @@ function finishDashboardCardDrag(event){
 document.addEventListener("pointermove",moveDashboardCardDrag,{passive:false});
 document.addEventListener("pointerup",finishDashboardCardDrag);
 document.addEventListener("pointercancel",finishDashboardCardDrag);
-function openAddCard(){
+let cardReturnScreen="dashboard";
+function openAddCard(from="dashboard"){
+  cardReturnScreen=from==="profile"?"profile":"dashboard";
   document.getElementById("cardIcon").value="";
   document.getElementById("cardTitle").value="";
   document.getElementById("cardDescription").value="";
   showScreen("addCardScreen");
+}
+function cancelAddCard(){
+  if(cardReturnScreen==="profile")showProfilePage();
+  else showDashboard();
 }
 function addCustomCard(){
   const icon=document.getElementById("cardIcon").value.trim()||"⭐";
@@ -1564,7 +881,9 @@ function addCustomCard(){
   const cards=getCards();
   cards.push({id:Date.now(),icon,title,description});
   localStorage.setItem(KEY_CARDS,JSON.stringify(cards));
-  showDashboard();
+  renderCustomCards();
+  if(cardReturnScreen==="profile")showProfilePage();
+  else showDashboard();
 }
 let pendingDashboardCardDeleteId=null;
 
@@ -1593,23 +912,34 @@ function handleDashboardDeleteBackdrop(event){
   if(event.target.id==="dashboardDeleteOverlay")cancelDashboardCardDelete();
 }
 function renderCustomCards(){
-  const host=document.getElementById("customCards");host.innerHTML="";host.classList.toggle("customizing",dashboardCustomizing);
-  getCards().forEach(card=>{
-    const wrapper=document.createElement("div");wrapper.className="dashboard-card";wrapper.dataset.cardId=String(card.id);
-    const icon=document.createElement("div");icon.className="card-icon";icon.textContent=card.icon||"⭐";
-    const title=document.createElement("h3");title.textContent=card.title||"Untitled";
-    const description=document.createElement("p");description.textContent=card.description||"Your personal tracker.";
-    const tools=document.createElement("div");tools.className="dashboard-card-tools";
-    const edit=document.createElement("button");edit.type="button";edit.title="Edit card";edit.setAttribute("aria-label","Edit card");
-    edit.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
-    edit.addEventListener("pointerdown",e=>e.stopPropagation());edit.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openDashboardCardEdit(card.id)});
-    const remove=document.createElement("button");remove.type="button";remove.title="Delete card";remove.setAttribute("aria-label","Delete card");
-    remove.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"/></svg>';
-    remove.addEventListener("pointerdown",e=>e.stopPropagation());remove.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();deleteCustomCard(card.id)});
-    tools.append(edit,remove);wrapper.append(icon,title,description,tools);
-    wrapper.addEventListener("click",()=>{if(!dashboardCustomizing)openSection(card.title)});
-    wrapper.addEventListener("pointerdown",e=>beginDashboardCardDrag(e,wrapper));host.appendChild(wrapper);
+  const cards=getCards();
+  ["customCards","customCardsProfile"].forEach(hostId=>{
+    const host=document.getElementById(hostId);
+    if(!host)return;
+    host.innerHTML="";
+    host.classList.toggle("customizing",dashboardCustomizing);
+    cards.forEach(card=>{
+      const wrapper=document.createElement("div");wrapper.className="dashboard-card";wrapper.dataset.cardId=String(card.id);
+      const icon=document.createElement("div");icon.className="card-icon";icon.textContent=card.icon||"⭐";
+      const title=document.createElement("h3");title.textContent=card.title||"Untitled";
+      const description=document.createElement("p");description.textContent=card.description||"Your personal tracker.";
+      const tools=document.createElement("div");tools.className="dashboard-card-tools";
+      const edit=document.createElement("button");edit.type="button";edit.title="Edit card";edit.setAttribute("aria-label","Edit card");
+      edit.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
+      edit.addEventListener("pointerdown",e=>e.stopPropagation());
+      edit.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openDashboardCardEdit(card.id)});
+      const remove=document.createElement("button");remove.type="button";remove.title="Delete card";remove.setAttribute("aria-label","Delete card");
+      remove.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"/></svg>';
+      remove.addEventListener("pointerdown",e=>e.stopPropagation());
+      remove.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();deleteCustomCard(card.id)});
+      tools.append(edit,remove);wrapper.append(icon,title,description,tools);
+      wrapper.addEventListener("click",()=>{if(!dashboardCustomizing)openSection(card.title)});
+      wrapper.addEventListener("pointerdown",e=>beginDashboardCardDrag(e,wrapper));
+      host.appendChild(wrapper);
+    });
   });
+  const empty=document.getElementById("emptyProfileCards");
+  if(empty)empty.classList.toggle("hidden",cards.length>0);
 }
 
 /* CLOSE CARD EDITOR WITH ESCAPE */
@@ -1622,17 +952,13 @@ document.addEventListener("keydown",event=>{
     cancelDashboardCardDelete();
     return;
   }
-  if(!document.getElementById("cardEditOverlay").classList.contains("hidden")){
-    closeEditProfileCard();
-  }else if(!document.getElementById("cardReadOverlay").classList.contains("hidden")){
-    closeProfileCardDetails();
-  }
+  const cardEdit=document.getElementById("dashboardEditOverlay");
+  if(cardEdit&&!cardEdit.classList.contains("hidden"))closeDashboardCardEdit();
 });
 
 /* APP STARTUP */
 function startApp(){
   loadTheme();
-  resetOldProfileCardsOnce();
   const loggedIn=localStorage.getItem(KEY_LOGIN)==="true";
   if(loggedIn){
     if(localStorage.getItem(KEY_PROFILE))showDashboard();
