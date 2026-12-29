@@ -43,10 +43,10 @@ button{cursor:pointer}
 .screen.active.nav-enter-from-right,.screen.active.nav-enter-from-left{
   position:relative;z-index:1
 }
-.screen.active.nav-enter-from-right{animation:navSlideInFromRight 650ms cubic-bezier(.22,.61,.36,1) both}
-.screen.active.nav-enter-from-left{animation:navSlideInFromLeft 650ms cubic-bezier(.22,.61,.36,1) both}
-.screen.nav-exit-left{animation:navSlideOutLeft 650ms cubic-bezier(.22,.61,.36,1) both}
-.screen.nav-exit-right{animation:navSlideOutRight 650ms cubic-bezier(.22,.61,.36,1) both}
+.screen.active.nav-enter-from-right{animation:navSlideInFromRight 300ms cubic-bezier(.22,.61,.36,1) both}
+.screen.active.nav-enter-from-left{animation:navSlideInFromLeft 300ms cubic-bezier(.22,.61,.36,1) both}
+.screen.nav-exit-left{animation:navSlideOutLeft 300ms cubic-bezier(.22,.61,.36,1) both}
+.screen.nav-exit-right{animation:navSlideOutRight 300ms cubic-bezier(.22,.61,.36,1) both}
 @keyframes navSlideInFromRight{
   from{opacity:.82;transform:translateX(32px)}
   to{opacity:1;transform:translateX(0)}
