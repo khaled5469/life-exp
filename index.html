@@ -35,6 +35,34 @@ button{cursor:pointer}
 }
 .screen{display:none;min-height:100vh}
 .screen.active{display:block}
+/* DASHBOARD / PROFILE NAVIGATION SLIDE */
+.screen.nav-exit-left,.screen.nav-exit-right{
+  display:block;position:absolute;top:0;left:0;width:100%;
+  z-index:2;pointer-events:none
+}
+.screen.active.nav-enter-from-right,.screen.active.nav-enter-from-left{
+  position:relative;z-index:1
+}
+.screen.active.nav-enter-from-right{animation:navSlideInFromRight 650ms cubic-bezier(.22,.61,.36,1) both}
+.screen.active.nav-enter-from-left{animation:navSlideInFromLeft 650ms cubic-bezier(.22,.61,.36,1) both}
+.screen.nav-exit-left{animation:navSlideOutLeft 650ms cubic-bezier(.22,.61,.36,1) both}
+.screen.nav-exit-right{animation:navSlideOutRight 650ms cubic-bezier(.22,.61,.36,1) both}
+@keyframes navSlideInFromRight{
+  from{opacity:.82;transform:translateX(32px)}
+  to{opacity:1;transform:translateX(0)}
+}
+@keyframes navSlideInFromLeft{
+  from{opacity:.82;transform:translateX(-32px)}
+  to{opacity:1;transform:translateX(0)}
+}
+@keyframes navSlideOutLeft{
+  from{opacity:1;transform:translateX(0)}
+  to{opacity:.82;transform:translateX(-32px)}
+}
+@keyframes navSlideOutRight{
+  from{opacity:1;transform:translateX(0)}
+  to{opacity:.82;transform:translateX(32px)}
+}
 .container{width:min(100% - 28px,760px);margin:auto;padding:22px 0 40px}
 .panel{
   background:var(--panel);border:1px solid var(--border);
@@ -814,10 +842,34 @@ function resetOldProfileCardsOnce(){
 
 /* NAVIGATION */
 function showScreen(id){
-  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
   const target=document.getElementById(id);
   if(!target){console.error("Screen not found:",id);return}
-  target.classList.add("active");
+  const current=document.querySelector(".screen.active");
+  const isNavSwitch=current&&(
+    (current.id==="dashboardScreen"&&id==="profileScreen")||
+    (current.id==="profileScreen"&&id==="dashboardScreen")
+  );
+  if(isNavSwitch){
+    const toProfile=id==="profileScreen";
+    const exitClass=toProfile?"nav-exit-left":"nav-exit-right";
+    const enterClass=toProfile?"nav-enter-from-right":"nav-enter-from-left";
+    document.querySelectorAll(".screen").forEach(s=>{
+      s.classList.remove("nav-exit-left","nav-exit-right","nav-enter-from-left","nav-enter-from-right");
+      if(s!==current&&s!==target)s.classList.remove("active");
+    });
+    current.classList.remove("active");
+    current.classList.add(exitClass);
+    target.classList.add("active",enterClass);
+    window.setTimeout(()=>{
+      current.classList.remove(exitClass);
+      target.classList.remove(enterClass);
+    },650);
+  }else{
+    document.querySelectorAll(".screen").forEach(s=>{
+      s.classList.remove("active","nav-exit-left","nav-exit-right","nav-enter-from-left","nav-enter-from-right");
+    });
+    target.classList.add("active");
+  }
   updateBottomNavigation(id);
   window.scrollTo(0,0);
 }
