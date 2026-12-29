@@ -524,7 +524,7 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 <!-- ADD PROFILE CARD -->
 <section id="addProfileCardScreen" class="screen">
 <div class="container" style="max-width:600px">
-  <button class="secondary back-button" onclick="openProfile()">← Back</button>
+  <button class="secondary back-button" onclick="showDashboard()">← Dashboard</button>
   <div class="panel">
     <h1>Add Profile Card</h1>
     <p>Create your own profile section.</p>
@@ -889,11 +889,11 @@ function saveProfile(){
   };
   saveProfileData(p);
   if(editorReturn==="setup")showDashboard();
-  else openProfile();
+  else showDashboard();
 }
 function backFromEditor(){
   if(editorReturn==="setup")logout();
-  else openProfile();
+  else showDashboard();
 }
 function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
 
@@ -915,7 +915,7 @@ function addProfileCard(){
   const id="profile_"+Date.now()+"_"+Math.floor(Math.random()*100000);
   cards.push({id,title,content,memo,cols:2,rows:2,size:2});
   saveProfileCards(cards);
-  openProfile();
+  showDashboard();
 }
 
 /* FULL PROFILE CARD DETAILS */
