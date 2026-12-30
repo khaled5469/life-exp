@@ -299,6 +299,10 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 .profile-cover-identity .profile-name-label strong{
   display:block;font-size:21px;line-height:1.25
 }
+.profile-cover-about-me{
+  margin-top:4px;font-size:12px;line-height:1.4;
+  color:var(--muted);text-align:center;font-weight:400
+}
 @keyframes profileIdentityFadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){
   .profile-cover-photo,.profile-cover-identity{animation:none;opacity:1}
@@ -499,6 +503,7 @@ input,textarea{min-width:0}
     <div class="profile-floating-avatar" id="profileCoverAvatar" aria-label="Profile avatar">👨🏻</div>
     <div class="profile-cover-identity">
       <span class="profile-name-label"><strong id="profileCoverName">My Profile</strong></span>
+      <div class="profile-cover-about-me hidden" id="profileCoverAboutMe"></div>
     </div>
   </div>
   <div class="cover-actions-overlay hidden" id="coverActionsOverlay" onclick="handleCoverActionsBackdrop(event)" role="presentation">
@@ -1154,12 +1159,18 @@ function updateIdentityHeaders(){
   const dashName=document.getElementById("dashName");
   const dashAvatar=document.getElementById("dashAvatar");
   const coverName=document.getElementById("profileCoverName");
+  const coverAboutMe=document.getElementById("profileCoverAboutMe");
   const coverAvatar=document.getElementById("profileCoverAvatar");
   const editorName=document.getElementById("editorHeaderName");
   const editorAvatar=document.getElementById("editorHeaderAvatar");
   if(dashName)dashName.textContent=name;
   if(dashAvatar)dashAvatar.textContent=avatar;
   if(coverName)coverName.textContent=name;
+  if(coverAboutMe){
+    const aboutMe=(p.headline||"").trim();
+    coverAboutMe.textContent=aboutMe;
+    coverAboutMe.classList.toggle("hidden",!aboutMe);
+  }
   if(coverAvatar)coverAvatar.textContent=avatar;
   if(editorName)editorName.textContent=name;
   if(editorAvatar)editorAvatar.textContent=avatar;
