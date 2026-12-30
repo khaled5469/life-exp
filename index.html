@@ -229,27 +229,22 @@ body.light .theme-moon{opacity:0;transform:rotate(90deg) scale(.5)}
 body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 
 /* PROFILE COVER AND FLOATING AVATAR */
-.profile-cover-header{position:relative;margin:0 0 24px}
+.profile-cover-header{position:relative;margin:0 0 24px;isolation:isolate}
 .profile-cover-photo{
   width:100vw;height:190px;position:relative;left:50%;
-  margin-left:-50vw;overflow:hidden;border-radius:0;
+  margin-left:-50vw;overflow:hidden;border-radius:0 0 30px 30px;
   background:
     radial-gradient(ellipse at 78% 22%,rgba(116,190,205,.42),transparent 38%),
     radial-gradient(ellipse at 18% 90%,rgba(29,91,119,.7),transparent 45%),
     linear-gradient(135deg,#263f54 0%,#42677b 48%,#7895a2 100%);
   opacity:0;animation:profileCoverFadeIn 1.15s ease forwards
 }
-/* Inward-curving bottom corners: the page background cuts into the cover. */
-.profile-cover-photo:before{
-  content:"";position:absolute;left:0;bottom:0;width:44px;height:44px;
-  background:var(--bg);border-radius:0 44px 0 0;z-index:2;pointer-events:none
-}
-.profile-cover-photo:after{
-  content:"";position:absolute;right:0;bottom:0;width:44px;height:44px;
-  background:var(--bg);border-radius:44px 0 0 0;z-index:2;pointer-events:none
-}
-.profile-cover-photo:after{
-  box-shadow:0 0 0 0 var(--bg);
+/* Full-width page surface overlaps the cover; only its top corners are rounded. */
+.profile-cover-header:after{
+  content:"";position:absolute;top:165px;left:50%;
+  width:100vw;height:calc(100% - 165px);
+  transform:translateX(-50%);background:var(--panel);
+  border-radius:40px 40px 0 0;z-index:1;pointer-events:none
 }
 @keyframes profileCoverFadeIn{from{opacity:0}to{opacity:1}}
 .profile-cover-theme{
@@ -257,7 +252,7 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
   background:rgba(10,22,31,.22);color:#fff
 }
 .profile-floating-avatar{
-  position:absolute;left:50%;bottom:-43px;z-index:2;
+  position:absolute;left:50%;bottom:-43px;z-index:3;
   width:88px;height:88px;transform:translateX(-50%);
   display:flex;align-items:center;justify-content:center;
   overflow:hidden;border-radius:50%;aspect-ratio:1/1;
@@ -266,7 +261,7 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
   font-size:43px;line-height:1
 }
 .profile-cover-identity{
-  padding:51px 12px 4px;text-align:center;
+  position:relative;z-index:2;padding:51px 12px 4px;text-align:center;
   animation:profileIdentityFadeIn .65s ease .2s both
 }
 .profile-cover-identity .profile-name-label{
