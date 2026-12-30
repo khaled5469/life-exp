@@ -246,9 +246,8 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 .profile-cover-file{display:none}
 /* The profile uses a clean white page background; no overlay sits over the cover. */
 @keyframes profileCoverFadeIn{from{opacity:0}to{opacity:1}}
-.profile-cover-theme{
-  position:absolute;top:22px;right:14px;z-index:3;
-  background:rgba(10,22,31,.22);color:#fff
+.profile-cover-theme-position{
+  position:absolute;top:22px;right:14px;z-index:3
 }
 .profile-cover-photo{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .profile-cover-photo:focus-visible{outline:3px solid #fff;outline-offset:-5px}
@@ -400,10 +399,13 @@ body{padding-bottom:82px}
     <div class="profile-cover-photo" role="button" tabindex="0" aria-label="Open cover photo options" onclick="openCoverActions()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCoverActions()}">
       <img id="profileCoverGif" class="profile-cover-gif hidden" alt="" aria-hidden="true">
     </div>
-    <button class="theme-toggle profile-cover-theme" onclick="toggleTheme()" aria-label="Switch theme" title="Change theme">
+    <button class="theme-toggle profile-cover-theme-position" onclick="toggleTheme()" aria-label="Switch to light mode" title="Change theme">
       <span class="theme-icon-wrap">
         <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
-        <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2m-17.07 7.07 1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+        <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2m-7.07-15.07 1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2m-17.07 7.07 1.42-1.42m11.3-11.3 1.42-1.42"/>
+        </svg>
       </span>
     </button>
     <div class="profile-floating-avatar" id="profileCoverAvatar" aria-label="Profile avatar">👨🏻</div>
