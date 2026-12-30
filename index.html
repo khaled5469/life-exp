@@ -683,6 +683,19 @@ input,textarea{min-width:0}
 </div>
 </section>
 
+<!-- CLOSE APP CONFIRMATION -->
+<div id="closeAppOverlay" class="dashboard-delete-overlay hidden"
+     role="dialog" aria-modal="true" aria-labelledby="closeAppTitle">
+  <div class="dashboard-delete-dialog">
+    <h2 id="closeAppTitle">Close LIFE EXP?</h2>
+    <p>Do you want to close the app?</p>
+    <div class="dashboard-delete-actions">
+      <button type="button" class="secondary" onclick="stayInApp()">Stay</button>
+      <button type="button" class="danger" onclick="confirmCloseApp()">Close App</button>
+    </div>
+  </div>
+</div>
+
 <!-- DASHBOARD CARD DETAIL -->
 <section id="dashboardCardDetailScreen" class="screen">
 <div class="container" style="max-width:600px">
@@ -879,6 +892,9 @@ function showScreen(id,options={}){
     }else{
       history.pushState(state,"",location.href);
     }
+    if(id==="dashboardScreen"){
+      history.pushState({lifeExpScreen:id,lifeExpCloseGuard:true},"",location.href);
+    }
   }
 
   document.querySelectorAll(".screen").forEach(screen=>{
@@ -897,13 +913,39 @@ function showScreen(id,options={}){
   window.scrollTo(0,0);
 }
 
+let allowDashboardExit=false;
 window.addEventListener("popstate",event=>{
+  if(activeScreenId==="dashboardScreen"&&storageGet(KEY_LOGIN)==="true"&&!allowDashboardExit){
+    history.pushState({lifeExpScreen:"dashboardScreen",lifeExpCloseGuard:true},"",location.href);
+    openCloseAppDialog();
+    return;
+  }
+  if(allowDashboardExit)allowDashboardExit=false;
   let previousScreen=event.state&&event.state.lifeExpScreen;
   if(!previousScreen||!document.getElementById(previousScreen)){
     previousScreen=storageGet(KEY_LOGIN)==="true"?"dashboardScreen":"loginScreen";
   }
   showScreen(previousScreen,{fromHistory:true});
 });
+function openCloseAppDialog(){
+  const popup=document.getElementById("closeAppOverlay");
+  if(!popup)return;
+  popup.classList.remove("hidden");
+  document.body.style.overflow="hidden";
+  const stay=popup.querySelector("button");
+  if(stay)stay.focus();
+}
+function stayInApp(){
+  const popup=document.getElementById("closeAppOverlay");
+  if(popup)popup.classList.add("hidden");
+  document.body.style.overflow="";
+}
+function confirmCloseApp(){
+  stayInApp();
+  allowDashboardExit=true;
+  history.go(-2);
+}
+
 function updateBottomNavigation(screenId){
   const nav=document.getElementById("bottomNav");
   if(!nav)return;
@@ -1563,6 +1605,11 @@ document.addEventListener("keydown",event=>{
   const dashboardDelete=document.getElementById("dashboardDeleteOverlay");
   if(dashboardDelete&&!dashboardDelete.classList.contains("hidden")){
     cancelDashboardCardDelete();
+    return;
+  }
+  const closeApp=document.getElementById("closeAppOverlay");
+  if(closeApp&&!closeApp.classList.contains("hidden")){
+    stayInApp();
     return;
   }
   const coverActions=document.getElementById("coverActionsOverlay");
