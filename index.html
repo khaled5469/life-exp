@@ -243,18 +243,32 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
   display:block;z-index:1
 }
-.profile-cover-change{
-  position:absolute;top:10px;left:10px;z-index:3;
-  padding:9px 12px;border:1px solid rgba(255,255,255,.28);
-  border-radius:10px;background:rgba(10,22,31,.42);color:#fff;
-  font-size:12px;font-weight:700;backdrop-filter:blur(5px)
-}
 .profile-cover-file{display:none}
 /* The profile uses a clean white page background; no overlay sits over the cover. */
 @keyframes profileCoverFadeIn{from{opacity:0}to{opacity:1}}
 .profile-cover-theme{
-  position:absolute;top:10px;right:10px;z-index:3;
+  position:absolute;top:22px;right:14px;z-index:3;
   background:rgba(10,22,31,.22);color:#fff
+}
+.profile-cover-photo{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.profile-cover-photo:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+.cover-actions-overlay{
+  position:fixed;inset:0;z-index:1300;background:rgba(0,0,0,.68);
+  display:flex;align-items:center;justify-content:center;padding:20px
+}
+.cover-actions-dialog{
+  width:min(100%,360px);background:var(--panel);color:var(--text);
+  border:1px solid var(--border);border-radius:20px;padding:22px 20px 16px;
+  box-shadow:0 18px 55px #0009;text-align:center
+}
+.cover-actions-dialog h2{margin:0 0 8px}
+.cover-actions-dialog p{font-size:13px;margin:0 0 20px}
+.cover-actions-buttons{display:grid;gap:10px}
+.cover-actions-buttons button{width:100%;min-height:46px}
+.cover-actions-close{
+  display:flex;align-items:center;justify-content:center;
+  width:42px;height:42px;margin:17px auto 0;border:0;border-radius:50%;
+  background:var(--panel2);color:var(--text);font-size:25px;line-height:1
 }
 .profile-floating-avatar{
   position:absolute;left:50%;top:144px;z-index:3;
@@ -383,11 +397,9 @@ body{padding-bottom:82px}
 <section id="profileScreen" class="screen">
 <div class="container" style="max-width:600px">
   <div class="profile-cover-header">
-    <div class="profile-cover-photo" aria-label="Profile cover photo">
+    <div class="profile-cover-photo" role="button" tabindex="0" aria-label="Open cover photo options" onclick="openCoverActions()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCoverActions()}">
       <img id="profileCoverGif" class="profile-cover-gif hidden" alt="" aria-hidden="true">
     </div>
-    <button type="button" class="profile-cover-change" onclick="openCoverGifPicker()">Change GIF</button>
-    <input class="profile-cover-file" id="profileCoverGifInput" type="file" accept="image/gif,.gif" onchange="handleCoverGifChange(event)" aria-label="Choose profile cover GIF">
     <button class="theme-toggle profile-cover-theme" onclick="toggleTheme()" aria-label="Switch theme" title="Change theme">
       <span class="theme-icon-wrap">
         <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
@@ -399,6 +411,19 @@ body{padding-bottom:82px}
       <span class="profile-name-label"><strong id="profileCoverName">My Profile</strong></span>
     </div>
   </div>
+  <div class="cover-actions-overlay hidden" id="coverActionsOverlay" onclick="handleCoverActionsBackdrop(event)" role="presentation">
+    <div class="cover-actions-dialog" role="dialog" aria-modal="true" aria-labelledby="coverActionsTitle">
+      <h2 id="coverActionsTitle">Cover Photo</h2>
+      <p>Choose what you want to do with your cover.</p>
+      <div class="cover-actions-buttons">
+        <button type="button" class="primary" onclick="openCoverGifPicker()">Change GIF</button>
+        <button type="button" class="danger" id="deleteCoverGifButton" onclick="deleteCoverGif()">Delete GIF</button>
+      </div>
+      <button type="button" class="cover-actions-close" onclick="closeCoverActions()" aria-label="Close cover photo options" title="Close">×</button>
+    </div>
+  </div>
+  <input class="profile-cover-file" id="profileCoverGifInput" type="file" accept="image/gif,.gif" onchange="handleCoverGifChange(event)" aria-label="Choose profile cover GIF">
+
   <div class="section-heading" style="margin-top:8px">
     <h2>My Cards</h2>
     <div class="dashboard-toolbar">
@@ -854,8 +879,25 @@ function renderProfile(){
 
 /* PROFILE COVER GIF STORAGE */
 let activeCoverGifUrl=null;
+function openCoverActions(){
+  const overlay=document.getElementById("coverActionsOverlay");
+  if(!overlay)return;
+  const deleteButton=document.getElementById("deleteCoverGifButton");
+  if(deleteButton)deleteButton.disabled=!activeCoverGifUrl;
+  overlay.classList.remove("hidden");
+  document.body.style.overflow="hidden";
+}
+function closeCoverActions(){
+  const overlay=document.getElementById("coverActionsOverlay");
+  if(overlay)overlay.classList.add("hidden");
+  document.body.style.overflow="";
+}
+function handleCoverActionsBackdrop(event){
+  if(event.target.id==="coverActionsOverlay")closeCoverActions();
+}
 function openCoverGifPicker(){
   const picker=document.getElementById("profileCoverGifInput");
+  closeCoverActions();
   if(picker)picker.click();
 }
 function openCoverDatabase(){
@@ -890,6 +932,24 @@ async function readCoverGifBlob(){
     transaction.oncomplete=()=>db.close();
     transaction.onerror=()=>db.close();
   });
+}
+async function deleteCoverGif(){
+  if(!activeCoverGifUrl)return;
+  try{
+    const db=await openCoverDatabase();
+    await new Promise((resolve,reject)=>{
+      const transaction=db.transaction("cover","readwrite");
+      transaction.objectStore("cover").delete("profile-cover-gif");
+      transaction.oncomplete=()=>{db.close();resolve()};
+      transaction.onerror=()=>{const error=transaction.error;db.close();reject(error||new Error("Could not delete the GIF."))};
+      transaction.onabort=()=>{const error=transaction.error;db.close();reject(error||new Error("Deleting the GIF was cancelled."))};
+    });
+    applyCoverGif(null);
+    closeCoverActions();
+  }catch(error){
+    console.error("LIFE EXP could not delete the profile cover GIF:",error);
+    alert("The cover GIF could not be deleted. Please try again.");
+  }
 }
 function applyCoverGif(blob){
   const image=document.getElementById("profileCoverGif");
@@ -1195,6 +1255,8 @@ document.addEventListener("keydown",event=>{
     cancelDashboardCardDelete();
     return;
   }
+  const coverActions=document.getElementById("coverActionsOverlay");
+  if(coverActions&&!coverActions.classList.contains("hidden"))closeCoverActions();
 
 });
 
