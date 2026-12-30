@@ -1,4 +1,4 @@
-const CACHE_NAME = "realistic-exp-v1";
+const CACHE_NAME = "life-exp-v2";
 
 const FILES_TO_CACHE = [
   "./",
@@ -18,20 +18,37 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(key => key !== CACHE_NAME)
-            .map(key => caches.delete(key))
+        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET") return;
+  const request = event.request;
+  if (request.method !== "GET") return;
 
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      return cached || fetch(event.request);
-    })
-  );
+  const requestUrl = new URL(request.url);
+  if (requestUrl.origin !== self.location.origin) return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+
+    if (request.mode === "navigate") {
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch (error) {
+        const cachedPage = await cache.match(request);
+        const cachedIndex = await cache.match(
+          new URL("./index.html", self.registration.scope).href
+        );
+        return cachedPage || cachedIndex;
+      }
+    }
+
+    const cachedResponse = await cache.match(request);
+    return cachedResponse || fetch(request);
+  })());
 });
