@@ -249,7 +249,7 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
   background:rgba(10,22,31,.22);color:#fff
 }
 .profile-floating-avatar{
-  position:absolute;left:50%;bottom:-26px;z-index:2;
+  position:absolute;left:50%;bottom:-43px;z-index:2;
   width:88px;height:88px;transform:translateX(-50%);
   display:flex;align-items:center;justify-content:center;
   overflow:hidden;border-radius:50%;aspect-ratio:1/1;
@@ -317,33 +317,6 @@ body{padding-bottom:82px}
   .profile-stat-value{font-size:16px}
   .card-edit-dialog{padding:17px}
 }
-
-/* DEVELOPER STUDIO */
-.dev-studio-launch{margin-top:12px}
-.dev-studio-screen{background:var(--bg)}
-.dev-studio-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
-.dev-studio-tabs{display:flex;gap:7px;overflow-x:auto;padding-bottom:5px}
-.dev-studio-tabs button{white-space:nowrap}
-.dev-studio-workspace{display:grid;grid-template-columns:1fr;gap:12px}
-.dev-studio-canvas{min-height:300px;background:var(--panel2);border:1px dashed var(--border);border-radius:16px;padding:12px;overflow:auto}
-.dev-studio-canvas.inspecting [data-dev-selected="true"]{outline:2px solid var(--accent)!important;outline-offset:3px;cursor:move!important}
-.dev-studio-panel{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:14px}
-.dev-studio-panel h3{font-size:15px;margin-bottom:12px}
-.dev-studio-property{margin:12px 0}
-.dev-studio-property label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-bottom:6px}
-.dev-studio-property input[type=range]{padding:0;accent-color:var(--accent)}
-.dev-studio-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.dev-studio-actions button{width:100%}
-.dev-floating-bar{position:fixed;left:12px;right:12px;bottom:92px;z-index:1800;background:var(--panel);border:1px solid var(--accent);border-radius:16px;padding:10px;box-shadow:0 12px 35px #0008;display:flex;align-items:center;gap:8px}
-.dev-floating-bar button{flex:1;min-width:0;padding:10px 7px;font-size:12px}
-.dev-floating-bar .dev-close{flex:0 0 38px}
-.dev-inspector-hint{font-size:12px;color:var(--muted);line-height:1.45}
-.dev-code-output{min-height:150px;font-family:monospace;font-size:12px}
-.dev-layer-row{display:flex;align-items:center;gap:9px;padding:9px;border-radius:9px;background:var(--panel2);margin:6px 0;font-size:13px}
-.dev-layer-row button{margin-left:auto;padding:5px 8px}
-.dev-studio-screen .container{max-width:1100px}
-@media(min-width:850px){.dev-studio-workspace{grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr)}}
-
 </style>
 </head>
 
@@ -578,81 +551,7 @@ body{padding-bottom:82px}
     <span class="settings-list-copy"><strong>Edit Profile</strong><small>Update your personal information and details.</small></span>
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
-  <button type="button" class="settings-list-item dev-studio-launch" onclick="openDeveloperStudio()">
-    <span class="settings-list-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
-    </span>
-    <span class="settings-list-copy"><strong>Developer Studio</strong><small>Build, inspect and customise your LIFE EXP interface.</small></span>
-    <span class="settings-chevron" aria-hidden="true">›</span>
-  </button>
 </div>
-</section>
-
-<!-- DEVELOPER STUDIO -->
-<section id="developerStudioScreen" class="screen dev-studio-screen">
-  <div class="container">
-    <div class="dev-studio-head">
-      <div><h1 style="margin:0">Developer Studio</h1><p class="small" style="margin:5px 0 0">Visual interface editor</p></div>
-      <button class="secondary" onclick="closeDeveloperStudio()">Done</button>
-    </div>
-    <div class="dev-studio-tabs">
-      <button class="secondary" id="devInspectTab" onclick="setDevMode('inspect')">Inspect</button>
-      <button class="secondary" id="devDesignTab" onclick="setDevMode('design')">Design</button>
-      <button class="secondary" id="devLayersTab" onclick="showDevLayers()">Layers</button>
-      <button class="secondary" id="devCodeTab" onclick="showDevCode()">CSS</button>
-    </div>
-    <div class="dev-studio-workspace">
-      <div>
-        <div class="dev-studio-panel" style="margin-bottom:12px">
-          <div class="section-heading"><h3 style="margin:0">Live canvas</h3><span class="small" id="devCanvasStatus">Preview mode</span></div>
-          <p class="dev-inspector-hint" id="devCanvasHint">Choose Inspect, then tap an element on the page to select it. You can adjust its size, spacing, colour and position.</p>
-          <label class="small" for="devTargetPage">Page to edit</label><select id="devTargetPage" style="margin:7px 0 12px"><option value="dashboardScreen">Dashboard</option><option value="profileScreen">Profile</option><option value="settingsScreen">Settings</option></select>
-          <div class="dev-studio-canvas" id="devStudioCanvas">
-            <div style="text-align:center;padding:25px 10px">
-              <div style="font-size:32px;margin-bottom:10px">🛠️</div>
-              <strong>Live page editor</strong>
-              <p class="small">Your current LIFE EXP page will appear here when you enter floating edit mode.</p>
-              <button class="primary" onclick="startFloatingDevMode()">Edit current page</button>
-            </div>
-          </div>
-        </div>
-        <div class="dev-studio-panel" id="devLayersPanel" hidden>
-          <h3>Page elements</h3><div id="devLayersList"></div>
-        </div>
-        <div class="dev-studio-panel" id="devCodePanel" hidden>
-          <h3>Generated CSS</h3>
-          <textarea id="devCodeOutput" class="dev-code-output" readonly placeholder="Your draft CSS will appear here."></textarea>
-          <button class="secondary full" onclick="copyDevCode()">Copy generated CSS</button>
-          <p class="dev-inspector-hint">This is a code preview. It does not publish or change the live website.</p>
-        </div>
-      </div>
-      <div class="dev-studio-panel">
-        <h3>Element properties</h3>
-        <p class="dev-inspector-hint" id="devSelectedName">No element selected. Turn on Inspect and tap an element.</p>
-        <div class="dev-studio-property"><label>Width <span id="devWidthValue">100%</span></label><input id="devWidth" type="range" min="20" max="100" value="100" oninput="changeDevStyle('width',this.value+'%','devWidthValue',this.value+'%')"></div>
-        <div class="dev-studio-property"><label>Padding <span id="devPaddingValue">16px</span></label><input id="devPadding" type="range" min="0" max="40" step="2" value="16" oninput="changeDevStyle('padding',this.value+'px','devPaddingValue',this.value+'px')"></div>
-        <div class="dev-studio-property"><label>Corner radius <span id="devRadiusValue">12px</span></label><input id="devRadius" type="range" min="0" max="36" value="12" oninput="changeDevStyle('borderRadius',this.value+'px','devRadiusValue',this.value+'px')"></div>
-        <div class="dev-studio-property"><label>Font size <span id="devFontValue">16px</span></label><input id="devFont" type="range" min="10" max="36" value="16" oninput="changeDevStyle('fontSize',this.value+'px','devFontValue',this.value+'px')"></div>
-        <div class="dev-studio-property"><label>Background colour</label><input id="devBackground" type="color" value="#22394A" oninput="changeDevStyle('backgroundColor',this.value)"></div>
-        <div class="dev-studio-property"><label>Text colour</label><input id="devTextColor" type="color" value="#F1F6FA" oninput="changeDevStyle('color',this.value)"></div>
-        <div class="dev-studio-actions">
-          <button class="secondary" onclick="duplicateDevElement()">Duplicate</button>
-          <button class="secondary" onclick="clearDevElementStyle()">Reset element</button>
-        </div>
-        <p class="dev-inspector-hint" style="margin-top:12px">Changes are previews until saved as a draft. Existing app data and functions are not edited by these controls.</p>
-      </div>
-    </div>
-    <div class="dev-studio-panel" style="margin-top:12px">
-      <h3>Two-stage save</h3>
-      <div class="dev-studio-actions">
-        <button class="secondary" onclick="saveDevDraft()">Save Draft</button>
-        <button class="secondary" onclick="revertDevDraft()">Revert Draft</button>
-      </div>
-      <p class="dev-inspector-hint" id="devDraftStatus" style="margin:10px 0">No unsaved draft.</p>
-      <button class="primary full" onclick="prepareDevApply()" style="margin-top:8px">Save &amp; Apply Code</button>
-      <p class="dev-inspector-hint" style="margin:10px 0 0">Stage 1 stores a private draft on this device. Stage 2 prepares code for review; publishing requires a separate GitHub update.</p>
-    </div>
-  </div>
 </section>
 
 <!-- BOTTOM NAVIGATION -->
@@ -1148,156 +1047,6 @@ document.addEventListener("keydown",event=>{
   const cardEdit=document.getElementById("dashboardEditOverlay");
   if(cardEdit&&!cardEdit.classList.contains("hidden"))closeDashboardCardEdit();
 });
-
-
-/* DEVELOPER STUDIO - SAFE LOCAL DRAFT EDITOR */
-const DEV_DRAFT_KEY="life_exp_dev_studio_draft_v1";
-let devInspecting=false,devSelectedElement=null,devOriginalStyles=new WeakMap(),devChangedElements=new Map(),devFloating=false;
-let devPreviousScreen="settingsScreen";
-function openDeveloperStudio(){
-  devPreviousScreen="settingsScreen";
-  showScreen("developerStudioScreen");
-  document.getElementById("devStudioCanvas").innerHTML='<div style="text-align:center;padding:25px 10px"><div style="font-size:32px;margin-bottom:10px">🛠️</div><strong>Live page editor</strong><p class="small">Tap below to edit the currently open LIFE EXP page.</p><button class="primary" onclick="startFloatingDevMode()">Edit current page</button></div>';
-  updateDevDraftStatus();
-}
-function closeDeveloperStudio(){stopFloatingDevMode();showScreen(devPreviousScreen||"settingsScreen")}
-function startFloatingDevMode(){
-  stopFloatingDevMode();
-  const targetId=document.getElementById("devTargetPage").value||"dashboardScreen";
-  const active=document.getElementById(targetId);
-  if(!active)return alert("That page is not available to edit.");
-  devPreviousScreen=targetId;
-  showScreen(targetId);
-  devFloating=true;
-  document.getElementById("devStudioCanvas").innerHTML='<div style="padding:16px;text-align:center"><strong>Floating Edit Mode is active</strong><p class="small">Return to your page. Tap Inspect to select an element.</p><button class="primary" onclick="closeDeveloperStudio()">Return to page</button></div>';
-  showScreen(active.id);
-  const bar=document.createElement("div");bar.id="devFloatingBar";bar.className="dev-floating-bar";
-  bar.innerHTML='<button class="secondary" onclick="setDevMode(\'inspect\')">⌖ Inspect</button><button class="secondary" onclick="openDeveloperStudio()">Properties</button><button class="secondary" onclick="saveDevDraft()">Save Draft</button><button class="secondary dev-close" aria-label="Close editor" onclick="stopFloatingDevMode()">×</button>';
-  document.body.appendChild(bar);
-  setDevMode("inspect");
-}
-function stopFloatingDevMode(){
-  devFloating=false;devInspecting=false;
-  const bar=document.getElementById("devFloatingBar");if(bar)bar.remove();
-  document.querySelectorAll(".dev-inspect-highlight").forEach(el=>el.classList.remove("dev-inspect-highlight"));
-  document.removeEventListener("click",devElementClick,true);
-}
-function setDevMode(mode){
-  devInspecting=mode==="inspect";
-  document.getElementById("devCanvasStatus").textContent=devInspecting?"Inspecting":"Design mode";
-  document.getElementById("devCanvasHint").textContent=devInspecting?"Tap an element on the current page to select it. Selection is limited to the active LIFE EXP page.":"Select an element first, then use the property controls.";
-  ["devInspectTab","devDesignTab"].forEach(id=>document.getElementById(id).classList.remove("primary"));
-  document.getElementById(devInspecting?"devInspectTab":"devDesignTab").classList.add("primary");
-  if(devInspecting)document.addEventListener("click",devElementClick,true);
-  else document.removeEventListener("click",devElementClick,true);
-}
-function devElementClick(event){
-  if(!devInspecting||event.target.closest("#devFloatingBar")||event.target.closest("#developerStudioScreen"))return;
-  const el=event.target.closest(".screen.active *");
-  if(!el||el.closest(".bottom-nav")||el.closest(".settings-panel"))return;
-  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
-  selectDevElement(el);
-}
-function selectDevElement(el){
-  if(devSelectedElement)devSelectedElement.removeAttribute("data-dev-selected");
-  devSelectedElement=el;
-  el.setAttribute("data-dev-selected","true");
-  if(!el.dataset.devId)el.dataset.devId="dev-"+Math.random().toString(36).slice(2,10);
-  if(!devOriginalStyles.has(el))devOriginalStyles.set(el,el.getAttribute("style")||"");
-  const name=el.id?"#"+el.id:el.tagName.toLowerCase()+(el.classList.length?"."+Array.from(el.classList).slice(0,2).join("."):"");
-  document.getElementById("devSelectedName").textContent="Selected: "+name;
-  const cs=getComputedStyle(el);
-  document.getElementById("devWidth").value=Math.max(20,Math.min(100,Math.round(parseFloat(cs.width)/Math.max(1,el.parentElement.clientWidth)*100)));
-  document.getElementById("devPadding").value=parseInt(cs.padding)||0;
-  document.getElementById("devRadius").value=parseInt(cs.borderRadius)||0;
-  document.getElementById("devFont").value=parseInt(cs.fontSize)||16;
-  document.getElementById("devBackground").value=devColorToHex(cs.backgroundColor,"#22394A");
-  document.getElementById("devTextColor").value=devColorToHex(cs.color,"#F1F6FA");
-  ["devWidth","devPadding","devRadius","devFont"].forEach(id=>document.getElementById(id).dispatchEvent(new Event("input")));
-}
-function devColorToHex(color,fallback){
-  const m=color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);if(!m)return fallback;
-  return "#"+m.slice(1,4).map(v=>Number(v).toString(16).padStart(2,"0")).join("");
-}
-function changeDevStyle(property,value,labelId,labelValue){
-  if(!devSelectedElement)return;
-  devSelectedElement.style[property]=value;
-  if(labelId)document.getElementById(labelId).textContent=labelValue;
-  const id=devSelectedElement.dataset.devId;
-  devChangedElements.set(id,{element:devSelectedElement,styles:{...(devChangedElements.get(id)?.styles||{}),[property]:value}});
-  document.getElementById("devDraftStatus").textContent="Preview changes not yet saved.";
-}
-function clearDevElementStyle(){
-  if(!devSelectedElement)return;
-  devSelectedElement.setAttribute("style",devOriginalStyles.get(devSelectedElement)||"");
-  devChangedElements.delete(devSelectedElement.dataset.devId);
-  selectDevElement(devSelectedElement);
-}
-function duplicateDevElement(){
-  if(!devSelectedElement)return alert("Select an element first.");
-  const copy=devSelectedElement.cloneNode(true);copy.removeAttribute("data-dev-selected");copy.removeAttribute("data-dev-id");copy.style.outline="none";
-  devSelectedElement.parentNode.insertBefore(copy,devSelectedElement.nextSibling);
-  alert("Element duplicated in the current preview. Save Draft to keep your draft state; generated code still needs review.");
-}
-function showDevLayers(){
-  const host=document.getElementById("devLayersList");host.innerHTML="";
-  const active=document.getElementById(devPreviousScreen);
-  if(!active){host.textContent="Open a page in Floating Edit Mode to inspect its elements.";return}
-  Array.from(active.querySelectorAll("*")).slice(0,100).forEach(el=>{
-    if(el.closest("#devFloatingBar"))return;
-    const row=document.createElement("div");row.className="dev-layer-row";
-    const label=document.createElement("span");label.textContent=el.tagName.toLowerCase()+(el.id?" #"+el.id:"")+(el.classList.length?" ."+Array.from(el.classList).slice(0,2).join("."):"");
-    const btn=document.createElement("button");btn.className="secondary";btn.textContent="Select";btn.onclick=()=>{selectDevElement(el);document.getElementById("devLayersPanel").hidden=true};
-    row.append(label,btn);host.appendChild(row);
-  });
-  document.getElementById("devLayersPanel").hidden=false;document.getElementById("devCodePanel").hidden=true;
-}
-function buildDevCss(){
-  let out="/* LIFE EXP Developer Studio draft CSS */\n";
-  devChangedElements.forEach(item=>{
-    const id=item.element.dataset.devId;
-    out+='[data-dev-id="'+id+'"] {\n';
-    Object.entries(item.styles).forEach(([k,v])=>{const prop=k.replace(/[A-Z]/g,m=>"-"+m.toLowerCase());out+="  "+prop+": "+v+";\n"});
-    out+="}\n";
-  });
-  return out;
-}
-function showDevCode(){
-  document.getElementById("devCodeOutput").value=buildDevCss();
-  document.getElementById("devCodePanel").hidden=false;document.getElementById("devLayersPanel").hidden=true;
-}
-async function copyDevCode(){
-  const code=buildDevCss();
-  try{await navigator.clipboard.writeText(code);alert("Draft CSS copied. It has not been applied to the website.");}
-  catch(e){document.getElementById("devCodeOutput").focus();document.getElementById("devCodeOutput").select();alert("Select and copy the generated CSS. It has not been applied.");}
-}
-function saveDevDraft(){
-  const draft={version:1,createdAt:new Date().toISOString(),rules:Array.from(devChangedElements.entries()).map(([id,item])=>({id,selector:'[data-dev-id="'+id+'"]',styles:item.styles}))};
-  localStorage.setItem(DEV_DRAFT_KEY,JSON.stringify(draft));
-  updateDevDraftStatus();
-  alert("Draft saved on this device. Your index.html and live website are unchanged.");
-}
-function updateDevDraftStatus(){
-  let draft=null;try{draft=JSON.parse(localStorage.getItem(DEV_DRAFT_KEY)||"null")}catch(e){}
-  document.getElementById("devDraftStatus").textContent=draft?"Saved draft · "+draft.rules.length+" edited element(s) · "+new Date(draft.createdAt).toLocaleString():"No saved draft on this device.";
-}
-function revertDevDraft(){
-  if(!confirm("Discard the saved draft and revert this editing session? The live app will not be changed."))return;
-  if(devSelectedElement)devSelectedElement.removeAttribute("data-dev-selected");
-  devChangedElements.forEach(item=>{if(item.element)item.element.setAttribute("style",devOriginalStyles.get(item.element)||"")});
-  devChangedElements.clear();localStorage.removeItem(DEV_DRAFT_KEY);devSelectedElement=null;
-  document.getElementById("devSelectedName").textContent="No element selected.";
-  updateDevDraftStatus();
-}
-function prepareDevApply(){
-  const draft=localStorage.getItem(DEV_DRAFT_KEY);
-  if(!draft){alert("Save a draft first.");return}
-  const parsed=JSON.parse(draft);
-  const cssText=parsed.rules.map(rule=>rule.selector+" { "+Object.entries(rule.styles).map(([k,v])=>k.replace(/[A-Z]/g,m=>"-"+m.toLowerCase())+": "+v).join("; ")+"; }").join("\n");
-  document.getElementById("devCodeOutput").value=cssText;
-  document.getElementById("devCodePanel").hidden=false;
-  alert("Your draft is ready for code review. Copy the generated CSS and share it in your LIFE EXP development chat. GitHub will only be updated after the code is reviewed and separately confirmed.");
-}
 
 /* APP STARTUP */
 function startApp(){
