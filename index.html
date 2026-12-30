@@ -202,7 +202,9 @@ button.full{width:100%}
   width:42px;height:42px;flex-shrink:0;
   display:inline-flex;align-items:center;justify-content:center;
   background:transparent;color:var(--text);
-  border:1px solid transparent;border-radius:11px;padding:9px
+  border:1px solid transparent;border-radius:11px;padding:9px;
+  transition:transform var(--motion-fast) ease,
+    background-color var(--motion-ui) ease,color var(--motion-ui) ease
 }
 .icon-button svg{
   width:21px;height:21px;display:block;fill:none;
