@@ -1043,10 +1043,10 @@ function coverGifPreviewUrl(item){
   ];
   return candidates.find(url=>typeof url==="string"&&/^https:\/\//i.test(url))||coverGifMediaUrl(item);
 }
-function renderCoverGifResults(items){
+function renderCoverGifResults(items,append){
   const grid=document.getElementById("coverGifResults");
   if(!grid)return;
-  grid.innerHTML="";
+  if(!append)grid.innerHTML="";
   (items||[]).forEach(item=>{
     const gifUrl=coverGifMediaUrl(item);
     const preview=coverGifPreviewUrl(item);
@@ -1091,7 +1091,7 @@ async function loadCoverGifs(query,page){
     const payload=await response.json();
     const data=payload&&payload.data;
     const items=Array.isArray(data)?data:(data&&Array.isArray(data.data)?data.data:[]);
-    renderCoverGifResults(items);
+    renderCoverGifResults(items,page>1);
     const grid=document.getElementById("coverGifResults");
     if(status)status.textContent=grid&&grid.children.length?(query?"Search results":"Trending GIFs"):"No GIFs found. Try another search.";
     if(more)more.classList.toggle("hidden",items.length<16);
