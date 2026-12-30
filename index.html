@@ -82,8 +82,10 @@ button.full{width:100%}
 }
 .section-heading h2{margin:0}
 .hidden{display:none!important}
-.back-button{margin-bottom:17px}
-.cashflow-container>.cashflow-back-icon{width:42px;height:42px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:22px;line-height:1}
+.back-button{margin:0 0 17px;padding:8px!important;width:48px;height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center;background:transparent!important;border:0!important;border-radius:50%;color:var(--text);box-shadow:none!important}
+.back-button svg{width:27px;height:27px;display:block;overflow:visible}
+.back-button:active{transform:scale(.94)}
+.cashflow-container>.cashflow-back-icon{margin-bottom:12px}
 
 /* AVATARS */
 .avatar{
@@ -778,7 +780,7 @@ input,textarea{min-width:0}
 
 <section id="cashFlowScreen" class="screen">
   <div class="container cashflow-container">
-    <button type="button" class="secondary back-button cashflow-back-icon" onclick="openFinanceTab()" aria-label="Back to Finance" title="Back to Finance">←</button>
+    <button type="button" class="back-button cashflow-back-icon" onclick="openFinanceTab()" aria-label="Back to Finance"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="section-heading"><div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">Cash Flow</h1></div><button class="primary" type="button" onclick="openCashFlowTransactionForm()">＋ Add</button></div>
     <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope"><button type="button" id="cfPersonalScope" class="active" onclick="setCashFlowScope('personal')">Personal</button><button type="button" id="cfBusinessScope" onclick="setCashFlowScope('business')">Business</button></div></div>
     <div class="cashflow-summary-grid">
@@ -833,7 +835,7 @@ input,textarea{min-width:0}
 <!-- ADD DASHBOARD CARD -->
 <section id="addCardScreen" class="screen">
 <div class="container" style="max-width:500px">
-  <button class="secondary back-button" onclick="cancelAddCard()">← Back</button>
+  <button type="button" class="back-button" onclick="cancelAddCard()" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div class="panel">
     <h1>Add Dashboard Card</h1>
     <div class="field"><label>Card icon (emoji)</label><input id="cardIcon" placeholder="📚"></div>
@@ -860,7 +862,7 @@ input,textarea{min-width:0}
 <!-- DASHBOARD CARD DETAIL -->
 <section id="dashboardCardDetailScreen" class="screen">
 <div class="container" style="max-width:600px">
-  <button class="secondary back-button" onclick="showDashboard()">← Back</button>
+  <button type="button" class="back-button" onclick="showDashboard()" aria-label="Back to Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div class="panel dashboard-detail-panel">
     <div id="dashboardDetailIcon" class="dashboard-detail-icon"></div>
     <h1 id="dashboardDetailTitle"></h1>
