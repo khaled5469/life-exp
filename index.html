@@ -270,6 +270,15 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 .cover-actions-dialog p{font-size:13px;margin:0 0 20px}
 .cover-actions-buttons{display:grid;gap:10px}
 .cover-actions-buttons button{width:100%;min-height:46px}
+/* Light-theme cover actions: stronger contrast on the white profile page. */
+body.light #profileScreen .cover-actions-dialog button.primary{
+  background:#007f98;color:#ffffff;border:1px solid #007f98;
+  box-shadow:0 2px 5px rgba(0,75,90,.14);
+}
+body.light #profileScreen .cover-actions-dialog button.primary:active{
+  background:#006b80;border-color:#006b80;transform:translateY(1px);
+}
+
 .cover-gif-paste-panel{display:grid;gap:9px;margin-top:16px;text-align:left}
 .cover-gif-paste-panel label{font-size:13px;font-weight:700}
 .cover-gif-paste-panel input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
