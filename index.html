@@ -658,7 +658,6 @@ input,textarea{min-width:0}
 <!-- FINANCE SCREEN -->
 <section id="financeScreen" class="screen">
   <div class="container" style="max-width:760px">
-    <button type="button" class="secondary back-button" onclick="showDashboard()">← Dashboard</button>
     <h1>Finance</h1>
   </div>
 </section>
@@ -666,7 +665,6 @@ input,textarea{min-width:0}
 <!-- HEALTH SCREEN -->
 <section id="healthScreen" class="screen">
   <div class="container" style="max-width:760px">
-    <button type="button" class="secondary back-button" onclick="showDashboard()">← Dashboard</button>
     <h1>Health</h1>
   </div>
 </section>
@@ -863,11 +861,24 @@ function initializeProfileCards(){
   saveCards(getCards("dashboard"),"profile");
 }
 /* NAVIGATION */
-function showScreen(id){
+let activeScreenId=null;
+let screenHistoryInitialized=false;
+
+function showScreen(id,options={}){
   const target=document.getElementById(id);
   if(!target){
     console.error("Screen not found:",id);
     return;
+  }
+
+  if(!options.fromHistory&&id!==activeScreenId){
+    const state={lifeExpScreen:id};
+    if(!screenHistoryInitialized){
+      history.replaceState(state,"",location.href);
+      screenHistoryInitialized=true;
+    }else{
+      history.pushState(state,"",location.href);
+    }
   }
 
   document.querySelectorAll(".screen").forEach(screen=>{
@@ -881,9 +892,18 @@ function showScreen(id){
   });
 
   target.classList.add("active");
+  activeScreenId=id;
   updateBottomNavigation(id);
   window.scrollTo(0,0);
 }
+
+window.addEventListener("popstate",event=>{
+  let previousScreen=event.state&&event.state.lifeExpScreen;
+  if(!previousScreen||!document.getElementById(previousScreen)){
+    previousScreen=storageGet(KEY_LOGIN)==="true"?"dashboardScreen":"loginScreen";
+  }
+  showScreen(previousScreen,{fromHistory:true});
+});
 function updateBottomNavigation(screenId){
   const nav=document.getElementById("bottomNav");
   if(!nav)return;
