@@ -162,7 +162,7 @@ button.full{width:100%}
 .dashboard-edit-dialog{width:min(100%,440px);max-height:calc(100vh - 36px);overflow-y:auto;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:0 18px 55px #0008;margin:auto}
 .dashboard-edit-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .dashboard-edit-heading h2{margin:0}
-.dashboard-edit-close{width:35px;height:35px;border:0;border-radius:9px;background:var(--panel2);color:var(--text);font-size:22px}
+
 .dashboard-edit-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
 .dashboard-edit-actions button{width:100%}
 .delete-card{
@@ -202,6 +202,18 @@ button.full{width:100%}
 .settings-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .settings-heading h2{margin:0}
 .settings-actions{margin-top:20px}
+
+/* UNIFIED POPUP CLOSE BUTTON — minimal text icon */
+.popup-close-button{
+  width:42px;height:42px;flex:0 0 42px;
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:0;border:0;border-radius:0;
+  background:transparent;color:var(--text);
+  font-size:27px;font-weight:300;line-height:1;
+  box-shadow:none;cursor:pointer;
+  transition:transform var(--motion-fast) ease,color var(--motion-ui) ease
+}
+.popup-close-button:active{transform:scale(.88)}
 
 /* ICON BUTTONS */
 .icon-button{
@@ -297,11 +309,7 @@ body.light #profileScreen .cover-actions-dialog button.primary:active{
 .cover-gif-paste-panel input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
 .cover-gif-paste-panel button{width:100%;min-height:42px}
 .cover-gif-paste-help{font-size:12px!important;line-height:1.45;margin:2px 0 0!important;color:var(--muted)}
-.cover-actions-close{
-  display:flex;align-items:center;justify-content:center;
-  width:42px;height:42px;margin:17px auto 0;border:0;border-radius:50%;
-  background:var(--panel2);color:var(--text);font-size:25px;line-height:1
-}
+.cover-actions-close{margin:17px auto 0}
 .profile-floating-avatar{
   position:absolute;left:50%;top:144px;z-index:3;
   width:88px;height:88px;transform:translateX(-50%);
@@ -584,7 +592,7 @@ input,textarea{min-width:0}
 .life-dialog-overlay{position:fixed;inset:0;z-index:30000;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
 .life-dialog{width:min(100%,440px);max-height:min(88vh,760px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:0 18px 55px #0009;margin:auto}
 .life-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.life-dialog-head h2{margin:0;font-size:19px}
-.life-dialog-close{width:34px;height:34px;border:0;border-radius:9px;background:var(--panel2);color:var(--text);font-size:22px}
+
 .life-dialog-actions{display:flex;gap:10px;margin-top:18px}.life-dialog-actions button{flex:1;min-height:44px}
 .life-dialog-field{margin-bottom:14px}.life-dialog-field label{display:block;font-size:13px;color:var(--muted);margin-bottom:7px}.life-dialog-field input,.life-dialog-field select{width:100%;min-height:46px}
 .life-toast{position:fixed;z-index:31000;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,18px);width:min(calc(100% - 32px),440px);padding:13px 16px;border:1px solid var(--border);border-radius:13px;background:var(--panel2);color:var(--text);box-shadow:0 10px 30px #0007;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease}.life-toast.show{opacity:1;transform:translate(-50%,0)}
@@ -883,7 +891,7 @@ button:focus-visible,a:focus-visible{
         <button type="button" class="primary" onclick="openAvatarImagePicker()">Upload Picture</button>
         <button type="button" class="danger" id="deleteAvatarButton" onclick="deleteAvatarImage()">Delete Avatar</button>
       </div>
-      <button type="button" class="cover-actions-close" onclick="closeAvatarActions()" aria-label="Close avatar options" title="Close">×</button>
+      <button type="button" class="popup-close-button cover-actions-close" onclick="closeAvatarActions()" aria-label="Close avatar options" title="Close">×</button>
     </div>
   </div>
   <input class="profile-cover-file" id="profileAvatarInput" type="file" accept="image/*" onchange="handleAvatarImageChange(event)" aria-label="Upload profile avatar picture">
@@ -903,7 +911,7 @@ button:focus-visible,a:focus-visible{
         <button type="button" class="primary" onclick="useCoverGifLink()">Use GIF Link</button>
         <p class="cover-gif-paste-help">Paste a direct GIF image link here. The link should point to a GIF file, not a GIF sharing page.</p>
       </div>
-      <button type="button" class="cover-actions-close" onclick="closeCoverActions()" aria-label="Close cover photo options" title="Close">×</button>
+      <button type="button" class="popup-close-button cover-actions-close" onclick="closeCoverActions()" aria-label="Close cover photo options" title="Close">×</button>
     </div>
   </div>
   <input class="profile-cover-file" id="profileCoverGifInput" type="file" accept="image/*" onchange="handleCoverGifChange(event)" aria-label="Upload profile cover photo or picture">
@@ -1117,7 +1125,7 @@ button:focus-visible,a:focus-visible{
 <!-- DASHBOARD CARD EDIT POPUP -->
 <div id="dashboardEditOverlay" class="dashboard-edit-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dashboardEditHeading">
   <div class="dashboard-edit-dialog">
-    <div class="dashboard-edit-heading"><h2 id="dashboardEditHeading">Edit Dashboard Card</h2><button type="button" class="dashboard-edit-close" onclick="closeDashboardCardEdit()" aria-label="Close">×</button></div>
+    <div class="dashboard-edit-heading"><h2 id="dashboardEditHeading">Edit Dashboard Card</h2><button type="button" class="popup-close-button dashboard-edit-close" onclick="closeDashboardCardEdit()" aria-label="Close">×</button></div>
     <div class="field"><label>Card icon (emoji)</label><input id="dashboardEditIcon" placeholder="📚"></div>
     <div class="field"><label>Card name</label><input id="dashboardEditTitle" placeholder="Card name"></div>
     <div class="field"><label>Description</label><textarea id="dashboardEditDescription" placeholder="What will you track?"></textarea></div>
@@ -2213,7 +2221,7 @@ let lifeDialogResolver=null,lifeCalendarInputId=null,lifeCalendarMonth=new Date(
 function lifeEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function lifeToast(message){let toast=document.getElementById("lifeToast");if(!toast){toast=document.createElement("div");toast.id="lifeToast";toast.className="life-toast";toast.setAttribute("role","status");toast.setAttribute("aria-live","polite");document.body.appendChild(toast)}toast.textContent=String(message||"");toast.classList.add("show");clearTimeout(toast._hideTimer);toast._hideTimer=setTimeout(()=>toast.classList.remove("show"),3200)}
 function lifeCloseDialog(value=null){const overlay=document.getElementById("lifeDialogOverlay");if(overlay)overlay.remove();document.body.style.overflow="";if(lifeDialogResolver){const resolve=lifeDialogResolver;lifeDialogResolver=null;resolve(value)}}
-function lifeOpenDialog(title,body,actionsHtml=""){lifeCloseDialog(null);const overlay=document.createElement("div");overlay.id="lifeDialogOverlay";overlay.className="life-dialog-overlay";overlay.innerHTML='<div class="life-dialog" role="dialog" aria-modal="true" aria-labelledby="lifeDialogTitle"><div class="life-dialog-head"><h2 id="lifeDialogTitle">'+lifeEscape(title)+'</h2><button type="button" class="life-dialog-close" aria-label="Close" onclick="lifeCloseDialog(null)">×</button></div><div class="life-dialog-body">'+body+'</div>'+actionsHtml+'</div>';overlay.addEventListener("click",e=>{if(e.target===overlay)lifeCloseDialog(null)});document.body.appendChild(overlay);document.body.style.overflow="hidden";const focus=overlay.querySelector("input,button,select,textarea");if(focus)setTimeout(()=>focus.focus(),30);return overlay}
+function lifeOpenDialog(title,body,actionsHtml=""){lifeCloseDialog(null);const overlay=document.createElement("div");overlay.id="lifeDialogOverlay";overlay.className="life-dialog-overlay";overlay.innerHTML='<div class="life-dialog" role="dialog" aria-modal="true" aria-labelledby="lifeDialogTitle"><div class="life-dialog-head"><h2 id="lifeDialogTitle">'+lifeEscape(title)+'</h2><button type="button" class="popup-close-button life-dialog-close" aria-label="Close" onclick="lifeCloseDialog(null)">×</button></div><div class="life-dialog-body">'+body+'</div>'+actionsHtml+'</div>';overlay.addEventListener("click",e=>{if(e.target===overlay)lifeCloseDialog(null)});document.body.appendChild(overlay);document.body.style.overflow="hidden";const focus=overlay.querySelector("input,button,select,textarea");if(focus)setTimeout(()=>focus.focus(),30);return overlay}
 function lifeConfirm(message,title="Please confirm"){lifeOpenDialog(title,'<p style="margin:0">'+lifeEscape(message)+'</p>','<div class="life-dialog-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(false)">Cancel</button><button type="button" class="danger" onclick="lifeCloseDialog(true)">Confirm</button></div>');return new Promise(resolve=>{lifeDialogResolver=resolve})}
 function lifeAskForm(title,fields,submitLabel="Save"){const html=fields.map((f,i)=>{const id="lifeAskField"+i,label='<label for="'+id+'">'+lifeEscape(f.label)+'</label>';if(f.type==="select")return '<div class="life-dialog-field">'+label+'<select id="'+id+'">'+f.options.map(o=>'<option value="'+lifeEscape(o.value)+'" '+(String(o.value)===String(f.value)?"selected":"")+'>'+lifeEscape(o.label)+'</option>').join("")+'</select></div>';return '<div class="life-dialog-field">'+label+'<input id="'+id+'" type="'+(f.type||"text")+'" '+(f.min!==undefined?'min="'+f.min+'"':"")+' '+(f.step!==undefined?'step="'+f.step+'"':"")+' '+(f.required?"required":"")+' value="'+lifeEscape(f.value??"")+'" placeholder="'+lifeEscape(f.placeholder||"")+'"></div>'}).join("");const overlay=lifeOpenDialog(title,'<form id="lifeAskForm" novalidate>'+html+'<div class="life-dialog-actions"><button type="button" class="secondary" id="lifeAskCancel">Cancel</button><button type="submit" class="primary">'+lifeEscape(submitLabel)+'</button></div></form>');return new Promise(resolve=>{lifeDialogResolver=resolve;overlay.querySelector("#lifeAskCancel").addEventListener("click",()=>lifeCloseDialog(null));overlay.querySelector("#lifeAskForm").addEventListener("submit",e=>{e.preventDefault();const values=fields.map((f,i)=>overlay.querySelector("#lifeAskField"+i).value);lifeCloseDialog(values)})})}
 function lifeSelectSync(select){if(!select||!select._lifeSelectButton)return;const option=select.options[select.selectedIndex];select._lifeSelectButton.textContent=option?option.textContent:"Choose";const menu=select._lifeSelectMenu;if(menu){menu.replaceChildren();Array.from(select.options).forEach((opt,index)=>{const item=document.createElement("button");item.type="button";item.className="life-select-option";item.textContent=opt.textContent;item.setAttribute("aria-selected",String(index===select.selectedIndex));item.addEventListener("click",()=>{select.selectedIndex=index;select.dispatchEvent(new Event("change",{bubbles:true}));lifeSelectSync(select);menu.classList.add("hidden");select._lifeSelectButton.setAttribute("aria-expanded","false")});menu.appendChild(item)})}}
