@@ -471,6 +471,38 @@ input,textarea{min-width:0}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+
+/* BOTTOM NAVIGATION — smooth active-tab expansion */
+.bottom-nav{gap:4px}
+.bottom-nav button{
+  flex:1 1 0%;min-width:0;max-width:220px;
+  display:flex;flex-direction:row;flex-wrap:nowrap;
+  align-items:center;justify-content:center;
+  gap:0;padding-inline:4px;white-space:nowrap;
+  transition:flex 280ms cubic-bezier(.2,.75,.25,1),
+    gap 280ms ease,background-color 220ms ease,color 220ms ease;
+}
+.bottom-nav button.active{flex:2.2 1 0%;gap:6px}
+.bottom-nav button span{
+  display:inline-block;max-width:0;overflow:hidden;
+  opacity:0;white-space:nowrap;
+  transition:max-width 280ms ease,opacity 180ms ease,transform 280ms ease;
+  transform:translateX(-4px);font-size:12px;line-height:1;
+}
+.bottom-nav button.active span{
+  display:inline-block;max-width:76px;opacity:1;transform:translateX(0)
+}
+.bottom-nav button svg{width:20px;height:20px;flex:0 0 20px}
+@media(max-width:380px){
+  .bottom-nav{gap:3px}
+  .bottom-nav button{padding-inline:3px}
+  .bottom-nav button.active{gap:5px}
+  .bottom-nav button span{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bottom-nav button,.bottom-nav button span{transition:none}
+}
+
 </style>
 </head>
 
