@@ -364,7 +364,7 @@ body:has(#profileScreen.active) .bottom-nav button.active{
   border-radius:16px;display:flex;flex-direction:column;gap:12px
 }
 .appearance-heading{display:flex;align-items:center;gap:12px}
-.theme-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.theme-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .theme-choice{
   min-width:0;min-height:42px;padding:8px 12px;
   display:flex;align-items:center;justify-content:center;gap:8px;
@@ -723,6 +723,10 @@ input,textarea{min-width:0}
       <button type="button" class="theme-choice" id="darkThemeChoice" aria-pressed="false" onclick="setThemeChoice('dark')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2A9.5 9.5 0 0 1 8.8 3.3 9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
         <span>Dark</span>
+      </button>
+      <button type="button" class="theme-choice" id="systemThemeChoice" aria-pressed="false" onclick="setThemeChoice('system')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+        <span>Follow device</span>
       </button>
     </div>
   </section>
@@ -1202,6 +1206,12 @@ function updateThemeColor(){
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",light?"#F2F5F7":"#101820");
 }
+function applyThemeAppearance(light){
+  document.body.classList.toggle("light",light);
+  updateThemeColor();
+  updateThemeIcon();
+  updateThemeChoices();
+}
 function toggleTheme(){
   const light=document.body.classList.toggle("light");
   storageSet(KEY_THEME,light?"light":"dark");
@@ -1210,26 +1220,38 @@ function toggleTheme(){
   updateThemeChoices();
 }
 function setThemeChoice(theme){
-  const light=theme==="light";
-  document.body.classList.toggle("light",light);
-  storageSet(KEY_THEME,light?"light":"dark");
-  updateThemeColor();
-  updateThemeIcon();
-  updateThemeChoices();
+  if(!["light","dark","system"].includes(theme))return;
+  storageSet(KEY_THEME,theme);
+  if(theme==="system"){
+    const prefersLight=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches;
+    applyThemeAppearance(!!prefersLight);
+  }else{
+    applyThemeAppearance(theme==="light");
+  }
 }
 function updateThemeChoices(){
-  const light=document.body.classList.contains("light");
-  const lightChoice=document.getElementById("lightThemeChoice");
-  const darkChoice=document.getElementById("darkThemeChoice");
-  if(lightChoice)lightChoice.setAttribute("aria-pressed",String(light));
-  if(darkChoice)darkChoice.setAttribute("aria-pressed",String(!light));
+  const selected=storageGet(KEY_THEME)||"dark";
+  [["light","lightThemeChoice"],["dark","darkThemeChoice"],["system","systemThemeChoice"]].forEach(([mode,id])=>{
+    const choice=document.getElementById(id);
+    if(choice)choice.setAttribute("aria-pressed",String(selected===mode));
+  });
 }
 function loadTheme(){
-  const light=storageGet(KEY_THEME)==="light";
-  document.body.classList.toggle("light",light);
-  updateThemeColor();
-  updateThemeIcon();
-  updateThemeChoices();
+  const mode=storageGet(KEY_THEME)||"dark";
+  const prefersLight=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches;
+  applyThemeAppearance(mode==="system"?!!prefersLight:mode==="light");
+  if(window.matchMedia){
+    const media=window.matchMedia("(prefers-color-scheme: light)");
+    if(media.addEventListener){
+      media.addEventListener("change",event=>{
+        if(storageGet(KEY_THEME)==="system")applyThemeAppearance(event.matches);
+      });
+    }else if(media.addListener){
+      media.addListener(event=>{
+        if(storageGet(KEY_THEME)==="system")applyThemeAppearance(event.matches);
+      });
+    }
+  }
 }
 
 /* DASHBOARD CARD MANAGEMENT */
