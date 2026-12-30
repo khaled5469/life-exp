@@ -604,8 +604,8 @@ input,textarea{min-width:0}
   </div>
   <div class="section-heading"><h2>Your Life</h2></div>
   <div class="card-grid">
-    <button class="dashboard-card" onclick="openSection('Finance')"><div class="card-icon">💰</div><h3>Finance</h3><p>Manage your money, expenses and financial goals.</p></button>
-    <button class="dashboard-card" onclick="openSection('Health')"><div class="card-icon">❤️</div><h3>Health</h3><p>Track your calories, weight and physical progress.</p></button>
+    <button type="button" class="dashboard-card" onclick="openFinanceTab()"><div class="card-icon">💰</div><h3>Finance</h3><p>Manage your money, expenses and financial goals.</p></button>
+    <button type="button" class="dashboard-card" onclick="openHealthTab()"><div class="card-icon">❤️</div><h3>Health</h3><p>Track your calories, weight and physical progress.</p></button>
   </div>
   <div class="section-heading" style="margin-top:25px">
     <h2>My Cards</h2>
@@ -621,6 +621,22 @@ input,textarea{min-width:0}
   <div class="card-grid" id="customCards"></div>
   <p class="small" style="text-align:center;margin-top:35px">LIFE EXP · LEVEL UP YOUR REAL LIFE</p>
 </div>
+</section>
+
+<!-- FINANCE SCREEN -->
+<section id="financeScreen" class="screen">
+  <div class="container" style="max-width:760px">
+    <button type="button" class="secondary back-button" onclick="showDashboard()">← Dashboard</button>
+    <h1>Finance</h1>
+  </div>
+</section>
+
+<!-- HEALTH SCREEN -->
+<section id="healthScreen" class="screen">
+  <div class="container" style="max-width:760px">
+    <button type="button" class="secondary back-button" onclick="showDashboard()">← Dashboard</button>
+    <h1>Health</h1>
+  </div>
 </section>
 
 <!-- ADD DASHBOARD CARD -->
@@ -739,6 +755,14 @@ input,textarea{min-width:0}
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
     <span>Dashboard</span>
   </button>
+  <button type="button" id="navFinance" onclick="openFinanceTab()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20m5-16H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    <span>Finance</span>
+  </button>
+  <button type="button" id="navHealth" onclick="openHealthTab()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
+    <span>Health</span>
+  </button>
   <button type="button" id="navProfile" onclick="openProfileTab()">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
     <span>Profile</span>
@@ -836,18 +860,22 @@ function updateBottomNavigation(screenId){
   nav.classList.toggle("hidden",!show);
   const profileActive=screenId==="profileScreen";
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
+  const financeActive=screenId==="financeScreen";
+  const healthActive=screenId==="healthScreen";
   const dashboard=document.getElementById("navDashboard");
+  const finance=document.getElementById("navFinance");
+  const health=document.getElementById("navHealth");
   const profile=document.getElementById("navProfile");
   const settings=document.getElementById("navSettings");
-  dashboard.classList.toggle("active",!profileActive&&!settingsActive);
+  const dashboardActive=!profileActive&&!settingsActive&&!financeActive&&!healthActive;
+  dashboard.classList.toggle("active",dashboardActive);
+  finance.classList.toggle("active",financeActive);
+  health.classList.toggle("active",healthActive);
   profile.classList.toggle("active",profileActive);
   settings.classList.toggle("active",settingsActive);
-  dashboard.removeAttribute("aria-current");
-  profile.removeAttribute("aria-current");
-  settings.removeAttribute("aria-current");
-  if(profileActive)profile.setAttribute("aria-current","page");
-  else if(settingsActive)settings.setAttribute("aria-current","page");
-  else dashboard.setAttribute("aria-current","page");
+  [dashboard,finance,health,profile,settings].forEach(button=>button.removeAttribute("aria-current"));
+  const activeButton=financeActive?finance:healthActive?health:profileActive?profile:settingsActive?settings:dashboard;
+  activeButton.setAttribute("aria-current","page");
 }
 function openProfileTab(){
   if(storageGet(KEY_LOGIN)!=="true")return;
@@ -856,6 +884,14 @@ function openProfileTab(){
 function openSettingsTab(){
   if(storageGet(KEY_LOGIN)!=="true")return;
   showScreen("settingsScreen");
+}
+function openFinanceTab(){
+  if(storageGet(KEY_LOGIN)!=="true")return;
+  showScreen("financeScreen");
+}
+function openHealthTab(){
+  if(storageGet(KEY_LOGIN)!=="true")return;
+  showScreen("healthScreen");
 }
 
 /* LOGIN AND REGISTRATION */
