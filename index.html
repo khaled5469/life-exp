@@ -379,9 +379,9 @@ body{padding-bottom:82px}
         <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2m-17.07 7.07 1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
       </span>
     </button>
-    <div class="profile-floating-avatar" id="profileHeaderAvatar" aria-label="Profile avatar">👨🏻</div>
+    <div class="profile-floating-avatar" id="profileCoverAvatar" aria-label="Profile avatar">👨🏻</div>
     <div class="profile-cover-identity">
-      <span class="profile-name-label"><strong id="profileHeaderName">My Profile</strong></span>
+      <span class="profile-name-label"><strong id="profileCoverName">My Profile</strong></span>
     </div>
   </div>
   <div class="section-heading" style="margin-top:8px">
@@ -405,8 +405,8 @@ body{padding-bottom:82px}
 <div class="container" style="max-width:600px">
   <div class="topbar">
     <div class="profile-button">
-      <div class="avatar" id="profileHeaderAvatar">👨🏻</div>
-      <span class="profile-name-label"><strong id="profileHeaderName">My Profile</strong></span>
+      <div class="avatar" id="editorHeaderAvatar">👨🏻</div>
+      <span class="profile-name-label"><strong id="editorHeaderName">My Profile</strong></span>
     </div>
     <button class="theme-toggle" onclick="toggleTheme()" aria-label="Switch theme" title="Change theme">
       <span class="theme-icon-wrap">
@@ -599,9 +599,22 @@ const KEY_PROFILE_CARDS="life_exp_profile_custom_cards";
 const KEY_LOGIN="life_exp_logged_in";
 const KEY_THEME="life_exp_theme";
 
+/* SAFE LOCAL STORAGE ACCESS */
+function storageGet(key){
+  try{return window.localStorage.getItem(key)}
+  catch(error){console.warn("LIFE EXP could not read local storage:",error);return null}
+}
+function storageSet(key,value){
+  try{window.localStorage.setItem(key,value);return true}
+  catch(error){console.error("LIFE EXP could not save local data:",error);return false}
+}
+function storageRemove(key){
+  try{window.localStorage.removeItem(key);return true}
+  catch(error){console.error("LIFE EXP could not remove local data:",error);return false}
+}
+
 let selectedAvatar="male";
 let editorReturn="dashboard";
-let coverColour=0;
 
 const defaultProfile={
   name:"My Profile",headline:"",bio:"",location:"Malaysia",
@@ -612,26 +625,26 @@ const defaultProfile={
 /* STORAGE */
 function getProfile(){
   try{
-    const saved=JSON.parse(localStorage.getItem(KEY_PROFILE)||"{}");
+    const saved=JSON.parse(storageGet(KEY_PROFILE)||"{}");
     return {...defaultProfile,...saved};
   }catch(e){return {...defaultProfile}}
 }
 function saveProfileData(p){
-  localStorage.setItem(KEY_PROFILE,JSON.stringify(p));
+  storageSet(KEY_PROFILE,JSON.stringify(p));
 }
 function getCards(scope="dashboard"){
   const key=scope==="profile"?KEY_PROFILE_CARDS:KEY_CARDS;
   try{
-    const cards=JSON.parse(localStorage.getItem(key)||"[]");
+    const cards=JSON.parse(storageGet(key)||"[]");
     return Array.isArray(cards)?cards:[];
   }catch(e){return []}
 }
 function saveCards(cards,scope="dashboard"){
   const key=scope==="profile"?KEY_PROFILE_CARDS:KEY_CARDS;
-  localStorage.setItem(key,JSON.stringify(cards));
+  storageSet(key,JSON.stringify(cards));
 }
 function initializeProfileCards(){
-  if(localStorage.getItem(KEY_PROFILE_CARDS)!==null)return;
+  if(storageGet(KEY_PROFILE_CARDS)!==null)return;
   saveCards(getCards("dashboard"),"profile");
 }
 /* NAVIGATION */
@@ -659,7 +672,7 @@ function showScreen(id){
 function updateBottomNavigation(screenId){
   const nav=document.getElementById("bottomNav");
   if(!nav)return;
-  const loggedIn=localStorage.getItem(KEY_LOGIN)==="true";
+  const loggedIn=storageGet(KEY_LOGIN)==="true";
   const show=loggedIn&&screenId!=="loginScreen"&&!((screenId==="profileScreen"||screenId==="profileEditorScreen")&&editorReturn==="setup");
   nav.classList.toggle("hidden",!show);
   const profileActive=screenId==="profileScreen";
@@ -678,11 +691,11 @@ function updateBottomNavigation(screenId){
   else dashboard.setAttribute("aria-current","page");
 }
 function openProfileTab(){
-  if(localStorage.getItem(KEY_LOGIN)!=="true")return;
+  if(storageGet(KEY_LOGIN)!=="true")return;
   showProfilePage();
 }
 function openSettingsTab(){
-  if(localStorage.getItem(KEY_LOGIN)!=="true")return;
+  if(storageGet(KEY_LOGIN)!=="true")return;
   showScreen("settingsScreen");
 }
 
@@ -712,27 +725,27 @@ async function register(){
   const confirm=document.getElementById("confirmPin").value;
   if(!username||!/^\d{4,6}$/.test(pin))return message("Enter a username and a 4–6 digit PIN.");
   if(pin!==confirm)return message("PIN confirmation does not match.");
-  if(localStorage.getItem(KEY_ACCOUNT))return message("An account already exists on this device.");
+  if(storageGet(KEY_ACCOUNT))return message("An account already exists on this device.");
   const pinHash=await hashPin(pin);
-  localStorage.setItem(KEY_ACCOUNT,JSON.stringify({username,pinHash}));
-  localStorage.setItem(KEY_LOGIN,"true");
+  storageSet(KEY_ACCOUNT,JSON.stringify({username,pinHash}));
+  storageSet(KEY_LOGIN,"true");
   showProfileSetup();
 }
 async function login(){
   let account;
-  try{account=JSON.parse(localStorage.getItem(KEY_ACCOUNT)||"null")}
+  try{account=JSON.parse(storageGet(KEY_ACCOUNT)||"null")}
   catch(e){return message("Account data could not be read.")}
   if(!account)return message("No account found. Please create an account.");
   const username=document.getElementById("loginUsername").value.trim();
   const pin=document.getElementById("loginPin").value;
   const pinHash=await hashPin(pin);
   if(username!==account.username||pinHash!==account.pinHash)return message("Incorrect username or PIN.");
-  localStorage.setItem(KEY_LOGIN,"true");
-  if(!localStorage.getItem(KEY_PROFILE))showProfileSetup();
+  storageSet(KEY_LOGIN,"true");
+  if(!storageGet(KEY_PROFILE))showProfileSetup();
   else showDashboard();
 }
 function logout(){
-  localStorage.removeItem(KEY_LOGIN);
+  storageRemove(KEY_LOGIN);
   document.getElementById("loginUsername").value="";
   document.getElementById("loginPin").value="";
   showLogin();
@@ -822,12 +835,16 @@ function updateIdentityHeaders(){
   const avatar=avatarEmoji(p.avatar);
   const dashName=document.getElementById("dashName");
   const dashAvatar=document.getElementById("dashAvatar");
-  const profileName=document.getElementById("profileHeaderName");
-  const profileAvatar=document.getElementById("profileHeaderAvatar");
+  const coverName=document.getElementById("profileCoverName");
+  const coverAvatar=document.getElementById("profileCoverAvatar");
+  const editorName=document.getElementById("editorHeaderName");
+  const editorAvatar=document.getElementById("editorHeaderAvatar");
   if(dashName)dashName.textContent=name;
   if(dashAvatar)dashAvatar.textContent=avatar;
-  if(profileName)profileName.textContent=name;
-  if(profileAvatar)profileAvatar.textContent=avatar;
+  if(coverName)coverName.textContent=name;
+  if(coverAvatar)coverAvatar.textContent=avatar;
+  if(editorName)editorName.textContent=name;
+  if(editorAvatar)editorAvatar.textContent=avatar;
 }
 function showDashboard(){
   updateIdentityHeaders();
@@ -849,12 +866,12 @@ function updateThemeColor(){
 }
 function toggleTheme(){
   const light=document.body.classList.toggle("light");
-  localStorage.setItem(KEY_THEME,light?"light":"dark");
+  storageSet(KEY_THEME,light?"light":"dark");
   updateThemeColor();
   updateThemeIcon();
 }
 function loadTheme(){
-  const light=localStorage.getItem(KEY_THEME)==="light";
+  const light=storageGet(KEY_THEME)==="light";
   document.body.classList.toggle("light",light);
   updateThemeColor();
   updateThemeIcon();
@@ -862,8 +879,8 @@ function loadTheme(){
 
 /* DASHBOARD CARD MANAGEMENT */
 let dashboardCustomizing=false,profileCustomizing=false,editingDashboardCardId=null,editingDashboardCardScope="dashboard",dashboardDragState=null;
-function openSection(name,scope="dashboard"){
-  const card=getCards(scope).find(item=>item.title===name);if(!card)return;
+function openSection(identifier,scope="dashboard"){
+  const card=getCards(scope).find(item=>String(item.id)===String(identifier)||item.title===identifier);if(!card)return;
   document.getElementById("dashboardDetailIcon").textContent=card.icon||"⭐";
   document.getElementById("dashboardDetailTitle").textContent=card.title||"Untitled";
   document.getElementById("dashboardDetailDescription").textContent=card.description||"Your personal tracker.";
@@ -1023,6 +1040,28 @@ function confirmDashboardCardDelete(){
 function handleDashboardDeleteBackdrop(event){
   if(event.target.id==="dashboardDeleteOverlay")cancelDashboardCardDelete();
 }
+const cardHostsWithEvents=new WeakSet();
+function bindCustomCardHost(host,scope){
+  if(cardHostsWithEvents.has(host))return;
+  cardHostsWithEvents.add(host);
+  host.addEventListener("click",event=>{
+    const card=event.target.closest(".dashboard-card");
+    if(!card||!host.contains(card))return;
+    const editButton=event.target.closest(".dashboard-card-tools button");
+    if(editButton){
+      event.preventDefault();
+      event.stopPropagation();
+      openDashboardCardEdit(card.dataset.cardId,scope);
+      return;
+    }
+    const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;
+    if(!customizing)openSection(card.dataset.cardId,scope);
+  });
+  host.addEventListener("pointerdown",event=>{
+    const card=event.target.closest(".dashboard-card");
+    if(card&&host.contains(card))beginDashboardCardDrag(event,card);
+  });
+}
 function renderCustomCards(){
   [
     {hostId:"customCards",scope:"dashboard"},
@@ -1030,8 +1069,9 @@ function renderCustomCards(){
   ].forEach(({hostId,scope})=>{
     const host=document.getElementById(hostId);
     if(!host)return;
+    bindCustomCardHost(host,scope);
     const cards=getCards(scope);
-    host.innerHTML="";
+    host.replaceChildren();
     const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;
     host.classList.toggle("customizing",customizing);
     cards.forEach(card=>{
@@ -1042,11 +1082,7 @@ function renderCustomCards(){
       const tools=document.createElement("div");tools.className="dashboard-card-tools";
       const edit=document.createElement("button");edit.type="button";edit.title="Edit card";edit.setAttribute("aria-label","Edit card");
       edit.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
-      edit.addEventListener("pointerdown",e=>e.stopPropagation());
-      edit.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openDashboardCardEdit(card.id,scope)});
       tools.append(edit);wrapper.append(icon,title,description,tools);
-      wrapper.addEventListener("click",()=>{const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;if(!customizing)openSection(card.title,scope)});
-      wrapper.addEventListener("pointerdown",e=>beginDashboardCardDrag(e,wrapper));
       host.appendChild(wrapper);
     });
   });
@@ -1064,16 +1100,21 @@ document.addEventListener("keydown",event=>{
     cancelDashboardCardDelete();
     return;
   }
-  const cardEdit=document.getElementById("dashboardEditOverlay");
-  if(cardEdit&&!cardEdit.classList.contains("hidden"))closeDashboardCardEdit();
+
 });
+
+function closeCustomizeTip(){
+  const tip=document.getElementById("customizeTip");
+  if(tip)tip.classList.add("hidden");
+  document.body.style.overflow="";
+}
 
 /* APP STARTUP */
 function startApp(){
   loadTheme();
-  const loggedIn=localStorage.getItem(KEY_LOGIN)==="true";
+  const loggedIn=storageGet(KEY_LOGIN)==="true";
   if(loggedIn){
-    if(localStorage.getItem(KEY_PROFILE))showDashboard();
+    if(storageGet(KEY_PROFILE))showDashboard();
     else showProfileSetup();
   }else{
     showLogin();
