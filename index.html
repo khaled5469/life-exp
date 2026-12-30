@@ -83,6 +83,7 @@ button.full{width:100%}
 .section-heading h2{margin:0}
 .hidden{display:none!important}
 .back-button{margin-bottom:17px}
+.cashflow-container>.cashflow-back-icon{width:42px;height:42px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:22px;line-height:1}
 
 /* AVATARS */
 .avatar{
@@ -754,7 +755,7 @@ input,textarea{min-width:0}
 
 <section id="cashFlowScreen" class="screen">
   <div class="container cashflow-container">
-    <button type="button" class="secondary back-button" onclick="openFinanceTab()">← Finance</button>
+    <button type="button" class="secondary back-button cashflow-back-icon" onclick="openFinanceTab()" aria-label="Back to Finance" title="Back to Finance">←</button>
     <div class="section-heading"><div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">Cash Flow</h1></div><button class="primary" type="button" onclick="openCashFlowTransactionForm()">＋ Add</button></div>
     <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope"><button type="button" id="cfPersonalScope" class="active" onclick="setCashFlowScope('personal')">Personal</button><button type="button" id="cfBusinessScope" onclick="setCashFlowScope('business')">Business</button></div></div>
     <div class="cashflow-summary-grid">
