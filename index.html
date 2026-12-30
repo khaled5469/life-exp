@@ -839,31 +839,6 @@ button:focus-visible,a:focus-visible{
 }
 
 
-/* MONTHLY INCOME TRACKER
-   Compact chart-only card; tapping opens filtered income history. */
-.spending-tracker-card{
-  display:block;
-  width:100%;
-  margin-top:13px;
-  padding:18px;
-  border:1px solid var(--border);
-  border-radius:16px;
-  background:var(--panel);
-  cursor:pointer;
-  transition:transform 160ms ease,border-color 180ms ease;
-}
-.spending-tracker-card:active{transform:scale(.98)}
-.spending-pie-chart{
-  width:210px;
-  max-width:100%;
-  aspect-ratio:1;
-  margin:auto;
-}
-.spending-pie-chart svg{display:block;width:100%;height:100%}
-@media(prefers-reduced-motion:reduce){
-  .spending-tracker-card{transition:none}
-}
-
 </style>
 </head>
 
@@ -1034,10 +1009,6 @@ button:focus-visible,a:focus-visible{
     <button type="button" class="dashboard-card finance-cashflow-card" onclick="openCashFlow()">
       <div class="card-icon">💸</div><h3>Cash Flow</h3>
       <p>Track income, expenses, accounts, budgets and financial reports.</p>
-    </button>
-    <!-- MONTHLY SPENDING TRACKER: tap chart to open personal expense history -->
-    <button type="button" class="spending-tracker-card" onclick="openSpendingTrackerHistory()" aria-label="View this month's spending transactions">
-      <div id="spendingPieChart" class="spending-pie-chart"></div>
     </button>
   </div>
 </section>
@@ -1415,7 +1386,6 @@ function openSettingsTab(){
 function openFinanceTab(){
   if(storageGet(KEY_LOGIN)!=="true")return;
   showScreen("financeScreen");
-  renderFinanceSpendingTracker();
 }
 function openHealthTab(){
   if(storageGet(KEY_LOGIN)!=="true")return;
@@ -1426,7 +1396,6 @@ function openHealthTab(){
 /* CASH FLOW SYSTEM */
 const CF_STORAGE_KEY="life_exp_cashflow_v1";
 let cfScope="personal",cfTab="transactions",cfEditingId=null;
-let cfSpendingHistoryOnly=false;
 const CF_CATEGORIES={
  income:["Salary","Business income","Freelance","Investment","Gift","Other income"],
  expense:["Food & dining","Transport","Housing","Bills & utilities","Shopping","Health","Education","Entertainment","Travel","Business costs","Other expense"]
@@ -1440,21 +1409,8 @@ function cfSpace(){return cfLoad()[cfScope]}
 function cfMoney(value){return "RM "+Number(value||0).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function cfDate(value){return new Date(value+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short",year:"numeric"})}
 function cfToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
-function openCashFlow(){cfSpendingHistoryOnly=false;cfTab="transactions";showScreen("cashFlowScreen");renderCashFlow()}
-function openSpendingTrackerHistory(){
- cfSpendingHistoryOnly=true;
- cfScope="personal";
- cfTab="transactions";
- showScreen("cashFlowScreen");
- document.getElementById("cfPersonalScope").classList.add("active");
- document.getElementById("cfBusinessScope").classList.remove("active");
- document.getElementById("cfPeriod").value="month";
- document.getElementById("cfSearch").value="";
- document.getElementById("cfTypeFilter").value="expense";
- document.getElementById("cfCategoryFilter").value="all";
- setCashFlowTab("transactions");
-}
-function setCashFlowScope(scope){if(!["personal","business"].includes(scope))return;if(cfSpendingHistoryOnly&&scope!=="personal")return;cfScope=scope;document.getElementById("cfPersonalScope").classList.toggle("active",scope==="personal");document.getElementById("cfBusinessScope").classList.toggle("active",scope==="business");renderCashFlow()}
+function openCashFlow(){cfTab="transactions";showScreen("cashFlowScreen");renderCashFlow()}
+function setCashFlowScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;document.getElementById("cfPersonalScope").classList.toggle("active",scope==="personal");document.getElementById("cfBusinessScope").classList.toggle("active",scope==="business");renderCashFlow()}
 function setCashFlowTab(tab){cfTab=tab;document.querySelectorAll("[data-cf-tab]").forEach(b=>b.classList.toggle("active",b.dataset.cfTab===tab));["transactions","accounts","budgets","reports"].forEach(name=>document.getElementById("cf"+name[0].toUpperCase()+name.slice(1)+"Panel").classList.toggle("hidden",name!==tab));renderCashFlow()}
 function cfPeriodTransactions(){
  const tx=cfSpace().transactions||[],period=document.getElementById("cfPeriod").value,now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1);
@@ -1472,64 +1428,14 @@ function renderCashFlow(){
  document.getElementById("cfIncomeBar").style.width=(pi/total*100)+"%";document.getElementById("cfExpenseBar").style.width=(pe/total*100)+"%";
  document.getElementById("cfNetFlow").className=income-expense>=0?"cf-positive":"cf-negative";
  renderCashFlowTransactions();renderCashFlowAccounts();renderCashFlowBudgets();renderCashFlowReports();
- renderFinanceSpendingTracker();
 }
 function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'}
 function renderCashFlowTransactions(){
  const space=cfSpace(),query=(document.getElementById("cfSearch")?.value||"").toLowerCase(),type=document.getElementById("cfTypeFilter")?.value||"all",category=document.getElementById("cfCategoryFilter")?.value||"all";
- const now=new Date(),monthKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
- const list=(space.transactions||[]).filter(t=>(cfSpendingHistoryOnly?(t.type==="expense"&&String(t.date).slice(0,7)===monthKey):(type==="all"||t.type===type))&&(category==="all"||t.category===category)&&[t.title,t.category,t.note,t.account].join(" ").toLowerCase().includes(query)).sort((a,b)=>b.date.localeCompare(a.date));
+ const list=(space.transactions||[]).filter(t=>(type==="all"||t.type===type)&&(category==="all"||t.category===category)&&[t.title,t.category,t.note,t.account].join(" ").toLowerCase().includes(query)).sort((a,b)=>b.date.localeCompare(a.date));
  const cat=document.getElementById("cfCategoryFilter");if(cat){const selected=cat.value;cat.innerHTML='<option value="all">All categories</option>'+[...new Set((space.transactions||[]).map(t=>t.category))].sort().map(c=>'<option>'+cfEscape(c)+'</option>').join("");cat.value=selected||"all"}
  document.getElementById("cfTransactionCount").textContent=list.length+" records";
- const transactionHeading=document.querySelector("#cfTransactionsPanel .section-heading h2");
- if(transactionHeading)transactionHeading.textContent=cfSpendingHistoryOnly?"Monthly spending history":"Transactions";
  document.getElementById("cfTransactionList").innerHTML=list.length?list.map(t=>'<div class="cashflow-item"><div class="cashflow-item-icon">'+(t.type==="income"?"↙":"↗")+'</div><div class="cashflow-item-copy"><strong>'+cfEscape(t.title)+'</strong><small>'+cfEscape(t.category)+' · '+cfEscape(t.account||"Unassigned")+' · '+cfDate(t.date)+(t.recurring?" · Recurring":"")+'</small></div><div class="cashflow-item-amount '+t.type+'">'+(t.type==="income"?"+":"−")+cfMoney(t.amount)+'</div><div class="cashflow-item-actions"><button onclick="editCashFlowTransaction(\''+t.id+'\')" aria-label="Edit transaction">✎</button><button onclick="deleteCashFlowTransaction(\''+t.id+'\')" aria-label="Delete transaction">×</button></div></div>').join(""):cfEmpty("No transactions yet. Add your first income or expense.");
-}
-/* MONTHLY SPENDING TRACKER
-   Uses existing personal expense transactions for the current calendar month.
-   No separate storage is created. */
-function renderFinanceSpendingTracker(){
- const transactions=cfLoad().personal.transactions||[];
- const now=new Date();
- const monthKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
- const grouped={};
- transactions.filter(t=>t.type==="expense"&&String(t.date).slice(0,7)===monthKey)
-  .forEach(t=>{
-   const category=t.category||"Other expense";
-   grouped[category]=(grouped[category]||0)+Number(t.amount||0);
-  });
- const entries=Object.entries(grouped).filter(entry=>Number.isFinite(entry[1])&&entry[1]>0);
- const total=entries.reduce((sum,entry)=>sum+entry[1],0);
- const chart=document.getElementById("spendingPieChart");
- if(!chart)return;
- if(!total){
-  chart.innerHTML='<svg viewBox="0 0 200 200" role="img" aria-label="No spending recorded this month"><circle cx="100" cy="100" r="89" fill="var(--panel2)"/></svg>';
-  return;
- }
- const colors=["#00BCD4","#32BD8A","#8B9EFF","#F2B45D","#B58AE8","#E87979","#72B8A5","#E69AB5"];
- let angle=-Math.PI/2;
- const slices=entries.map(([category,amount],index)=>{
-  const percentage=amount/total*100;
-  const sweep=percentage/100*Math.PI*2;
-  const start=angle,end=angle+sweep;
-  let segment="";
-  if(entries.length===1){
-   segment='<circle cx="100" cy="100" r="89" fill="'+colors[index%colors.length]+'"/>';
-  }else{
-   const x1=100+89*Math.cos(start),y1=100+89*Math.sin(start);
-   const x2=100+89*Math.cos(end),y2=100+89*Math.sin(end);
-   const path="M100 100 L"+x1+" "+y1+" A89 89 0 "+(sweep>Math.PI?1:0)+" 1 "+x2+" "+y2+" Z";
-   segment='<path d="'+path+'" fill="'+colors[index%colors.length]+'" stroke="var(--panel)" stroke-width="2"/>';
-  }
-  const middle=start+sweep/2;
-  const labelX=100+57*Math.cos(middle),labelY=100+57*Math.sin(middle);
-  const label=percentage>=6
-   ?'<text x="'+labelX+'" y="'+labelY+'" text-anchor="middle" dominant-baseline="middle" fill="#FFFFFF" font-size="12" font-weight="700">'+percentage.toFixed(0)+'%</text>'
-   :"";
-  angle=end;
-  return segment+label;
- }).join("");
- chart.innerHTML='<svg viewBox="0 0 200 200" role="img" aria-label="Monthly spending distribution">'+slices+'</svg>';
 }
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="section-heading"><h2>'+title+'</h2><button class="icon-button" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
