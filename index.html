@@ -512,13 +512,13 @@ input,textarea{min-width:0}
       <p>Choose what you want to do with your cover.</p>
       <div class="cover-actions-buttons">
         <button type="button" class="primary" onclick="openCoverGifPaste()">Paste GIF Link</button>
-        <button type="button" onclick="openCoverGifPicker()">Upload Photo / Picture</button>
+        <button type="button" class="primary" onclick="openCoverGifPicker()">Upload Photo / Picture</button>
         <button type="button" class="danger" id="deleteCoverGifButton" onclick="deleteCoverGif()">Remove Cover Image</button>
       </div>
       <div id="coverGifPastePanel" class="cover-gif-paste-panel hidden">
         <label for="coverGifLinkInput">GIF link</label>
         <input id="coverGifLinkInput" type="url" inputmode="url" autocomplete="url" placeholder="Paste a direct GIF link" onpaste="handleCoverGifPaste(event)">
-        <button type="button" onclick="pasteCoverGifFromClipboard()">Paste from Clipboard</button>
+        <button type="button" class="primary" onclick="pasteCoverGifFromClipboard()">Paste from Clipboard</button>
         <button type="button" class="primary" onclick="useCoverGifLink()">Use GIF Link</button>
         <p class="cover-gif-paste-help">Paste a direct GIF image link here. The link should point to a GIF file, not a GIF sharing page.</p>
       </div>
