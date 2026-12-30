@@ -12,7 +12,12 @@
   --bg:#101820;--panel:#192A38;--panel2:#22394A;
   --text:#F1F6FA;--muted:#AABBC8;--accent:#00BCD4;
   --border:#30495C;--danger:#e87979;
-  --theme-transition:650ms ease-in-out;
+  --motion-fast:120ms;
+  --motion-ui:180ms;
+  --motion-layout:260ms;
+  --motion-enter:700ms;
+  --motion-ease:cubic-bezier(.2,.7,.2,1);
+  --theme-transition:240ms ease-in-out;
 }
 body.light{
   --bg:#F2F5F7;--panel:#FFFFFF;--panel2:#E8EEF2;
@@ -131,7 +136,7 @@ button.full{width:100%}
 .dashboard-card .dashboard-card-tools{display:none;position:absolute;top:9px;right:9px;gap:7px}
 .dashboard-card .dashboard-card-tools button{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:9px;background:var(--panel2);color:var(--text);padding:6px}
 .dashboard-card .dashboard-card-tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#customCards.customizing .dashboard-card,#customCardsProfile.customizing .dashboard-card{border-color:var(--accent);cursor:grab;touch-action:none;animation:dashboardJiggle .22s ease-in-out infinite alternate}
+#customCards.customizing .dashboard-card,#customCardsProfile.customizing .dashboard-card{border-color:var(--accent);cursor:grab;touch-action:none;animation:dashboardJiggle var(--motion-layout) ease-in-out infinite alternate}
 #customCards.customizing .dashboard-card:nth-child(even),#customCardsProfile.customizing .dashboard-card:nth-child(even){animation-delay:.1s}
 #customCards.customizing .dashboard-card .dashboard-card-tools,#customCardsProfile.customizing .dashboard-card .dashboard-card-tools{display:flex}
 #customCards.customizing .dashboard-card .card-icon,#customCardsProfile.customizing .dashboard-card .card-icon{padding-right:75px}
@@ -237,7 +242,7 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
     radial-gradient(ellipse at 78% 22%,rgba(116,190,205,.42),transparent 38%),
     radial-gradient(ellipse at 18% 90%,rgba(29,91,119,.7),transparent 45%),
     linear-gradient(135deg,#263f54 0%,#42677b 48%,#7895a2 100%);
-  opacity:0;animation:profileCoverFadeIn 1.15s ease forwards
+  opacity:0;animation:profileCoverFadeIn var(--motion-enter) ease forwards
 }
 .profile-cover-gif{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
@@ -300,7 +305,7 @@ body.light #profileScreen .cover-actions-dialog button.primary:active{
 }
 .profile-cover-identity{
   position:relative;z-index:2;padding:43px 12px 4px;text-align:center;
-  animation:profileIdentityFadeIn .65s ease .2s both
+  animation:profileIdentityFadeIn 420ms var(--motion-ease) 100ms both
 }
 .profile-cover-identity .profile-name-label{
   display:block;min-height:0;justify-content:center
@@ -479,14 +484,16 @@ input,textarea{min-width:0}
   display:flex;flex-direction:row;flex-wrap:nowrap;
   align-items:center;justify-content:center;
   gap:0;padding-inline:4px;white-space:nowrap;
-  transition:flex 280ms cubic-bezier(.2,.75,.25,1),
-    gap 280ms ease,background-color 220ms ease,color 220ms ease;
+  transition:flex var(--motion-layout) var(--motion-ease),
+    gap var(--motion-layout) var(--motion-ease),
+    background-color var(--motion-ui) ease,color var(--motion-ui) ease;
 }
 .bottom-nav button.active{flex:2.2 1 0%;gap:6px}
 .bottom-nav button span{
   display:inline-block;max-width:0;overflow:hidden;
   opacity:0;white-space:nowrap;
-  transition:max-width 280ms ease,opacity 180ms ease,transform 280ms ease;
+  transition:max-width var(--motion-layout) var(--motion-ease),
+    opacity var(--motion-ui) ease,transform var(--motion-layout) var(--motion-ease);
   transform:translateX(-4px);font-size:12px;line-height:1;
 }
 .bottom-nav button.active span{
