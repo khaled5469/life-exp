@@ -230,6 +230,23 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 
 /* Profile now uses the shared dashboard card grid. */
 
+/* SETTINGS PAGE */
+.settings-list-item{
+  width:100%;display:flex;align-items:center;gap:14px;
+  padding:16px;text-align:left;color:var(--text);
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:16px
+}
+.settings-list-icon{
+  width:42px;height:42px;flex-shrink:0;display:flex;
+  align-items:center;justify-content:center;border-radius:12px;
+  background:var(--panel2);color:var(--accent)
+}
+.settings-list-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.settings-list-copy{flex:1;display:flex;flex-direction:column;gap:5px}
+.settings-list-copy small{font-size:12px;color:var(--muted)}
+.settings-chevron{font-size:25px;color:var(--muted);line-height:1}
+
 /* BOTTOM NAVIGATION */
 body{padding-bottom:82px}
 .bottom-nav{
@@ -245,6 +262,8 @@ body{padding-bottom:82px}
   border:0;border-radius:13px;background:transparent;
   color:var(--muted);font-weight:600
 }
+.bottom-nav button span{display:none}
+.bottom-nav button.active span{display:inline}
 .bottom-nav button.active{background:var(--panel2);color:var(--accent)}
 .bottom-nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media(min-width:700px){.bottom-nav{padding-left:calc((100% - 500px)/2);padding-right:calc((100% - 500px)/2)}}
@@ -477,6 +496,21 @@ body{padding-bottom:82px}
 </div>
 
 
+<!-- SETTINGS PAGE -->
+<section id="settingsScreen" class="screen">
+<div class="container" style="max-width:600px">
+  <div class="topbar"><h1 style="margin:0">Settings</h1></div>
+  <p class="small">PERSONAL SETTINGS</p>
+  <button type="button" class="settings-list-item" onclick="editProfileFromSettings()">
+    <span class="settings-list-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 11.5-5.4M16 19l2 2 4-4M15 16l4-4 3 3-4 4-3 1z"/></svg>
+    </span>
+    <span class="settings-list-copy"><strong>Edit Profile</strong><small>Update your personal information and details.</small></span>
+    <span class="settings-chevron" aria-hidden="true">›</span>
+  </button>
+</div>
+</section>
+
 <!-- BOTTOM NAVIGATION -->
 <nav id="bottomNav" class="bottom-nav hidden" aria-label="Main navigation">
   <button type="button" id="navDashboard" class="active" onclick="showDashboard()" aria-current="page">
@@ -488,7 +522,7 @@ body{padding-bottom:82px}
     <span>Profile</span>
   </button>
   <button type="button" id="navSettings" onclick="openSettingsTab()">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l-.1.1-1.7 2.9-.1 0a1.7 1.7 0 0 0-1.8.5l-.1.1h-3.4l0-.1a1.7 1.7 0 0 0-1.6-1.1 1.7 1.7 0 0 0-1.6 1.1l0 .1H6.2l-.1-.1a1.7 1.7 0 0 0-1.8-.5l-.1 0-1.7-2.9.1-.1a1.7 1.7 0 0 0 .3-1.9l-.1-.1v-3.4l.1 0a1.7 1.7 0 0 0 .3-1.9l-.1-.1 1.7-2.9.1 0a1.7 1.7 0 0 0 1.8-.5l.1-.1h3.4l0 .1a1.7 1.7 0 0 0 1.6 1.1 1.7 1.7 0 0 0 1.6-1.1l0-.1h3.4l.1.1a1.7 1.7 0 0 0 1.8.5l.1 0 1.7 2.9-.1.1a1.7 1.7 0 0 0-.3 1.9l.1 0v3.4z"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3"/><path d="M1 14h6m2-6h6m2 8h6"/></svg>
     <span>Settings</span>
   </button>
 </nav>
@@ -566,7 +600,7 @@ function updateBottomNavigation(screenId){
   const show=loggedIn&&screenId!=="loginScreen"&&!((screenId==="profileScreen"||screenId==="profileEditorScreen")&&editorReturn==="setup");
   nav.classList.toggle("hidden",!show);
   const profileActive=screenId==="profileScreen";
-  const settingsActive=screenId==="profileEditorScreen"&&editorReturn==="profile";
+  const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
   const dashboard=document.getElementById("navDashboard");
   const profile=document.getElementById("navProfile");
   const settings=document.getElementById("navSettings");
@@ -586,7 +620,7 @@ function openProfileTab(){
 }
 function openSettingsTab(){
   if(localStorage.getItem(KEY_LOGIN)!=="true")return;
-  editProfile();
+  showScreen("settingsScreen");
 }
 
 /* LOGIN AND REGISTRATION */
@@ -657,14 +691,15 @@ function showProfilePage(){
   renderProfile();
   showScreen("profileScreen");
 }
-function editProfile(){
-  editorReturn="profile";
+function editProfile(returnTo="profile"){
+  editorReturn=returnTo;
   document.getElementById("editorTitle").textContent="Edit Your Profile";
   loadEditor();
   updateIdentityHeaders();
   document.getElementById("profileSignOutButton").classList.remove("hidden");
   showScreen("profileEditorScreen");
 }
+function editProfileFromSettings(){editProfile("settings")}
 function loadEditor(){
   const p=getProfile();
   selectedAvatar=p.avatar||"male";
@@ -699,10 +734,12 @@ function saveProfile(){
   };
   saveProfileData(p);
   if(editorReturn==="setup")showDashboard();
+  else if(editorReturn==="settings")showScreen("settingsScreen");
   else showProfilePage();
 }
 function backFromEditor(){
   if(editorReturn==="setup")logout();
+  else if(editorReturn==="settings")showScreen("settingsScreen");
   else showProfilePage();
 }
 function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
