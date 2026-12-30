@@ -726,9 +726,15 @@ async function register(){
   if(!username||!/^\d{4,6}$/.test(pin))return message("Enter a username and a 4–6 digit PIN.");
   if(pin!==confirm)return message("PIN confirmation does not match.");
   if(storageGet(KEY_ACCOUNT))return message("An account already exists on this device.");
-  const pinHash=await hashPin(pin);
-  storageSet(KEY_ACCOUNT,JSON.stringify({username,pinHash}));
-  storageSet(KEY_LOGIN,"true");
+  let pinHash;
+  try{pinHash=await hashPin(pin)}
+  catch(error){return message("Account security check failed. Please try again.")}
+  if(!storageSet(KEY_ACCOUNT,JSON.stringify({username,pinHash}))){
+    return message("Your browser could not save account data. Check device storage settings and try again.");
+  }
+  if(!storageSet(KEY_LOGIN,"true")){
+    return message("Your account was created, but the session could not start. Please switch to Login and try again.");
+  }
   showProfileSetup();
 }
 async function login(){
@@ -738,9 +744,11 @@ async function login(){
   if(!account)return message("No account found. Please create an account.");
   const username=document.getElementById("loginUsername").value.trim();
   const pin=document.getElementById("loginPin").value;
-  const pinHash=await hashPin(pin);
+  let pinHash;
+  try{pinHash=await hashPin(pin)}
+  catch(error){return message("Login security check failed. Please try again.")}
   if(username!==account.username||pinHash!==account.pinHash)return message("Incorrect username or PIN.");
-  storageSet(KEY_LOGIN,"true");
+  if(!storageSet(KEY_LOGIN,"true"))return message("Your browser could not save the login session. Check device storage settings and try again.");
   if(!storageGet(KEY_PROFILE))showProfileSetup();
   else showDashboard();
 }
