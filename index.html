@@ -1010,6 +1010,19 @@ button:focus-visible,a:focus-visible{
       <div class="card-icon">💸</div><h3>Cash Flow</h3>
       <p>Track income, expenses, accounts, budgets and financial reports.</p>
     </button>
+    <div class="section-heading" style="margin-top:25px">
+      <h2>My Cards</h2>
+      <div class="dashboard-toolbar">
+        <button type="button" class="icon-button" id="financeCustomizeButton" onclick="toggleDashboardCustomize('finance')" aria-label="Customize finance cards" title="Customize cards">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3"/><path d="M1 14h6m2-6h6m2 8h6"/></svg>
+        </button>
+        <button type="button" class="icon-button" onclick="openAddCard('finance')" aria-label="Add finance card" title="Add card">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="card-grid" id="customCardsFinance"></div>
+    <p class="empty hidden" id="emptyFinanceCards">No cards yet. Tap + to add your first card.</p>
   </div>
 </section>
 
@@ -1098,7 +1111,7 @@ button:focus-visible,a:focus-visible{
 <!-- DASHBOARD CARD DETAIL -->
 <section id="dashboardCardDetailScreen" class="screen">
 <div class="container" style="max-width:600px">
-  <button type="button" class="back-button" onclick="showDashboard()" aria-label="Back to Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button type="button" class="back-button" onclick="returnFromCardDetail()" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div class="panel dashboard-detail-panel">
     <div id="dashboardDetailIcon" class="dashboard-detail-icon"></div>
     <h1 id="dashboardDetailTitle"></h1>
@@ -1226,6 +1239,7 @@ const KEY_ACCOUNT="life_exp_account";
 const KEY_PROFILE="life_exp_profile_data";
 const KEY_CARDS="life_exp_custom_cards";
 const KEY_PROFILE_CARDS="life_exp_profile_custom_cards";
+const KEY_FINANCE_CARDS="life_exp_finance_custom_cards";
 const KEY_LOGIN="life_exp_logged_in";
 const KEY_THEME="life_exp_theme";
 
@@ -1263,14 +1277,14 @@ function saveProfileData(p){
   storageSet(KEY_PROFILE,JSON.stringify(p));
 }
 function getCards(scope="dashboard"){
-  const key=scope==="profile"?KEY_PROFILE_CARDS:KEY_CARDS;
+  const key=scope==="profile"?KEY_PROFILE_CARDS:scope==="finance"?KEY_FINANCE_CARDS:KEY_CARDS;
   try{
     const cards=JSON.parse(storageGet(key)||"[]");
     return Array.isArray(cards)?cards:[];
   }catch(e){return []}
 }
 function saveCards(cards,scope="dashboard"){
-  const key=scope==="profile"?KEY_PROFILE_CARDS:KEY_CARDS;
+  const key=scope==="profile"?KEY_PROFILE_CARDS:scope==="finance"?KEY_FINANCE_CARDS:KEY_CARDS;
   storageSet(key,JSON.stringify(cards));
 }
 function initializeProfileCards(){
@@ -1978,20 +1992,24 @@ function loadTheme(){
 }
 
 /* DASHBOARD CARD MANAGEMENT */
-let dashboardCustomizing=false,profileCustomizing=false,editingDashboardCardId=null,editingDashboardCardScope="dashboard",dashboardDragState=null;
+let dashboardCustomizing=false,profileCustomizing=false,financeCustomizing=false,editingDashboardCardId=null,editingDashboardCardScope="dashboard",dashboardDragState=null;
+let cardDetailReturnScreen="dashboardScreen";
+function returnFromCardDetail(){showScreen(cardDetailReturnScreen)}
 function openSection(identifier,scope="dashboard"){
   const card=getCards(scope).find(item=>String(item.id)===String(identifier)||item.title===identifier);if(!card)return;
+  cardDetailReturnScreen=scope==="finance"?"financeScreen":scope==="profile"?"profileScreen":"dashboardScreen";
   document.getElementById("dashboardDetailIcon").textContent=card.icon||"⭐";
   document.getElementById("dashboardDetailTitle").textContent=card.title||"Untitled";
   document.getElementById("dashboardDetailDescription").textContent=card.description||"Your personal tracker.";
   showScreen("dashboardCardDetailScreen");
 }
 function toggleDashboardCustomize(scope="dashboard"){
-  const isProfile=scope==="profile";
+  const isProfile=scope==="profile",isFinance=scope==="finance";
   if(isProfile)profileCustomizing=!profileCustomizing;
+  else if(isFinance)financeCustomizing=!financeCustomizing;
   else dashboardCustomizing=!dashboardCustomizing;
-  const active=isProfile?profileCustomizing:dashboardCustomizing;
-  const button=document.getElementById(isProfile?"profileCustomizeButton":"dashboardCustomizeButton");
+  const active=isProfile?profileCustomizing:isFinance?financeCustomizing:dashboardCustomizing;
+  const button=document.getElementById(isProfile?"profileCustomizeButton":isFinance?"financeCustomizeButton":"dashboardCustomizeButton");
   if(button){
     button.classList.toggle("active",active);
     button.title=active?"Finish customizing":"Customize cards";
@@ -2024,14 +2042,15 @@ function saveDashboardCardEdit(){
   saveCards(cards,editingDashboardCardScope);closeDashboardCardEdit();renderCustomCards();
 }
 function saveDashboardCardOrder(host){
-  const scope=host.id==="customCardsProfile"?"profile":"dashboard";
+  const scope=host.id==="customCardsProfile"?"profile":host.id==="customCardsFinance"?"finance":"dashboard";
   const ids=Array.from(host.children).map(el=>el.dataset.cardId),cards=getCards(scope);
   cards.sort((a,b)=>ids.indexOf(String(a.id))-ids.indexOf(String(b.id)));
   saveCards(cards,scope);
 }
 function beginDashboardCardDrag(event,el){
-  const scope=el.parentElement&&el.parentElement.id==="customCardsProfile"?"profile":"dashboard";
-  const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;
+  const hostId=el.parentElement&&el.parentElement.id;
+  const scope=hostId==="customCardsProfile"?"profile":hostId==="customCardsFinance"?"finance":"dashboard";
+  const customizing=scope==="profile"?profileCustomizing:scope==="finance"?financeCustomizing:dashboardCustomizing;
   if(!customizing||event.target.closest("button")||dashboardDragState)return;
   if(event.button!==undefined&&event.button!==0)return;
   event.preventDefault();
@@ -2090,7 +2109,7 @@ document.addEventListener("pointerup",finishDashboardCardDrag);
 document.addEventListener("pointercancel",finishDashboardCardDrag);
 let cardReturnScreen="dashboard";
 function openAddCard(from="dashboard"){
-  cardReturnScreen=from==="profile"?"profile":"dashboard";
+  cardReturnScreen=["profile","finance"].includes(from)?from:"dashboard";
   document.getElementById("cardIcon").value="";
   document.getElementById("cardTitle").value="";
   document.getElementById("cardDescription").value="";
@@ -2098,6 +2117,7 @@ function openAddCard(from="dashboard"){
 }
 function cancelAddCard(){
   if(cardReturnScreen==="profile")showProfilePage();
+  else if(cardReturnScreen==="finance")openFinanceTab();
   else showDashboard();
 }
 function addCustomCard(){
@@ -2105,12 +2125,13 @@ function addCustomCard(){
   const title=document.getElementById("cardTitle").value.trim();
   const description=document.getElementById("cardDescription").value.trim();
   if(!title)return lifeToast("Please enter a card title.");
-  const scope=cardReturnScreen==="profile"?"profile":"dashboard";
+  const scope=cardReturnScreen;
   const cards=getCards(scope);
   cards.push({id:Date.now(),icon,title,description});
   saveCards(cards,scope);
   renderCustomCards();
   if(cardReturnScreen==="profile")showProfilePage();
+  else if(cardReturnScreen==="finance")openFinanceTab();
   else showDashboard();
 }
 let pendingDashboardCardDeleteId=null,pendingDashboardCardDeleteScope="dashboard";
@@ -2154,7 +2175,7 @@ function bindCustomCardHost(host,scope){
       openDashboardCardEdit(card.dataset.cardId,scope);
       return;
     }
-    const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;
+    const customizing=scope==="profile"?profileCustomizing:scope==="finance"?financeCustomizing:dashboardCustomizing;
     if(!customizing)openSection(card.dataset.cardId,scope);
   });
   host.addEventListener("pointerdown",event=>{
@@ -2165,14 +2186,15 @@ function bindCustomCardHost(host,scope){
 function renderCustomCards(){
   [
     {hostId:"customCards",scope:"dashboard"},
-    {hostId:"customCardsProfile",scope:"profile"}
+    {hostId:"customCardsProfile",scope:"profile"},
+    {hostId:"customCardsFinance",scope:"finance"}
   ].forEach(({hostId,scope})=>{
     const host=document.getElementById(hostId);
     if(!host)return;
     bindCustomCardHost(host,scope);
     const cards=getCards(scope);
     host.replaceChildren();
-    const customizing=scope==="profile"?profileCustomizing:dashboardCustomizing;
+    const customizing=scope==="profile"?profileCustomizing:scope==="finance"?financeCustomizing:dashboardCustomizing;
     host.classList.toggle("customizing",customizing);
     cards.forEach(card=>{
       const wrapper=document.createElement("div");wrapper.className="dashboard-card";wrapper.dataset.cardId=String(card.id);
@@ -2188,6 +2210,8 @@ function renderCustomCards(){
   });
   const empty=document.getElementById("emptyProfileCards");
   if(empty)empty.classList.toggle("hidden",getCards("profile").length>0);
+  const financeEmpty=document.getElementById("emptyFinanceCards");
+  if(financeEmpty)financeEmpty.classList.toggle("hidden",getCards("finance").length>0);
 }
 
 /* CLOSE CARD EDITOR WITH ESCAPE */
