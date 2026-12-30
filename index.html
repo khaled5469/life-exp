@@ -340,6 +340,31 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .settings-list-copy{flex:1;display:flex;flex-direction:column;gap:5px}
 .settings-list-copy small{font-size:12px;color:var(--muted)}
 .settings-chevron{font-size:25px;color:var(--muted);line-height:1}
+.appearance-setting{
+  margin-top:12px;padding:14px;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:16px;display:flex;flex-direction:column;gap:12px
+}
+.appearance-heading{display:flex;align-items:center;gap:12px}
+.theme-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.theme-choice{
+  min-width:0;min-height:42px;padding:8px 12px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid var(--border);border-radius:11px;
+  background:var(--panel2);color:var(--text);
+  font-size:14px;font-weight:600;
+  -webkit-tap-highlight-color:transparent
+}
+.theme-choice svg{
+  width:17px;height:17px;flex:0 0 17px;
+  fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round
+}
+.theme-choice[aria-pressed="true"]{
+  border-color:var(--accent);background:var(--panel2);
+  box-shadow:inset 0 0 0 1px var(--accent)
+}
+.theme-choice:active{transform:none}
 
 /* BOTTOM NAVIGATION */
 body{padding-bottom:82px}
@@ -466,17 +491,6 @@ input,textarea{min-width:0}
     <div class="profile-cover-photo" role="button" tabindex="0" aria-label="Open cover photo options" onclick="openCoverActions()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCoverActions()}">
       <img id="profileCoverGif" class="profile-cover-gif hidden" alt="" aria-hidden="true">
     </div>
-    <div class="profile-cover-theme-anchor">
-    <button class="theme-toggle profile-cover-theme-position" onclick="toggleTheme()" aria-label="Switch to light mode" title="Change theme">
-      <span class="theme-icon-wrap">
-        <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
-        <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="4.5"/>
-          <path d="M12 1.5v2.5M12 20v2.5M4.575 4.575l1.768 1.768m11.314 11.314 1.768 1.768M1.5 12h2.5m16 0h2.5M4.575 19.425l1.768-1.768M17.657 6.343l1.768-1.768"/>
-        </svg>
-      </span>
-    </button>
-  </div>
     <div class="profile-floating-avatar" id="profileCoverAvatar" aria-label="Profile avatar">👨🏻</div>
     <div class="profile-cover-identity">
       <span class="profile-name-label"><strong id="profileCoverName">My Profile</strong></span>
@@ -519,12 +533,6 @@ input,textarea{min-width:0}
       <div class="avatar" id="editorHeaderAvatar">👨🏻</div>
       <span class="profile-name-label"><strong id="editorHeaderName">My Profile</strong></span>
     </div>
-    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Switch theme" title="Change theme">
-      <span class="theme-icon-wrap">
-        <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
-        <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2m-17.07 7.07 1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
-      </span>
-    </button>
   </div>
   <div class="panel">
     <h1 id="editorTitle">Create Your Profile</h1>
@@ -561,15 +569,6 @@ input,textarea{min-width:0}
       <span class="profile-name-label"><strong id="dashName">My Profile</strong></span>
     </div>
     <div class="row">
-      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Switch to light mode" title="Change theme">
-        <span class="theme-icon-wrap">
-          <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
-          <svg class="theme-icon theme-sun" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2M12 20v2m-7.07-15.07 1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2m-17.07 7.07 1.42-1.42m11.3-11.3 1.42-1.42"/>
-          </svg>
-        </span>
-      </button>
      </div>
   </div>
   <div class="panel">
@@ -682,6 +681,24 @@ input,textarea{min-width:0}
     <span class="settings-list-copy"><strong>Edit Profile</strong><small>Update your personal information and details.</small></span>
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
+  <section class="appearance-setting" aria-labelledby="appearanceTitle">
+    <div class="appearance-heading">
+      <span class="settings-list-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+      </span>
+      <span class="settings-list-copy"><strong id="appearanceTitle">Appearance</strong><small>Choose your preferred theme.</small></span>
+    </div>
+    <div class="theme-choices" role="group" aria-label="Choose appearance">
+      <button type="button" class="theme-choice" id="lightThemeChoice" aria-pressed="false" onclick="setThemeChoice('light')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+        <span>Light</span>
+      </button>
+      <button type="button" class="theme-choice" id="darkThemeChoice" aria-pressed="false" onclick="setThemeChoice('dark')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2A9.5 9.5 0 0 1 8.8 3.3 9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
+        <span>Dark</span>
+      </button>
+    </div>
+  </section>
 </div>
 </section>
 
@@ -1095,12 +1112,29 @@ function toggleTheme(){
   storageSet(KEY_THEME,light?"light":"dark");
   updateThemeColor();
   updateThemeIcon();
+  updateThemeChoices();
+}
+function setThemeChoice(theme){
+  const light=theme==="light";
+  document.body.classList.toggle("light",light);
+  storageSet(KEY_THEME,light?"light":"dark");
+  updateThemeColor();
+  updateThemeIcon();
+  updateThemeChoices();
+}
+function updateThemeChoices(){
+  const light=document.body.classList.contains("light");
+  const lightChoice=document.getElementById("lightThemeChoice");
+  const darkChoice=document.getElementById("darkThemeChoice");
+  if(lightChoice)lightChoice.setAttribute("aria-pressed",String(light));
+  if(darkChoice)darkChoice.setAttribute("aria-pressed",String(!light));
 }
 function loadTheme(){
   const light=storageGet(KEY_THEME)==="light";
   document.body.classList.toggle("light",light);
   updateThemeColor();
   updateThemeIcon();
+  updateThemeChoices();
 }
 
 /* DASHBOARD CARD MANAGEMENT */
