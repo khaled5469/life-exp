@@ -270,17 +270,11 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 .cover-actions-dialog p{font-size:13px;margin:0 0 20px}
 .cover-actions-buttons{display:grid;gap:10px}
 .cover-actions-buttons button{width:100%;min-height:46px}
-.cover-gif-picker-panel{margin-top:16px;text-align:left}
-.cover-gif-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.cover-gif-search-row input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
-.cover-gif-search-row button,.cover-gif-more{min-height:42px}
-.cover-gif-picker-status{font-size:12px!important;color:var(--muted);margin:10px 0!important;text-align:center}
-.cover-gif-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:330px;overflow:auto;overscroll-behavior:contain}
-.cover-gif-result{padding:0!important;border:2px solid transparent!important;border-radius:10px!important;overflow:hidden;background:var(--panel2)!important;min-height:0!important}
-.cover-gif-result img{display:block;width:100%;height:112px;object-fit:cover}
-.cover-gif-result:active{border-color:var(--accent)!important}
-.cover-gif-more{width:100%;margin-top:10px}
-.cover-gif-attribution{text-align:center;font-size:11px;color:var(--muted);margin-top:12px}
+.cover-gif-paste-panel{display:grid;gap:9px;margin-top:16px;text-align:left}
+.cover-gif-paste-panel label{font-size:13px;font-weight:700}
+.cover-gif-paste-panel input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.cover-gif-paste-panel button{width:100%;min-height:42px}
+.cover-gif-paste-help{font-size:12px!important;line-height:1.45;margin:2px 0 0!important;color:var(--muted)}
 .cover-actions-close{
   display:flex;align-items:center;justify-content:center;
   width:42px;height:42px;margin:17px auto 0;border:0;border-radius:50%;
@@ -512,19 +506,16 @@ input,textarea{min-width:0}
       <h2 id="coverActionsTitle">Cover Photo</h2>
       <p>Choose what you want to do with your cover.</p>
       <div class="cover-actions-buttons">
-        <button type="button" class="primary" onclick="openCoverGifBrowser()">Browse & Search GIFs</button>
+        <button type="button" class="primary" onclick="openCoverGifPaste()">Paste GIF Link</button>
         <button type="button" onclick="openCoverGifPicker()">Choose from Gallery</button>
         <button type="button" class="danger" id="deleteCoverGifButton" onclick="deleteCoverGif()">Delete GIF</button>
       </div>
-      <div id="coverGifPickerPanel" class="cover-gif-picker-panel hidden">
-        <div class="cover-gif-search-row">
-          <input id="coverGifSearchInput" type="search" placeholder="Search GIFs..." aria-label="Search GIFs" onkeydown="if(event.key==='Enter')searchCoverGifs()">
-          <button type="button" class="primary" onclick="searchCoverGifs()">Search</button>
-        </div>
-        <p id="coverGifPickerStatus" class="cover-gif-picker-status">Loading trending GIFs…</p>
-        <div id="coverGifResults" class="cover-gif-results"></div>
-        <button type="button" id="coverGifMoreButton" class="cover-gif-more hidden" onclick="loadMoreCoverGifs()">Load more</button>
-        <div class="cover-gif-attribution">GIFs powered by <strong>KLIPY</strong></div>
+      <div id="coverGifPastePanel" class="cover-gif-paste-panel hidden">
+        <label for="coverGifLinkInput">GIF link</label>
+        <input id="coverGifLinkInput" type="url" inputmode="url" autocomplete="url" placeholder="Paste a direct GIF link" onpaste="handleCoverGifPaste(event)">
+        <button type="button" onclick="pasteCoverGifFromClipboard()">Paste from Clipboard</button>
+        <button type="button" class="primary" onclick="useCoverGifLink()">Use GIF Link</button>
+        <p class="cover-gif-paste-help">Paste a direct GIF image link here. The link should point to a GIF file, not a GIF sharing page.</p>
       </div>
       <button type="button" class="cover-actions-close" onclick="closeCoverActions()" aria-label="Close cover photo options" title="Close">×</button>
     </div>
@@ -1010,146 +1001,25 @@ function openCoverGifPicker(){
   closeCoverActions();
   if(picker)picker.click();
 }
-const COVER_GIF_API_KEY="sandbox-mJokm7E2jH";
-let coverGifPage=1;
-let coverGifLastQuery="";
-let coverGifLoading=false;
-function openCoverGifBrowser(){
-  const panel=document.getElementById("coverGifPickerPanel");
+function openCoverGifPaste(){
+  const panel=document.getElementById("coverGifPastePanel");
   if(panel)panel.classList.remove("hidden");
-  const search=document.getElementById("coverGifSearchInput");
-  if(search)search.focus();
-  if(!document.getElementById("coverGifResults")?.children.length)loadCoverGifs("",1);
-}
-function coverGifMediaUrl(item){
-  const file=item&&item.file||{};
-  const candidates=[
-    file.hd&&file.hd.gif&&file.hd.gif.url,
-    file.md&&file.md.gif&&file.md.gif.url,
-    file.sm&&file.sm.gif&&file.sm.gif.url,
-    file.gif&&file.gif.url,
-    item&&item.url
-  ];
-  return candidates.find(url=>typeof url==="string"&&/^https:\/\//i.test(url))||"";
-}
-function coverGifPreviewUrl(item){
-  const file=item&&item.file||{};
-  const candidates=[
-    file.sm&&file.sm.webp&&file.sm.webp.url,
-    file.md&&file.md.webp&&file.md.webp.url,
-    file.hd&&file.hd.webp&&file.hd.webp.url,
-    file.sm&&file.sm.gif&&file.sm.gif.url,
-    file.hd&&file.hd.gif&&file.hd.gif.url
-  ];
-  return candidates.find(url=>typeof url==="string"&&/^https:\/\//i.test(url))||coverGifMediaUrl(item);
-}
-function renderCoverGifResults(items,append){
-  const grid=document.getElementById("coverGifResults");
-  if(!grid)return;
-  if(!append)grid.innerHTML="";
-  (items||[]).forEach(item=>{
-    const gifUrl=coverGifMediaUrl(item);
-    const preview=coverGifPreviewUrl(item);
-    if(!gifUrl||!preview)return;
-    const button=document.createElement("button");
-    button.type="button";
-    button.className="cover-gif-result";
-    button.setAttribute("aria-label","Use GIF "+(item.title||""));
-    const img=document.createElement("img");
-    img.src=preview;
-    img.alt=item.title||"GIF";
-    img.loading="lazy";
-    button.appendChild(img);
-    button.addEventListener("click",()=>selectCoverGifFromLibrary(gifUrl,item.slug||""));
-    grid.appendChild(button);
-  });
-}
-async function loadCoverGifs(query,page){
-  if(coverGifLoading)return;
-  coverGifLoading=true;
-  coverGifPage=page;
-  coverGifLastQuery=query;
-  const status=document.getElementById("coverGifPickerStatus");
-  const more=document.getElementById("coverGifMoreButton");
-  if(status)status.textContent="Loading GIFs…";
-  if(more)more.classList.add("hidden");
-  if(page===1){const grid=document.getElementById("coverGifResults");if(grid)grid.innerHTML=""}
-  try{
-    const mode=query?"search":"trending";
-    const params=new URLSearchParams({
-      page:String(page),
-      per_page:"16",
-      customer_id:"life-exp-cover",
-      locale:"en_MY",
-      content_filter:"high",
-      format_filter:"gif"
-    });
-    if(query)params.set("q",query);
-    const endpoint="https://api.klipy.com/api/v1/"+COVER_GIF_API_KEY+"/gifs/"+mode+"?"+params.toString();
-    const response=await fetch(endpoint,{method:"GET"});
-    if(!response.ok)throw new Error("GIF service returned "+response.status);
-    const payload=await response.json();
-    const data=payload&&payload.data;
-    const items=Array.isArray(data)?data:(data&&Array.isArray(data.data)?data.data:[]);
-    renderCoverGifResults(items,page>1);
-    const grid=document.getElementById("coverGifResults");
-    if(status)status.textContent=grid&&grid.children.length?(query?"Search results":"Trending GIFs"):"No GIFs found. Try another search.";
-    if(more)more.classList.toggle("hidden",items.length<16);
-  }catch(error){
-    console.error("LIFE EXP GIF search failed:",error);
-    if(status)status.textContent="GIFs could not be loaded. Check your connection and try again.";
-  }finally{coverGifLoading=false}
-}
-function searchCoverGifs(){
-  const input=document.getElementById("coverGifSearchInput");
-  const query=(input&&input.value||"").trim();
-  if(!query){loadCoverGifs("",1);return}
-  loadCoverGifs(query,1);
-}
-function loadMoreCoverGifs(){loadCoverGifs(coverGifLastQuery,coverGifPage+1)}
-async function selectCoverGifFromLibrary(url,slug){
-  if(!url)return;
-  const status=document.getElementById("coverGifPickerStatus");
-  if(status)status.textContent="Setting your cover GIF…";
-  try{
-    await saveCoverGifBlob(url);
-    applyCoverGif(url);
-    closeCoverActions();
-    if(slug){
-      fetch("https://api.klipy.com/api/v1/"+COVER_GIF_API_KEY+"/gifs/share/"+encodeURIComponent(slug),{method:"POST"}).catch(()=>{});
-    }
-  }catch(error){
-    console.error("LIFE EXP could not save selected GIF:",error);
-    if(status)status.textContent="Could not save this GIF. Please try another one.";
-  }
+  const input=document.getElementById("coverGifLinkInput");
+  if(input){input.focus();input.select()}
 }
 async function pasteCoverGifFromClipboard(){
   try{
-    if(navigator.clipboard&&navigator.clipboard.read){
-      const items=await navigator.clipboard.read();
-      for(const item of items){
-        const gifType=item.types.find(type=>type==="image/gif");
-        if(gifType){
-          const blob=await item.getType(gifType);
-          await saveCoverGifBlob(blob);
-          applyCoverGif(blob);
-          closeCoverActions();
-          return;
-        }
-      }
-    }
     if(navigator.clipboard&&navigator.clipboard.readText){
       const value=await navigator.clipboard.readText();
       const input=document.getElementById("coverGifLinkInput");
       if(input){input.value=value.trim();input.focus()}
       if(value.trim())return;
     }
-    alert("No GIF or GIF link was found in the clipboard. Copy a GIF link or paste it into the field.");
+    alert("No link was found in your clipboard. Copy a direct GIF link and paste it into the field.");
   }catch(error){
-    console.warn("Clipboard access was unavailable:",error);
     const input=document.getElementById("coverGifLinkInput");
     if(input)input.focus();
-    alert("Clipboard access was blocked. Tap the GIF link field and use your keyboard's Paste option.");
+    alert("Clipboard access was blocked. Tap the field, then use your keyboard's Paste option.");
   }
 }
 async function handleCoverGifPaste(event){
