@@ -239,6 +239,17 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
     linear-gradient(135deg,#263f54 0%,#42677b 48%,#7895a2 100%);
   opacity:0;animation:profileCoverFadeIn 1.15s ease forwards
 }
+.profile-cover-gif{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  display:block;z-index:1
+}
+.profile-cover-change{
+  position:absolute;top:10px;left:10px;z-index:3;
+  padding:9px 12px;border:1px solid rgba(255,255,255,.28);
+  border-radius:10px;background:rgba(10,22,31,.42);color:#fff;
+  font-size:12px;font-weight:700;backdrop-filter:blur(5px)
+}
+.profile-cover-file{display:none}
 /* The profile uses a clean white page background; no overlay sits over the cover. */
 @keyframes profileCoverFadeIn{from{opacity:0}to{opacity:1}}
 .profile-cover-theme{
@@ -372,7 +383,11 @@ body{padding-bottom:82px}
 <section id="profileScreen" class="screen">
 <div class="container" style="max-width:600px">
   <div class="profile-cover-header">
-    <div class="profile-cover-photo" aria-label="Default LIFE EXP cover photo"></div>
+    <div class="profile-cover-photo" aria-label="Profile cover photo">
+      <img id="profileCoverGif" class="profile-cover-gif hidden" alt="" aria-hidden="true">
+    </div>
+    <button type="button" class="profile-cover-change" onclick="openCoverGifPicker()">Change GIF</button>
+    <input class="profile-cover-file" id="profileCoverGifInput" type="file" accept="image/gif,.gif" onchange="handleCoverGifChange(event)" aria-label="Choose profile cover GIF">
     <button class="theme-toggle profile-cover-theme" onclick="toggleTheme()" aria-label="Switch theme" title="Change theme">
       <span class="theme-icon-wrap">
         <svg class="theme-icon theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.2 A9.5 9.5 0 0 1 8.8 3.3 A9.2 9.2 0 1 0 20.7 15.2Z"/></svg>
@@ -774,6 +789,7 @@ function showProfilePage(){
   updateIdentityHeaders();
   renderProfile();
   showScreen("profileScreen");
+  loadCoverGif();
 }
 function editProfile(returnTo="profile"){
   editorReturn=returnTo;
@@ -834,6 +850,77 @@ function renderProfile(){
   updateIdentityHeaders();
   initializeProfileCards();
   renderCustomCards();
+}
+
+/* PROFILE COVER GIF STORAGE */
+let activeCoverGifUrl=null;
+function openCoverGifPicker(){
+  const picker=document.getElementById("profileCoverGifInput");
+  if(picker)picker.click();
+}
+function openCoverDatabase(){
+  return new Promise((resolve,reject)=>{
+    if(!window.indexedDB)return reject(new Error("This browser does not support persistent cover storage."));
+    const request=indexedDB.open("life_exp_media",1);
+    request.onupgradeneeded=()=>{
+      const db=request.result;
+      if(!db.objectStoreNames.contains("cover"))db.createObjectStore("cover");
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("Could not open cover storage."));
+  });
+}
+async function saveCoverGifBlob(blob){
+  const db=await openCoverDatabase();
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction("cover","readwrite");
+    transaction.objectStore("cover").put(blob,"profile-cover-gif");
+    transaction.oncomplete=()=>{db.close();resolve()};
+    transaction.onerror=()=>{const error=transaction.error;db.close();reject(error||new Error("Could not save the GIF."))};
+    transaction.onabort=()=>{const error=transaction.error;db.close();reject(error||new Error("Saving the GIF was cancelled."))};
+  });
+}
+async function readCoverGifBlob(){
+  const db=await openCoverDatabase();
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction("cover","readonly");
+    const request=transaction.objectStore("cover").get("profile-cover-gif");
+    request.onsuccess=()=>resolve(request.result||null);
+    request.onerror=()=>reject(request.error||new Error("Could not read the saved GIF."));
+    transaction.oncomplete=()=>db.close();
+    transaction.onerror=()=>db.close();
+  });
+}
+function applyCoverGif(blob){
+  const image=document.getElementById("profileCoverGif");
+  if(!image)return;
+  if(activeCoverGifUrl){URL.revokeObjectURL(activeCoverGifUrl);activeCoverGifUrl=null}
+  if(blob){
+    activeCoverGifUrl=URL.createObjectURL(blob);
+    image.src=activeCoverGifUrl;
+    image.classList.remove("hidden");
+  }else{
+    image.removeAttribute("src");
+    image.classList.add("hidden");
+  }
+}
+async function loadCoverGif(){
+  try{applyCoverGif(await readCoverGifBlob())}
+  catch(error){console.warn("LIFE EXP could not load the profile cover GIF:",error)}
+}
+async function handleCoverGifChange(event){
+  const picker=event.target;
+  const file=picker.files&&picker.files[0];
+  if(!file)return;
+  const isGif=file.type==="image/gif"||/\\.gif$/i.test(file.name);
+  if(!isGif){alert("Please choose a GIF file.");picker.value="";return}
+  try{
+    await saveCoverGifBlob(file);
+    applyCoverGif(file);
+  }catch(error){
+    console.error("LIFE EXP could not save the profile cover GIF:",error);
+    alert("The GIF could not be saved on this device. Please try a smaller GIF or check your browser storage settings.");
+  }finally{picker.value=""}
 }
 
 /* DASHBOARD AND THEME */
