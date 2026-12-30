@@ -231,7 +231,7 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 /* PROFILE COVER AND FLOATING AVATAR */
 .profile-cover-header{position:relative;margin:0 0 24px;isolation:isolate}
 .profile-cover-photo{
-  width:100vw;height:190px;position:relative;left:50%;
+  width:100vw;height:210px;position:relative;left:50%;
   margin-left:-50vw;overflow:hidden;border-radius:0 0 30px 30px;
   background:
     radial-gradient(ellipse at 78% 22%,rgba(116,190,205,.42),transparent 38%),
@@ -239,20 +239,14 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
     linear-gradient(135deg,#263f54 0%,#42677b 48%,#7895a2 100%);
   opacity:0;animation:profileCoverFadeIn 1.15s ease forwards
 }
-/* Full-width page surface overlaps the cover; only its top corners are rounded. */
-.profile-cover-header:after{
-  content:"";position:absolute;top:165px;left:50%;
-  width:100vw;height:calc(100% - 165px);
-  transform:translateX(-50%);background:var(--panel);
-  border-radius:40px 40px 0 0;z-index:1;pointer-events:none
-}
+/* The profile uses a clean white page background; no overlay sits over the cover. */
 @keyframes profileCoverFadeIn{from{opacity:0}to{opacity:1}}
 .profile-cover-theme{
   position:absolute;top:10px;right:10px;z-index:3;
   background:rgba(10,22,31,.22);color:#fff
 }
 .profile-floating-avatar{
-  position:absolute;left:50%;bottom:-43px;z-index:3;
+  position:absolute;left:50%;top:144px;z-index:3;
   width:88px;height:88px;transform:translateX(-50%);
   display:flex;align-items:center;justify-content:center;
   overflow:hidden;border-radius:50%;aspect-ratio:1/1;
@@ -273,6 +267,26 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 @keyframes profileIdentityFadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){
   .profile-cover-photo,.profile-cover-identity{animation:none;opacity:1}
+}
+
+/* WHITE PROFILE PAGE */
+#profileScreen{
+  --bg:#ffffff;--panel:#f3f5f7;--panel2:#e8edf1;
+  --text:#17212b;--muted:#71818c;--accent:#0097b2;
+  --border:#d9e2e8;--danger:#c33e3e;
+  background:#ffffff;color:#17212b
+}
+#profileScreen .container{padding-top:0}
+#profileScreen .profile-floating-avatar{
+  background:#e8edf1;border-color:#ffffff
+}
+#profileScreen .profile-cover-identity{color:#17212b}
+body:has(#profileScreen.active) .bottom-nav{
+  background:#ffffff;border-top-color:#d9e2e8
+}
+body:has(#profileScreen.active) .bottom-nav button{color:#71818c}
+body:has(#profileScreen.active) .bottom-nav button.active{
+  background:#e8edf1;color:#0097b2
 }
 
 /* Profile now uses the shared dashboard card grid. */
