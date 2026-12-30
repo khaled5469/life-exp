@@ -605,28 +605,42 @@ input,textarea{min-width:0}
 .life-dialog form{margin:0}
 
 
-/* Cash Flow quick actions */
+/* Cash Flow quick actions — connected, centred minimal buttons */
 .cashflow-quick-actions{
   grid-column:1/-1;
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:11px;
+  display:flex;
+  gap:0;
+  overflow:hidden;
+  border-radius:16px;
   margin:1px 0 2px;
 }
 .cashflow-quick-actions button{
-  display:flex;align-items:center;justify-content:center;gap:9px;
-  min-height:49px;padding:12px 15px;
-  border:0;border-radius:14px;
+  flex:1;
+  min-width:0;
+  min-height:88px;
+  padding:16px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  border:0;
+  border-radius:0;
   color:#fff!important;
-  font-size:14px;font-weight:700;
-  box-shadow:0 4px 12px rgba(0,0,0,.09);
-  transition:transform var(--motion-ui) ease,filter var(--motion-ui) ease;
+  text-align:center;
+  font-size:16px;
+  font-weight:600;
+  box-shadow:none;
+  transition:filter var(--motion-ui) ease,transform var(--motion-ui) ease;
 }
-.cashflow-quick-actions button:active{transform:scale(.975);filter:brightness(.94)}
-.cashflow-add-income{background:#219b70!important}
-.cashflow-add-expense{background:#d95353!important}
-.cashflow-quick-actions button span{font-size:19px;line-height:1}
-@media(max-width:360px){.cashflow-quick-actions{gap:8px}.cashflow-quick-actions button{padding:11px 8px}}
+.cashflow-quick-actions button:active{transform:scale(.985);filter:brightness(.94)}
+.cashflow-add-income{background:#16865c!important}
+.cashflow-add-expense{background:#d64e52!important}
+.cashflow-quick-actions button svg{
+  width:24px;height:24px;display:block;flex:0 0 24px;
+  fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;
+}
 
 /* LIFE EXP — unified minimal design system */
 :root{
@@ -1005,7 +1019,7 @@ button:focus-visible,a:focus-visible{
     <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope"><button type="button" id="cfPersonalScope" class="active" onclick="setCashFlowScope('personal')">Personal</button><button type="button" id="cfBusinessScope" onclick="setCashFlowScope('business')">Business</button></div></div>
     <div class="cashflow-summary-grid">
       <div class="cashflow-summary-card cashflow-balance"><span>Total balance</span><strong id="cfTotalBalance">RM 0.00</strong><small id="cfAccountCount">0 accounts</small></div>
-      <div class="cashflow-quick-actions"><button type="button" class="cashflow-add-income" onclick="openCashFlowTransactionForm(null,'income')"><span aria-hidden="true">＋</span> Income</button><button type="button" class="cashflow-add-expense" onclick="openCashFlowTransactionForm(null,'expense')"><span aria-hidden="true">－</span> Expenses</button></div>
+      <div class="cashflow-quick-actions"><button type="button" class="cashflow-add-income" onclick="openCashFlowTransactionForm(null,'income')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Income</button><button type="button" class="cashflow-add-expense" onclick="openCashFlowTransactionForm(null,'expense')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Expenses</button></div>
       <div class="cashflow-summary-card"><span>Income this month</span><strong class="cf-positive" id="cfMonthIncome">RM 0.00</strong><small id="cfIncomeCount">0 transactions</small></div>
       <div class="cashflow-summary-card"><span>Expenses this month</span><strong class="cf-negative" id="cfMonthExpense">RM 0.00</strong><small id="cfExpenseCount">0 transactions</small></div>
       <div class="cashflow-summary-card"><span>Net cash flow</span><strong id="cfNetFlow">RM 0.00</strong><small>This month</small></div>
