@@ -396,6 +396,66 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 }
 .theme-choice:active{transform:none}
 
+
+/* CASH FLOW */
+.finance-cashflow-card{width:100%;min-height:155px}
+.finance-cashflow-card .finance-card-arrow{display:block;margin-top:14px;color:var(--accent);font-size:13px;font-weight:700}
+.cashflow-container{max-width:760px!important}
+.cashflow-scope-row{display:flex;align-items:center;justify-content:space-between;margin:4px 0 14px;gap:10px}
+.cashflow-scope{display:flex;padding:3px;border:1px solid var(--border);border-radius:11px;background:var(--panel)}
+.cashflow-scope button{border:0;border-radius:8px;padding:8px 13px;background:transparent;color:var(--muted);font-size:13px;font-weight:700}
+.cashflow-scope button.active{background:var(--panel2);color:var(--accent)}
+.cashflow-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.cashflow-summary-card{min-width:0;padding:15px;background:var(--panel);border:1px solid var(--border);border-radius:15px;display:flex;flex-direction:column;gap:8px}
+.cashflow-summary-card span,.cashflow-summary-card small{font-size:12px;color:var(--muted)}
+.cashflow-summary-card strong{font-size:clamp(16px,4.3vw,21px);overflow-wrap:anywhere}
+.cashflow-balance{grid-column:1/-1;background:linear-gradient(135deg,var(--panel),var(--panel2))}
+.cf-positive{color:#32bd8a}.cf-negative{color:#e87979}
+.cashflow-panel{padding:17px;margin:0 0 13px;background:var(--panel);border:1px solid var(--border);border-radius:16px;min-width:0}
+.cashflow-panel .section-heading{align-items:center}
+.cashflow-panel .section-heading select{width:auto;max-width:48%;padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text)}
+.cashflow-flowbar{height:12px;display:flex;overflow:hidden;border-radius:20px;background:var(--panel2);gap:2px}
+.cashflow-flowbar #cfIncomeBar{background:#32bd8a;width:0;transition:width var(--motion-layout) ease}
+.cashflow-flowbar #cfExpenseBar{background:#e87979;width:0;transition:width var(--motion-layout) ease}
+.cashflow-legend{display:flex;justify-content:space-between;gap:10px;margin-top:13px;flex-wrap:wrap}
+.cashflow-legend span{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.cashflow-legend b{color:var(--text)}
+.cf-dot{width:8px;height:8px;border-radius:50%;display:inline-block}.cf-dot.income{background:#32bd8a}.cf-dot.expense{background:#e87979}
+.cashflow-tabs{display:flex;gap:5px;overflow-x:auto;margin:18px 0 10px;padding:3px 0;scrollbar-width:none}
+.cashflow-tabs button{flex:1;min-width:max-content;padding:11px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
+.cashflow-tabs button.active{background:var(--panel2);border-color:var(--border);color:var(--accent)}
+.cashflow-search{margin-bottom:9px}
+.cashflow-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.cashflow-filter-row select,.cashflow-form-grid select,.cashflow-form-grid input{min-width:0;width:100%;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)}
+.cashflow-list{display:grid;gap:9px}
+.cashflow-item{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid var(--border);border-radius:12px;min-width:0}
+.cashflow-item-icon{width:39px;height:39px;flex:0 0 39px;border-radius:11px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:19px}
+.cashflow-item-copy{flex:1;min-width:0}
+.cashflow-item-copy strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.cashflow-item-copy small{display:block;margin-top:4px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.cashflow-item-amount{text-align:right;font-size:13px;font-weight:700;white-space:nowrap}
+.cashflow-item-amount.income{color:#32bd8a}.cashflow-item-amount.expense{color:#e87979}
+.cashflow-item-actions{display:flex;gap:4px}
+.cashflow-item-actions button{border:0;background:transparent;color:var(--muted);padding:6px;font-size:15px}
+.cashflow-empty{text-align:center;padding:25px 12px;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:12px}
+.cashflow-progress{height:8px;background:var(--panel2);border-radius:20px;overflow:hidden;margin:9px 0 5px}
+.cashflow-progress span{display:block;height:100%;background:var(--accent);border-radius:20px}
+.cashflow-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.cashflow-report-stat{padding:13px;background:var(--panel2);border-radius:11px}
+.cashflow-report-stat small{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}
+.cashflow-report-stat strong{font-size:15px;overflow-wrap:anywhere}
+.cashflow-footer-note{text-align:center;color:var(--muted);font-size:11px;line-height:1.5;padding:8px 10px 24px}
+.cf-modal{position:fixed;inset:0;z-index:1500;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px}
+.cf-modal-card{width:min(100%,460px);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:19px}
+.cf-modal-card h2{margin-bottom:15px}
+.cashflow-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.cashflow-form-grid .field{margin:0;min-width:0}
+.cashflow-form-grid .field.full-width{grid-column:1/-1}
+.cashflow-form-grid label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+.cashflow-form-actions{display:flex;gap:9px;margin-top:17px}
+.cashflow-form-actions button{flex:1}
+@media(max-width:390px){.cashflow-summary-card{padding:12px}.cashflow-panel{padding:13px}.cashflow-tabs button{padding:10px 8px}.cashflow-item-actions{flex-direction:column}}
+
 /* BOTTOM NAVIGATION */
 body{padding-bottom:82px}
 .bottom-nav{
@@ -683,7 +743,59 @@ input,textarea{min-width:0}
 <!-- FINANCE SCREEN -->
 <section id="financeScreen" class="screen">
   <div class="container" style="max-width:760px">
-    <h1>Finance</h1>
+    <div class="topbar"><h1 style="margin:0">Finance</h1></div>
+    <button type="button" class="dashboard-card finance-cashflow-card" onclick="openCashFlow()">
+      <div class="card-icon">💸</div><h3>Cash Flow</h3>
+      <p>Track income, expenses, accounts, budgets and financial reports.</p>
+      <span class="finance-card-arrow">Open →</span>
+    </button>
+  </div>
+</section>
+
+<section id="cashFlowScreen" class="screen">
+  <div class="container cashflow-container">
+    <button type="button" class="secondary back-button" onclick="openFinanceTab()">← Finance</button>
+    <div class="section-heading"><div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">Cash Flow</h1></div><button class="primary" type="button" onclick="openCashFlowTransactionForm()">＋ Add</button></div>
+    <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope"><button type="button" id="cfPersonalScope" class="active" onclick="setCashFlowScope('personal')">Personal</button><button type="button" id="cfBusinessScope" onclick="setCashFlowScope('business')">Business</button></div></div>
+    <div class="cashflow-summary-grid">
+      <div class="cashflow-summary-card cashflow-balance"><span>Total balance</span><strong id="cfTotalBalance">RM 0.00</strong><small id="cfAccountCount">0 accounts</small></div>
+      <div class="cashflow-summary-card"><span>Income this month</span><strong class="cf-positive" id="cfMonthIncome">RM 0.00</strong><small id="cfIncomeCount">0 transactions</small></div>
+      <div class="cashflow-summary-card"><span>Expenses this month</span><strong class="cf-negative" id="cfMonthExpense">RM 0.00</strong><small id="cfExpenseCount">0 transactions</small></div>
+      <div class="cashflow-summary-card"><span>Net cash flow</span><strong id="cfNetFlow">RM 0.00</strong><small>This month</small></div>
+    </div>
+    <div class="cashflow-panel">
+      <div class="section-heading"><h2>Cash flow overview</h2><select id="cfPeriod" onchange="renderCashFlow()" aria-label="Report period"><option value="month">This month</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="year">This year</option><option value="all">All time</option></select></div>
+      <div class="cashflow-flowbar"><div id="cfIncomeBar"></div><div id="cfExpenseBar"></div></div>
+      <div class="cashflow-legend"><span><i class="cf-dot income"></i>Income <b id="cfPeriodIncome">RM 0.00</b></span><span><i class="cf-dot expense"></i>Expenses <b id="cfPeriodExpense">RM 0.00</b></span></div>
+    </div>
+    <div class="cashflow-tabs" role="tablist">
+      <button class="active" data-cf-tab="transactions" onclick="setCashFlowTab('transactions')">Transactions</button>
+      <button data-cf-tab="accounts" onclick="setCashFlowTab('accounts')">Accounts</button>
+      <button data-cf-tab="budgets" onclick="setCashFlowTab('budgets')">Budgets</button>
+      <button data-cf-tab="reports" onclick="setCashFlowTab('reports')">Reports</button>
+    </div>
+    <div id="cfTransactionsPanel" class="cashflow-panel cf-tab-panel">
+      <div class="section-heading"><h2>Transactions</h2><span class="small" id="cfTransactionCount">0 records</span></div>
+      <input id="cfSearch" class="cashflow-search" placeholder="Search transactions..." oninput="renderCashFlowTransactions()" aria-label="Search transactions">
+      <div class="cashflow-filter-row"><select id="cfTypeFilter" onchange="renderCashFlowTransactions()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select><select id="cfCategoryFilter" onchange="renderCashFlowTransactions()"><option value="all">All categories</option></select></div>
+      <div id="cfTransactionList" class="cashflow-list"></div>
+    </div>
+    <div id="cfAccountsPanel" class="cashflow-panel cf-tab-panel hidden">
+      <div class="section-heading"><h2>Accounts</h2><button class="secondary" onclick="addCashFlowAccount()">＋ Add account</button></div>
+      <p class="small">Track cash, bank accounts and e-wallets. Balances update from your transactions.</p>
+      <div id="cfAccountList" class="cashflow-list"></div>
+    </div>
+    <div id="cfBudgetsPanel" class="cashflow-panel cf-tab-panel hidden">
+      <div class="section-heading"><h2>Monthly budgets</h2><button class="secondary" onclick="addCashFlowBudget()">＋ Set budget</button></div>
+      <p class="small">Set spending limits by expense category. Progress is calculated from this month's expenses.</p>
+      <div id="cfBudgetList" class="cashflow-list"></div>
+    </div>
+    <div id="cfReportsPanel" class="cashflow-panel cf-tab-panel hidden">
+      <h2>Reports</h2><div id="cfReportSummary" class="cashflow-report-grid"></div>
+      <h3 style="margin-top:20px">Top expense categories</h3><div id="cfCategoryReport" class="cashflow-list"></div>
+      <button type="button" class="secondary full" onclick="exportCashFlowCSV()">Export transactions (CSV)</button>
+    </div>
+    <div class="cashflow-footer-note">Your financial records are stored on this device. Personal and business records are kept separate.</div>
   </div>
 </section>
 
@@ -1017,6 +1129,88 @@ function openHealthTab(){
   if(storageGet(KEY_LOGIN)!=="true")return;
   showScreen("healthScreen");
 }
+
+
+/* CASH FLOW SYSTEM */
+const CF_STORAGE_KEY="life_exp_cashflow_v1";
+let cfScope="personal",cfTab="transactions",cfEditingId=null;
+const CF_CATEGORIES={
+ income:["Salary","Business income","Freelance","Investment","Gift","Other income"],
+ expense:["Food & dining","Transport","Housing","Bills & utilities","Shopping","Health","Education","Entertainment","Travel","Business costs","Other expense"]
+};
+function cfLoad(){
+  try{const data=JSON.parse(localStorage.getItem(CF_STORAGE_KEY)||"{}");return {personal:data.personal||{transactions:[],accounts:[{id:"cash",name:"Cash",type:"Cash",opening:0}],budgets:[]},business:data.business||{transactions:[],accounts:[{id:"business-cash",name:"Business cash",type:"Cash",opening:0}],budgets:[]}}}
+  catch(e){return {personal:{transactions:[],accounts:[{id:"cash",name:"Cash",type:"Cash",opening:0}],budgets:[]},business:{transactions:[],accounts:[{id:"business-cash",name:"Business cash",type:"Cash",opening:0}],budgets:[]}}}
+}
+function cfSave(data){try{localStorage.setItem(CF_STORAGE_KEY,JSON.stringify(data));return true}catch(e){alert("Could not save your finance records. Device storage may be full.");return false}}
+function cfSpace(){return cfLoad()[cfScope]}
+function cfMoney(value){return "RM "+Number(value||0).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function cfDate(value){return new Date(value+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short",year:"numeric"})}
+function cfToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
+function openCashFlow(){cfTab="transactions";showScreen("cashFlowScreen");renderCashFlow()}
+function setCashFlowScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;document.getElementById("cfPersonalScope").classList.toggle("active",scope==="personal");document.getElementById("cfBusinessScope").classList.toggle("active",scope==="business");renderCashFlow()}
+function setCashFlowTab(tab){cfTab=tab;document.querySelectorAll("[data-cf-tab]").forEach(b=>b.classList.toggle("active",b.dataset.cfTab===tab));["transactions","accounts","budgets","reports"].forEach(name=>document.getElementById("cf"+name[0].toUpperCase()+name.slice(1)+"Panel").classList.toggle("hidden",name!==tab));renderCashFlow()}
+function cfPeriodTransactions(){
+ const tx=cfSpace().transactions||[],period=document.getElementById("cfPeriod").value,now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1);
+ if(period==="30")start.setDate(now.getDate()-29);else if(period==="90")start.setDate(now.getDate()-89);else if(period==="year")start.setMonth(0,1);else if(period==="all")return tx;
+ return tx.filter(t=>{const d=new Date(t.date+"T12:00:00");return period==="month"?d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear():d>=start&&d<=now});
+}
+function renderCashFlow(){
+ const space=cfSpace(),tx=space.transactions||[],now=new Date(),month=tx.filter(t=>{const d=new Date(t.date+"T12:00:00");return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+ const sum=(list,type)=>list.filter(t=>t.type===type).reduce((a,t)=>a+Number(t.amount||0),0);
+ const income=sum(month,"income"),expense=sum(month,"expense"),balance=(space.accounts||[]).reduce((a,x)=>a+Number(x.opening||0),0)+sum(tx,"income")-sum(tx,"expense");
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value};
+ set("cfTotalBalance",cfMoney(balance));set("cfAccountCount",(space.accounts||[]).length+" accounts");set("cfMonthIncome",cfMoney(income));set("cfMonthExpense",cfMoney(expense));set("cfNetFlow",cfMoney(income-expense));set("cfIncomeCount",month.filter(t=>t.type==="income").length+" transactions");set("cfExpenseCount",month.filter(t=>t.type==="expense").length+" transactions");
+ const periodTx=cfPeriodTransactions(),pi=sum(periodTx,"income"),pe=sum(periodTx,"expense"),total=pi+pe||1;
+ set("cfPeriodIncome",cfMoney(pi));set("cfPeriodExpense",cfMoney(pe));
+ document.getElementById("cfIncomeBar").style.width=(pi/total*100)+"%";document.getElementById("cfExpenseBar").style.width=(pe/total*100)+"%";
+ document.getElementById("cfNetFlow").className=income-expense>=0?"cf-positive":"cf-negative";
+ renderCashFlowTransactions();renderCashFlowAccounts();renderCashFlowBudgets();renderCashFlowReports();
+}
+function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'}
+function renderCashFlowTransactions(){
+ const space=cfSpace(),query=(document.getElementById("cfSearch")?.value||"").toLowerCase(),type=document.getElementById("cfTypeFilter")?.value||"all",category=document.getElementById("cfCategoryFilter")?.value||"all";
+ const list=(space.transactions||[]).filter(t=>(type==="all"||t.type===type)&&(category==="all"||t.category===category)&&[t.title,t.category,t.note,t.account].join(" ").toLowerCase().includes(query)).sort((a,b)=>b.date.localeCompare(a.date));
+ const cat=document.getElementById("cfCategoryFilter");if(cat){const selected=cat.value;cat.innerHTML='<option value="all">All categories</option>'+[...new Set((space.transactions||[]).map(t=>t.category))].sort().map(c=>'<option>'+cfEscape(c)+'</option>').join("");cat.value=selected||"all"}
+ document.getElementById("cfTransactionCount").textContent=list.length+" records";
+ document.getElementById("cfTransactionList").innerHTML=list.length?list.map(t=>'<div class="cashflow-item"><div class="cashflow-item-icon">'+(t.type==="income"?"↙":"↗")+'</div><div class="cashflow-item-copy"><strong>'+cfEscape(t.title)+'</strong><small>'+cfEscape(t.category)+' · '+cfEscape(t.account||"Unassigned")+' · '+cfDate(t.date)+(t.recurring?" · Recurring":"")+'</small></div><div class="cashflow-item-amount '+t.type+'">'+(t.type==="income"?"+":"−")+cfMoney(t.amount)+'</div><div class="cashflow-item-actions"><button onclick="editCashFlowTransaction(\''+t.id+'\')" aria-label="Edit transaction">✎</button><button onclick="deleteCashFlowTransaction(\''+t.id+'\')" aria-label="Delete transaction">×</button></div></div>').join(""):cfEmpty("No transactions yet. Add your first income or expense.");
+}
+function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="section-heading"><h2>'+title+'</h2><button class="icon-button" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
+function cfCloseModal(){const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
+function openCashFlowTransactionForm(id){
+ const space=cfSpace(),old=(space.transactions||[]).find(t=>t.id===id),accounts=space.accounts||[],type=old?.type||"expense",cats=CF_CATEGORIES[type];
+ cfEditingId=id||null;
+ const accountOptions=accounts.map(a=>'<option '+(old?.account===a.name?"selected":"")+'>'+cfEscape(a.name)+'</option>').join("");
+ cfShowModal(old?"Edit transaction":"Add transaction",'<form onsubmit="saveCashFlowTransaction(event)"><div class="cashflow-form-grid"><div class="field"><label>Type</label><select id="cfFormType" onchange="cfUpdateCategoryOptions()"><option value="expense" '+(type==="expense"?"selected":"")+'>Expense</option><option value="income" '+(type==="income"?"selected":"")+'>Income</option></select></div><div class="field"><label>Amount (RM)</label><input id="cfFormAmount" type="number" min="0.01" step="0.01" required value="'+(old?.amount||"")+'" placeholder="0.00"></div><div class="field full-width"><label>Description</label><input id="cfFormTitle" required maxlength="80" value="'+cfEscape(old?.title||"")+'" placeholder="e.g. Monthly salary"></div><div class="field"><label>Category</label><select id="cfFormCategory">'+cats.map(c=>'<option '+(old?.category===c?"selected":"")+'>'+c+'</option>').join("")+'</select></div><div class="field"><label>Account</label><select id="cfFormAccount">'+accountOptions+'</select></div><div class="field"><label>Date</label><input id="cfFormDate" type="date" required value="'+(old?.date||cfToday())+'"></div><div class="field"><label>Repeat</label><select id="cfFormRecurring"><option value="no">One-time</option><option value="yes" '+(old?.recurring?"selected":"")+'>Recurring reminder</option></select></div><div class="field full-width"><label>Notes (optional)</label><input id="cfFormNote" maxlength="200" value="'+cfEscape(old?.note||"")+'" placeholder="Additional details"></div></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button class="primary" type="submit">Save transaction</button></div></form>');
+}
+function cfUpdateCategoryOptions(){const type=document.getElementById("cfFormType").value,select=document.getElementById("cfFormCategory");select.innerHTML=CF_CATEGORIES[type].map(c=>'<option>'+c+'</option>').join("")}
+function saveCashFlowTransaction(event){
+ event.preventDefault();const data=cfLoad(),space=data[cfScope],type=document.getElementById("cfFormType").value,amount=Number(document.getElementById("cfFormAmount").value),title=document.getElementById("cfFormTitle").value.trim();
+ if(!title||!Number.isFinite(amount)||amount<=0)return alert("Enter a description and a valid amount.");
+ const tx={id:cfEditingId||String(Date.now()),type,amount,title,category:document.getElementById("cfFormCategory").value,account:document.getElementById("cfFormAccount").value,date:document.getElementById("cfFormDate").value,recurring:document.getElementById("cfFormRecurring").value==="yes",note:document.getElementById("cfFormNote").value.trim()};
+ if(cfEditingId){const i=space.transactions.findIndex(t=>t.id===cfEditingId);if(i>=0)space.transactions[i]=tx}else space.transactions.push(tx);
+ if(cfSave(data)){cfCloseModal();renderCashFlow()}
+}
+function editCashFlowTransaction(id){openCashFlowTransactionForm(id)}
+function deleteCashFlowTransaction(id){if(!confirm("Delete this transaction? This cannot be undone."))return;const data=cfLoad();data[cfScope].transactions=data[cfScope].transactions.filter(t=>t.id!==id);if(cfSave(data))renderCashFlow()}
+function renderCashFlowAccounts(){
+ const list=cfSpace().accounts||[],tx=cfSpace().transactions||[];
+ document.getElementById("cfAccountList").innerHTML=list.length?list.map(a=>{const balance=Number(a.opening||0)+tx.filter(t=>t.account===a.name&&t.type==="income").reduce((v,t)=>v+t.amount,0)-tx.filter(t=>t.account===a.name&&t.type==="expense").reduce((v,t)=>v+t.amount,0);return '<div class="cashflow-item"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+' · Opening '+cfMoney(a.opening)+'</small></div><strong>'+cfMoney(balance)+'</strong>'+(list.length>1?'<div class="cashflow-item-actions"><button onclick="deleteCashFlowAccount(\''+a.id+'\')" aria-label="Delete account">×</button></div>':"")+'</div>'}).join(""):cfEmpty("Add an account to start tracking balances.") 
+}
+function addCashFlowAccount(){const name=prompt("Account name (e.g. Maybank, Cash, Touch 'n Go):");if(!name||!name.trim())return;const type=prompt("Account type: Bank, Cash or E-wallet","Bank")||"Bank",opening=Number(prompt("Opening balance in RM","0"));if(!Number.isFinite(opening)||opening<0)return alert("Enter a valid opening balance.");const data=cfLoad();data[cfScope].accounts.push({id:String(Date.now()),name:name.trim(),type:type.trim(),opening});if(cfSave(data))renderCashFlow()}
+function deleteCashFlowAccount(id){const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>a.id===id);if(!account)return;if(space.transactions.some(t=>t.account===account.name))return alert("This account has transactions. Reassign or remove those transactions first.");if(!confirm("Delete account "+account.name+"?"))return;space.accounts=space.accounts.filter(a=>a.id!==id);if(cfSave(data))renderCashFlow()}
+function renderCashFlowBudgets(){
+ const space=cfSpace(),budgets=space.budgets||[],month=(space.transactions||[]).filter(t=>t.type==="expense"&&t.date.slice(0,7)===cfToday().slice(0,7));
+ document.getElementById("cfBudgetList").innerHTML=budgets.length?budgets.map(b=>{const spent=month.filter(t=>t.category===b.category).reduce((v,t)=>v+t.amount,0),pct=Math.min(100,spent/b.amount*100);return '<div class="cashflow-item" style="display:block"><div class="section-heading"><strong>'+cfEscape(b.category)+'</strong><b>'+cfMoney(spent)+' / '+cfMoney(b.amount)+'</b></div><div class="cashflow-progress"><span style="width:'+pct+'%;background:'+(spent>b.amount?"#e87979":"var(--accent)")+'"></span></div><small class="small">'+Math.round(pct)+'% used · '+cfMoney(Math.max(0,b.amount-spent))+' remaining</small></div>'}).join(""):cfEmpty("No budgets set. Add a monthly limit for a category.")}
+function addCashFlowBudget(){const category=prompt("Budget category (e.g. Food & dining):");if(!category||!category.trim())return;const amount=Number(prompt("Monthly budget in RM","500"));if(!Number.isFinite(amount)||amount<=0)return alert("Enter a valid budget amount.");const data=cfLoad(),space=data[cfScope],existing=space.budgets.find(b=>b.category.toLowerCase()===category.trim().toLowerCase());if(existing)existing.amount=amount;else space.budgets.push({id:String(Date.now()),category:category.trim(),amount});if(cfSave(data))renderCashFlow()}
+function renderCashFlowReports(){
+ const space=cfSpace(),tx=space.transactions||[],month=tx.filter(t=>t.date.slice(0,7)===cfToday().slice(0,7)),income=month.filter(t=>t.type==="income").reduce((a,t)=>a+t.amount,0),expense=month.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amount,0);
+ document.getElementById("cfReportSummary").innerHTML=[["Monthly income",cfMoney(income)],["Monthly expenses",cfMoney(expense)],["Net cash flow",cfMoney(income-expense)],["Transactions",String(month.length)]].map(x=>'<div class="cashflow-report-stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join("");
+ const groups={};month.filter(t=>t.type==="expense").forEach(t=>groups[t.category]=(groups[t.category]||0)+t.amount);const top=Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ document.getElementById("cfCategoryReport").innerHTML=top.length?top.map(([c,v])=>'<div class="cashflow-item"><div class="cashflow-item-copy"><strong>'+cfEscape(c)+'</strong></div><b>'+cfMoney(v)+'</b></div>').join(""):cfEmpty("No expense data for this month yet.");
+}
+function exportCashFlowCSV(){const tx=cfSpace().transactions||[];if(!tx.length)return alert("There are no transactions to export.");const rows=[["Date","Type","Description","Category","Account","Amount (RM)","Recurring","Notes"],...tx.map(t=>[t.date,t.type,t.title,t.category,t.account,t.amount,t.recurring?"Yes":"No",t.note||""])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="life-exp-"+cfScope+"-transactions.csv";a.click();URL.revokeObjectURL(url)}
 
 /* LOGIN AND REGISTRATION */
 function showRegister(){
