@@ -578,6 +578,24 @@ input,textarea{min-width:0}
   .bottom-nav button,.bottom-nav button span{transition:none}
 }
 
+
+.life-dialog-overlay{position:fixed;inset:0;z-index:30000;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.life-dialog{width:min(100%,440px);max-height:min(88vh,760px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:0 18px 55px #0009;margin:auto}
+.life-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.life-dialog-head h2{margin:0;font-size:19px}
+.life-dialog-close{width:34px;height:34px;border:0;border-radius:9px;background:var(--panel2);color:var(--text);font-size:22px}
+.life-dialog-actions{display:flex;gap:10px;margin-top:18px}.life-dialog-actions button{flex:1;min-height:44px}
+.life-dialog-field{margin-bottom:14px}.life-dialog-field label{display:block;font-size:13px;color:var(--muted);margin-bottom:7px}.life-dialog-field input,.life-dialog-field select{width:100%;min-height:46px}
+.life-toast{position:fixed;z-index:31000;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,18px);width:min(calc(100% - 32px),440px);padding:13px 16px;border:1px solid var(--border);border-radius:13px;background:var(--panel2);color:var(--text);box-shadow:0 10px 30px #0007;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease}.life-toast.show{opacity:1;transform:translate(-50%,0)}
+.life-select-wrap{position:relative;width:100%;min-width:0}.life-select-wrap>select.life-native-select{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;left:0;bottom:0}
+.life-select-button{width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);text-align:left}.life-select-button:after{content:"⌄";color:var(--muted);font-size:18px}
+.life-select-menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:2000;max-height:min(42vh,280px);overflow-y:auto;padding:5px;border:1px solid var(--border);border-radius:12px;background:var(--panel);box-shadow:0 12px 32px #0008}
+.life-select-option{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:transparent;color:var(--text);text-align:left;min-height:42px}.life-select-option[aria-selected="true"]{background:var(--panel2);color:var(--accent);font-weight:bold}
+.life-date-wrap{position:relative}.life-date-wrap input{padding-right:48px}.life-date-button{position:absolute;right:5px;top:5px;width:38px;height:38px;border:0;border-radius:9px;background:var(--panel2);color:var(--text);font-size:18px}
+.life-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.life-calendar-head strong{flex:1;text-align:center}
+.life-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.life-calendar-day,.life-calendar-weekday{min-width:0;min-height:39px;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:13px}.life-calendar-weekday{color:var(--muted);font-size:11px}
+.life-calendar-day{border:1px solid transparent;background:var(--panel2);color:var(--text)}.life-calendar-day.selected{background:var(--accent);color:#092027;font-weight:bold}.life-calendar-day.today{border-color:var(--accent)}.life-calendar-day.empty{background:transparent;border:0}
+@media(max-width:380px){.life-dialog{padding:16px}.life-dialog-actions{gap:8px}.life-select-button{padding:10px}}
+
 </style>
 </head>
 
@@ -1143,7 +1161,7 @@ function cfLoad(){
   try{const data=JSON.parse(localStorage.getItem(CF_STORAGE_KEY)||"{}");return {personal:data.personal||{transactions:[],accounts:[{id:"cash",name:"Cash",type:"Cash",opening:0}],budgets:[]},business:data.business||{transactions:[],accounts:[{id:"business-cash",name:"Business cash",type:"Cash",opening:0}],budgets:[]}}}
   catch(e){return {personal:{transactions:[],accounts:[{id:"cash",name:"Cash",type:"Cash",opening:0}],budgets:[]},business:{transactions:[],accounts:[{id:"business-cash",name:"Business cash",type:"Cash",opening:0}],budgets:[]}}}
 }
-function cfSave(data){try{localStorage.setItem(CF_STORAGE_KEY,JSON.stringify(data));return true}catch(e){alert("Could not save your finance records. Device storage may be full.");return false}}
+function cfSave(data){try{localStorage.setItem(CF_STORAGE_KEY,JSON.stringify(data));return true}catch(e){lifeToast("Could not save your finance records. Device storage may be full.");return false}}
 function cfSpace(){return cfLoad()[cfScope]}
 function cfMoney(value){return "RM "+Number(value||0).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function cfDate(value){return new Date(value+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short",year:"numeric"})}
@@ -1188,30 +1206,30 @@ function openCashFlowTransactionForm(id){
 function cfUpdateCategoryOptions(){const type=document.getElementById("cfFormType").value,select=document.getElementById("cfFormCategory");select.innerHTML=CF_CATEGORIES[type].map(c=>'<option>'+c+'</option>').join("")}
 function saveCashFlowTransaction(event){
  event.preventDefault();const data=cfLoad(),space=data[cfScope],type=document.getElementById("cfFormType").value,amount=Number(document.getElementById("cfFormAmount").value),title=document.getElementById("cfFormTitle").value.trim();
- if(!title||!Number.isFinite(amount)||amount<=0)return alert("Enter a description and a valid amount.");
+ if(!title||!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a description and a valid amount.");
  const tx={id:cfEditingId||String(Date.now()),type,amount,title,category:document.getElementById("cfFormCategory").value,account:document.getElementById("cfFormAccount").value,date:document.getElementById("cfFormDate").value,recurring:document.getElementById("cfFormRecurring").value==="yes",note:document.getElementById("cfFormNote").value.trim()};
  if(cfEditingId){const i=space.transactions.findIndex(t=>t.id===cfEditingId);if(i>=0)space.transactions[i]=tx}else space.transactions.push(tx);
  if(cfSave(data)){cfCloseModal();renderCashFlow()}
 }
 function editCashFlowTransaction(id){openCashFlowTransactionForm(id)}
-function deleteCashFlowTransaction(id){if(!confirm("Delete this transaction? This cannot be undone."))return;const data=cfLoad();data[cfScope].transactions=data[cfScope].transactions.filter(t=>t.id!==id);if(cfSave(data))renderCashFlow()}
+async function deleteCashFlowTransaction(id){if(!await lifeConfirm("Delete this transaction? This cannot be undone.","Delete transaction?"))return;const data=cfLoad();data[cfScope].transactions=data[cfScope].transactions.filter(t=>t.id!==id);if(cfSave(data))renderCashFlow()}
 function renderCashFlowAccounts(){
  const list=cfSpace().accounts||[],tx=cfSpace().transactions||[];
  document.getElementById("cfAccountList").innerHTML=list.length?list.map(a=>{const balance=Number(a.opening||0)+tx.filter(t=>t.account===a.name&&t.type==="income").reduce((v,t)=>v+t.amount,0)-tx.filter(t=>t.account===a.name&&t.type==="expense").reduce((v,t)=>v+t.amount,0);return '<div class="cashflow-item"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+' · Opening '+cfMoney(a.opening)+'</small></div><strong>'+cfMoney(balance)+'</strong>'+(list.length>1?'<div class="cashflow-item-actions"><button onclick="deleteCashFlowAccount(\''+a.id+'\')" aria-label="Delete account">×</button></div>':"")+'</div>'}).join(""):cfEmpty("Add an account to start tracking balances.") 
 }
-function addCashFlowAccount(){const name=prompt("Account name (e.g. Maybank, Cash, Touch 'n Go):");if(!name||!name.trim())return;const type=prompt("Account type: Bank, Cash or E-wallet","Bank")||"Bank",opening=Number(prompt("Opening balance in RM","0"));if(!Number.isFinite(opening)||opening<0)return alert("Enter a valid opening balance.");const data=cfLoad();data[cfScope].accounts.push({id:String(Date.now()),name:name.trim(),type:type.trim(),opening});if(cfSave(data))renderCashFlow()}
-function deleteCashFlowAccount(id){const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>a.id===id);if(!account)return;if(space.transactions.some(t=>t.account===account.name))return alert("This account has transactions. Reassign or remove those transactions first.");if(!confirm("Delete account "+account.name+"?"))return;space.accounts=space.accounts.filter(a=>a.id!==id);if(cfSave(data))renderCashFlow()}
+async function addCashFlowAccount(){const values=await lifeAskForm("Add account",[{label:"Account name",placeholder:"e.g. Maybank, Cash, Touch 'n Go",required:true},{label:"Account type",type:"select",value:"Bank",options:[{value:"Bank",label:"Bank"},{value:"Cash",label:"Cash"},{value:"E-wallet",label:"E-wallet"}]},{label:"Opening balance (RM)",type:"number",value:"0",min:"0",step:"0.01",required:true}],"Add account");if(!values)return;const name=values[0].trim(),type=values[1],opening=Number(values[2]);if(!name)return lifeToast("Please enter an account name.");if(!Number.isFinite(opening)||opening<0)return lifeToast("Enter a valid opening balance.");const data=cfLoad();data[cfScope].accounts.push({id:String(Date.now()),name,type,opening});if(cfSave(data))renderCashFlow()}
+async function deleteCashFlowAccount(id){const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>a.id===id);if(!account)return;if(space.transactions.some(t=>t.account===account.name))return lifeToast("This account has transactions. Reassign or remove those transactions first.");if(!await lifeConfirm("Delete account "+account.name+"?","Delete account?"))return;space.accounts=space.accounts.filter(a=>a.id!==id);if(cfSave(data))renderCashFlow()}
 function renderCashFlowBudgets(){
  const space=cfSpace(),budgets=space.budgets||[],month=(space.transactions||[]).filter(t=>t.type==="expense"&&t.date.slice(0,7)===cfToday().slice(0,7));
  document.getElementById("cfBudgetList").innerHTML=budgets.length?budgets.map(b=>{const spent=month.filter(t=>t.category===b.category).reduce((v,t)=>v+t.amount,0),pct=Math.min(100,spent/b.amount*100);return '<div class="cashflow-item" style="display:block"><div class="section-heading"><strong>'+cfEscape(b.category)+'</strong><b>'+cfMoney(spent)+' / '+cfMoney(b.amount)+'</b></div><div class="cashflow-progress"><span style="width:'+pct+'%;background:'+(spent>b.amount?"#e87979":"var(--accent)")+'"></span></div><small class="small">'+Math.round(pct)+'% used · '+cfMoney(Math.max(0,b.amount-spent))+' remaining</small></div>'}).join(""):cfEmpty("No budgets set. Add a monthly limit for a category.")}
-function addCashFlowBudget(){const category=prompt("Budget category (e.g. Food & dining):");if(!category||!category.trim())return;const amount=Number(prompt("Monthly budget in RM","500"));if(!Number.isFinite(amount)||amount<=0)return alert("Enter a valid budget amount.");const data=cfLoad(),space=data[cfScope],existing=space.budgets.find(b=>b.category.toLowerCase()===category.trim().toLowerCase());if(existing)existing.amount=amount;else space.budgets.push({id:String(Date.now()),category:category.trim(),amount});if(cfSave(data))renderCashFlow()}
+async function addCashFlowBudget(){const values=await lifeAskForm("Set monthly budget",[{label:"Budget category",placeholder:"e.g. Food & dining",required:true},{label:"Monthly budget (RM)",type:"number",value:"500",min:"0.01",step:"0.01",required:true}],"Save budget");if(!values)return;const category=values[0].trim(),amount=Number(values[1]);if(!category)return lifeToast("Please enter a budget category.");if(!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a valid budget amount.");const data=cfLoad(),space=data[cfScope],existing=space.budgets.find(b=>b.category.toLowerCase()===category.toLowerCase());if(existing)existing.amount=amount;else space.budgets.push({id:String(Date.now()),category,amount});if(cfSave(data))renderCashFlowBudgets()}
 function renderCashFlowReports(){
  const space=cfSpace(),tx=space.transactions||[],month=tx.filter(t=>t.date.slice(0,7)===cfToday().slice(0,7)),income=month.filter(t=>t.type==="income").reduce((a,t)=>a+t.amount,0),expense=month.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amount,0);
  document.getElementById("cfReportSummary").innerHTML=[["Monthly income",cfMoney(income)],["Monthly expenses",cfMoney(expense)],["Net cash flow",cfMoney(income-expense)],["Transactions",String(month.length)]].map(x=>'<div class="cashflow-report-stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join("");
  const groups={};month.filter(t=>t.type==="expense").forEach(t=>groups[t.category]=(groups[t.category]||0)+t.amount);const top=Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5);
  document.getElementById("cfCategoryReport").innerHTML=top.length?top.map(([c,v])=>'<div class="cashflow-item"><div class="cashflow-item-copy"><strong>'+cfEscape(c)+'</strong></div><b>'+cfMoney(v)+'</b></div>').join(""):cfEmpty("No expense data for this month yet.");
 }
-function exportCashFlowCSV(){const tx=cfSpace().transactions||[];if(!tx.length)return alert("There are no transactions to export.");const rows=[["Date","Type","Description","Category","Account","Amount (RM)","Recurring","Notes"],...tx.map(t=>[t.date,t.type,t.title,t.category,t.account,t.amount,t.recurring?"Yes":"No",t.note||""])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="life-exp-"+cfScope+"-transactions.csv";a.click();URL.revokeObjectURL(url)}
+function exportCashFlowCSV(){const tx=cfSpace().transactions||[];if(!tx.length)return lifeToast("There are no transactions to export.");const rows=[["Date","Type","Description","Category","Account","Amount (RM)","Recurring","Notes"],...tx.map(t=>[t.date,t.type,t.title,t.category,t.account,t.amount,t.recurring?"Yes":"No",t.note||""])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="life-exp-"+cfScope+"-transactions.csv";a.click();URL.revokeObjectURL(url)}
 
 /* LOGIN AND REGISTRATION */
 function showRegister(){
@@ -1387,11 +1405,11 @@ async function pasteCoverGifFromClipboard(){
       if(input){input.value=value.trim();input.focus()}
       if(value.trim())return;
     }
-    alert("No link was found in your clipboard. Copy a direct GIF link and paste it into the field.");
+    lifeToast("No link was found in your clipboard. Copy a direct GIF link and paste it into the field.");
   }catch(error){
     const input=document.getElementById("coverGifLinkInput");
     if(input)input.focus();
-    alert("Clipboard access was blocked. Tap the field, then use your keyboard's Paste option.");
+    lifeToast("Clipboard access was blocked. Tap the field, then use your keyboard's Paste option.");
   }
 }
 async function handleCoverGifPaste(event){
@@ -1406,7 +1424,7 @@ async function handleCoverGifPaste(event){
         await saveCoverGifBlob(blob);
         applyCoverGif(blob);
         closeCoverActions();
-      }catch(error){alert("The pasted GIF could not be saved on this device.")}
+      }catch(error){lifeToast("The pasted GIF could not be saved on this device.")}
       return;
     }
   }
@@ -1415,10 +1433,10 @@ async function useCoverGifLink(){
   const input=document.getElementById("coverGifLinkInput");
   const value=(input&&input.value||"").trim();
   let url;
-  try{url=new URL(value)}catch(error){alert("Please paste a valid direct GIF link.");return}
-  if(url.protocol!=="https:"&&url.protocol!=="http:"){alert("Please use a web link beginning with https:// or http://.");return}
+  try{url=new URL(value)}catch(error){lifeToast("Please paste a valid direct GIF link.");return}
+  if(url.protocol!=="https:"&&url.protocol!=="http:"){lifeToast("Please use a web link beginning with https:// or http://.");return}
   if(!/\.gif(?:$|[?#])/i.test(url.href)){
-    alert("Please use a direct GIF image link ending in .gif. A GIF page or share page may not work.");
+    lifeToast("Please use a direct GIF image link ending in .gif. A GIF page or share page may not work.");
     return;
   }
   try{
@@ -1427,7 +1445,7 @@ async function useCoverGifLink(){
     closeCoverActions();
   }catch(error){
     console.error("LIFE EXP could not save the cover GIF link:",error);
-    alert("The GIF link could not be saved. Please try again.");
+    lifeToast("The GIF link could not be saved. Please try again.");
   }
 }
 function openCoverDatabase(){
@@ -1479,7 +1497,7 @@ async function deleteCoverGif(){
     closeCoverActions();
   }catch(error){
     console.error("LIFE EXP could not delete the profile cover GIF:",error);
-    alert("The cover GIF could not be deleted. Please try again.");
+    lifeToast("The cover GIF could not be deleted. Please try again.");
   }
 }
 function applyCoverGif(blob){
@@ -1509,13 +1527,13 @@ async function handleCoverGifChange(event){
   const file=picker.files&&picker.files[0];
   if(!file)return;
   const isImage=(file.type||"").startsWith("image/");
-  if(!isImage){alert("Please choose an image file, such as JPG, PNG, WEBP or GIF.");picker.value="";return}
+  if(!isImage){lifeToast("Please choose an image file, such as JPG, PNG, WEBP or GIF.");picker.value="";return}
   try{
     await saveCoverGifBlob(file);
     applyCoverGif(file);
   }catch(error){
     console.error("LIFE EXP could not save the profile cover image:",error);
-    alert("The image could not be saved on this device. Please try a smaller image or check your browser storage settings.");
+    lifeToast("The image could not be saved on this device. Please try a smaller image or check your browser storage settings.");
   }finally{picker.value=""}
 }
 
@@ -1579,7 +1597,7 @@ async function handleAvatarImageChange(event){
   const file=picker.files&&picker.files[0];
   if(!file)return;
   if(!(file.type||"").startsWith("image/")){
-    alert("Please choose an image file, such as JPG, PNG or WEBP.");
+    lifeToast("Please choose an image file, such as JPG, PNG or WEBP.");
     picker.value="";
     return;
   }
@@ -1588,7 +1606,7 @@ async function handleAvatarImageChange(event){
     applyAvatarImage(file);
   }catch(error){
     console.error("LIFE EXP could not save the profile avatar:",error);
-    alert("The avatar could not be saved on this device. Please try a smaller image or check your browser storage settings.");
+    lifeToast("The avatar could not be saved on this device. Please try a smaller image or check your browser storage settings.");
   }finally{picker.value=""}
 }
 async function deleteAvatarImage(){
@@ -1605,7 +1623,7 @@ async function deleteAvatarImage(){
     closeAvatarActions();
   }catch(error){
     console.error("LIFE EXP could not delete the profile avatar:",error);
-    alert("The avatar could not be deleted. Please try again.");
+    lifeToast("The avatar could not be deleted. Please try again.");
   }
 }
 function setAvatarElement(element,emoji){
@@ -1754,7 +1772,7 @@ function deleteEditingDashboardCard(){
 }
 function saveDashboardCardEdit(){
   if(editingDashboardCardId===null)return;
-  const title=document.getElementById("dashboardEditTitle").value.trim();if(!title){alert("Please enter a card name.");return}
+  const title=document.getElementById("dashboardEditTitle").value.trim();if(!title){lifeToast("Please enter a card name.");return}
   const cards=getCards(editingDashboardCardScope),c=cards.find(x=>String(x.id)===String(editingDashboardCardId));if(!c)return;
   c.icon=document.getElementById("dashboardEditIcon").value.trim()||"⭐";c.title=title;c.description=document.getElementById("dashboardEditDescription").value.trim();
   saveCards(cards,editingDashboardCardScope);closeDashboardCardEdit();renderCustomCards();
@@ -1840,7 +1858,7 @@ function addCustomCard(){
   const icon=document.getElementById("cardIcon").value.trim()||"⭐";
   const title=document.getElementById("cardTitle").value.trim();
   const description=document.getElementById("cardDescription").value.trim();
-  if(!title)return alert("Please enter a card title.");
+  if(!title)return lifeToast("Please enter a card title.");
   const scope=cardReturnScreen==="profile"?"profile":"dashboard";
   const cards=getCards(scope);
   cards.push({id:Date.now(),icon,title,description});
@@ -1953,6 +1971,28 @@ function closeCustomizeTip(){
   if(tip)tip.classList.add("hidden");
   document.body.style.overflow="";
 }
+
+
+let lifeDialogResolver=null,lifeCalendarInputId=null,lifeCalendarMonth=new Date();
+function lifeEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function lifeToast(message){let toast=document.getElementById("lifeToast");if(!toast){toast=document.createElement("div");toast.id="lifeToast";toast.className="life-toast";toast.setAttribute("role","status");toast.setAttribute("aria-live","polite");document.body.appendChild(toast)}toast.textContent=String(message||"");toast.classList.add("show");clearTimeout(toast._hideTimer);toast._hideTimer=setTimeout(()=>toast.classList.remove("show"),3200)}
+function lifeCloseDialog(value=null){const overlay=document.getElementById("lifeDialogOverlay");if(overlay)overlay.remove();document.body.style.overflow="";if(lifeDialogResolver){const resolve=lifeDialogResolver;lifeDialogResolver=null;resolve(value)}}
+function lifeOpenDialog(title,body,actionsHtml=""){lifeCloseDialog(null);const overlay=document.createElement("div");overlay.id="lifeDialogOverlay";overlay.className="life-dialog-overlay";overlay.innerHTML='<div class="life-dialog" role="dialog" aria-modal="true" aria-labelledby="lifeDialogTitle"><div class="life-dialog-head"><h2 id="lifeDialogTitle">'+lifeEscape(title)+'</h2><button type="button" class="life-dialog-close" aria-label="Close" onclick="lifeCloseDialog(null)">×</button></div><div class="life-dialog-body">'+body+'</div>'+actionsHtml+'</div>';overlay.addEventListener("click",e=>{if(e.target===overlay)lifeCloseDialog(null)});document.body.appendChild(overlay);document.body.style.overflow="hidden";const focus=overlay.querySelector("input,button,select,textarea");if(focus)setTimeout(()=>focus.focus(),30);return overlay}
+function lifeConfirm(message,title="Please confirm"){lifeOpenDialog(title,'<p style="margin:0">'+lifeEscape(message)+'</p>','<div class="life-dialog-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(false)">Cancel</button><button type="button" class="danger" onclick="lifeCloseDialog(true)">Confirm</button></div>');return new Promise(resolve=>{lifeDialogResolver=resolve})}
+function lifeAskForm(title,fields,submitLabel="Save"){const html=fields.map((f,i)=>{const id="lifeAskField"+i,label='<label for="'+id+'">'+lifeEscape(f.label)+'</label>';if(f.type==="select")return '<div class="life-dialog-field">'+label+'<select id="'+id+'">'+f.options.map(o=>'<option value="'+lifeEscape(o.value)+'" '+(String(o.value)===String(f.value)?"selected":"")+'>'+lifeEscape(o.label)+'</option>').join("")+'</select></div>';return '<div class="life-dialog-field">'+label+'<input id="'+id+'" type="'+(f.type||"text")+'" '+(f.min!==undefined?'min="'+f.min+'"':"")+' '+(f.step!==undefined?'step="'+f.step+'"':"")+' '+(f.required?"required":"")+' value="'+lifeEscape(f.value??"")+'" placeholder="'+lifeEscape(f.placeholder||"")+'"></div>'}).join("");const overlay=lifeOpenDialog(title,'<form id="lifeAskForm">'+html+'<div class="life-dialog-actions"><button type="button" class="secondary" id="lifeAskCancel">Cancel</button><button type="submit" class="primary">'+lifeEscape(submitLabel)+'</button></div></form>');return new Promise(resolve=>{lifeDialogResolver=resolve;overlay.querySelector("#lifeAskCancel").addEventListener("click",()=>lifeCloseDialog(null));overlay.querySelector("#lifeAskForm").addEventListener("submit",e=>{e.preventDefault();const values=fields.map((f,i)=>overlay.querySelector("#lifeAskField"+i).value);lifeCloseDialog(values)})})}
+function lifeSelectSync(select){if(!select||!select._lifeSelectButton)return;const option=select.options[select.selectedIndex];select._lifeSelectButton.textContent=option?option.textContent:"Choose";const menu=select._lifeSelectMenu;if(menu){menu.replaceChildren();Array.from(select.options).forEach((opt,index)=>{const item=document.createElement("button");item.type="button";item.className="life-select-option";item.textContent=opt.textContent;item.setAttribute("aria-selected",String(index===select.selectedIndex));item.addEventListener("click",()=>{select.selectedIndex=index;select.dispatchEvent(new Event("change",{bubbles:true}));lifeSelectSync(select);menu.classList.add("hidden");select._lifeSelectButton.setAttribute("aria-expanded","false")});menu.appendChild(item)})}}
+function lifeUpgradeSelect(select){if(!select||select.dataset.lifeSelectReady==="true")return;select.dataset.lifeSelectReady="true";select.classList.add("life-native-select");select.tabIndex=-1;select.setAttribute("aria-hidden","true");const wrap=document.createElement("div");wrap.className="life-select-wrap";select.parentNode.insertBefore(wrap,select);wrap.appendChild(select);const button=document.createElement("button");button.type="button";button.className="life-select-button";button.setAttribute("aria-haspopup","listbox");button.setAttribute("aria-expanded","false");const menu=document.createElement("div");menu.className="life-select-menu hidden";menu.setAttribute("role","listbox");wrap.append(button,menu);select._lifeSelectButton=button;select._lifeSelectMenu=menu;button.addEventListener("click",()=>{const open=!menu.classList.contains("hidden");document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"));if(!open){lifeSelectSync(select);menu.classList.remove("hidden");button.setAttribute("aria-expanded","true")}});select.addEventListener("change",()=>lifeSelectSync(select));lifeSelectSync(select);if(window.MutationObserver){const observer=new MutationObserver(()=>lifeSelectSync(select));observer.observe(select,{childList:true,subtree:true,characterData:true});select._lifeSelectObserver=observer}}
+function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
+function lifeUpgradeControls(root=document){root.querySelectorAll("select").forEach(lifeUpgradeSelect);root.querySelectorAll('input[type="date"]').forEach(lifeUpgradeDate)}
+function lifeDateToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const base=input.value?new Date(input.value+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
+function lifeRenderCalendar(){const input=document.getElementById(lifeCalendarInputId);if(!input)return;const year=lifeCalendarMonth.getFullYear(),month=lifeCalendarMonth.getMonth(),first=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate(),selected=input.value;const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="life-calendar-weekday">'+d+'</div>').join("");let cells="";for(let i=0;i<first;i++)cells+='<div class="life-calendar-day empty"></div>';for(let d=1;d<=days;d++){const value=year+"-"+String(month+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),today=value===lifeDateToday();cells+='<button type="button" class="life-calendar-day '+(value===selected?"selected ":"")+(today?"today":"")+'" onclick="lifeChooseCalendarDate(\''+value+'\')">'+d+'</button>'}const body='<div class="life-calendar-head"><button type="button" class="secondary" onclick="lifeShiftCalendar(-1)">‹</button><strong>'+lifeCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"})+'</strong><button type="button" class="secondary" onclick="lifeShiftCalendar(1)">›</button></div><div class="life-calendar-grid">'+weekdays+cells+'</div><div class="life-dialog-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Cancel</button><button type="button" class="primary" onclick="lifeChooseCalendarDate(\''+(selected||lifeDateToday())+'\')">Today / Select</button></div>';const existing=document.getElementById("lifeDialogOverlay");if(existing){const content=existing.querySelector(".life-dialog-body");if(content)content.innerHTML=body}else lifeOpenDialog("Choose date",body)}
+function lifeShiftCalendar(amount){lifeCalendarMonth.setMonth(lifeCalendarMonth.getMonth()+amount);lifeRenderCalendar()}
+function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
+document.addEventListener("click",e=>{if(!e.target.closest(".life-select-wrap"))document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded",String(!b.nextElementSibling?.classList.contains("hidden"))))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const dialog=document.getElementById("lifeDialogOverlay");if(dialog){lifeCloseDialog(null);return}document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"))}});
+if(window.MutationObserver){const lifeControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)lifeUpgradeControls(node)})));lifeControlObserver.observe(document.body,{childList:true,subtree:true})}
+document.addEventListener("DOMContentLoaded",()=>lifeUpgradeControls());
 
 /* APP STARTUP */
 function startApp(){
