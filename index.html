@@ -270,6 +270,11 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
 .cover-actions-dialog p{font-size:13px;margin:0 0 20px}
 .cover-actions-buttons{display:grid;gap:10px}
 .cover-actions-buttons button{width:100%;min-height:46px}
+.cover-gif-paste-panel{display:grid;gap:9px;margin-top:16px;text-align:left}
+.cover-gif-paste-panel label{font-size:13px;font-weight:700}
+.cover-gif-paste-panel input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.cover-gif-paste-panel button{width:100%;min-height:42px}
+.cover-gif-paste-help{font-size:12px!important;line-height:1.45;margin:2px 0 0!important;color:var(--muted)}
 .cover-actions-close{
   display:flex;align-items:center;justify-content:center;
   width:42px;height:42px;margin:17px auto 0;border:0;border-radius:50%;
@@ -501,8 +506,16 @@ input,textarea{min-width:0}
       <h2 id="coverActionsTitle">Cover Photo</h2>
       <p>Choose what you want to do with your cover.</p>
       <div class="cover-actions-buttons">
-        <button type="button" class="primary" onclick="openCoverGifPicker()">Change GIF</button>
+        <button type="button" class="primary" onclick="openCoverGifPaste()">Paste GIF from Keyboard</button>
+        <button type="button" onclick="openCoverGifPicker()">Choose from Gallery</button>
         <button type="button" class="danger" id="deleteCoverGifButton" onclick="deleteCoverGif()">Delete GIF</button>
+      </div>
+      <div id="coverGifPastePanel" class="cover-gif-paste-panel hidden">
+        <label for="coverGifLinkInput">GIF link</label>
+        <input id="coverGifLinkInput" type="url" inputmode="url" autocomplete="url" placeholder="Paste a direct GIF link" onpaste="handleCoverGifPaste(event)">
+        <button type="button" onclick="pasteCoverGifFromClipboard()">Paste from Clipboard</button>
+        <button type="button" class="primary" onclick="useCoverGifLink()">Use GIF Link</button>
+        <p class="cover-gif-paste-help">Open your keyboard's GIF picker or clipboard, copy a GIF link, then paste it here. You can also paste a copied GIF image if your browser supports it.</p>
       </div>
       <button type="button" class="cover-actions-close" onclick="closeCoverActions()" aria-label="Close cover photo options" title="Close">×</button>
     </div>
@@ -988,6 +1001,77 @@ function openCoverGifPicker(){
   closeCoverActions();
   if(picker)picker.click();
 }
+function openCoverGifPaste(){
+  const panel=document.getElementById("coverGifPastePanel");
+  if(panel)panel.classList.remove("hidden");
+  const input=document.getElementById("coverGifLinkInput");
+  if(input){input.focus();input.select()}
+}
+async function pasteCoverGifFromClipboard(){
+  try{
+    if(navigator.clipboard&&navigator.clipboard.read){
+      const items=await navigator.clipboard.read();
+      for(const item of items){
+        const gifType=item.types.find(type=>type==="image/gif");
+        if(gifType){
+          const blob=await item.getType(gifType);
+          await saveCoverGifBlob(blob);
+          applyCoverGif(blob);
+          closeCoverActions();
+          return;
+        }
+      }
+    }
+    if(navigator.clipboard&&navigator.clipboard.readText){
+      const value=await navigator.clipboard.readText();
+      const input=document.getElementById("coverGifLinkInput");
+      if(input){input.value=value.trim();input.focus()}
+      if(value.trim())return;
+    }
+    alert("No GIF or GIF link was found in the clipboard. Copy a GIF link or paste it into the field.");
+  }catch(error){
+    console.warn("Clipboard access was unavailable:",error);
+    const input=document.getElementById("coverGifLinkInput");
+    if(input)input.focus();
+    alert("Clipboard access was blocked. Tap the GIF link field and use your keyboard's Paste option.");
+  }
+}
+async function handleCoverGifPaste(event){
+  const items=event.clipboardData&&event.clipboardData.items;
+  if(!items)return;
+  for(const item of items){
+    if(item.type==="image/gif"){
+      event.preventDefault();
+      const blob=item.getAsFile();
+      if(!blob)return;
+      try{
+        await saveCoverGifBlob(blob);
+        applyCoverGif(blob);
+        closeCoverActions();
+      }catch(error){alert("The pasted GIF could not be saved on this device.")}
+      return;
+    }
+  }
+}
+async function useCoverGifLink(){
+  const input=document.getElementById("coverGifLinkInput");
+  const value=(input&&input.value||"").trim();
+  let url;
+  try{url=new URL(value)}catch(error){alert("Please paste a valid direct GIF link.");return}
+  if(url.protocol!=="https:"&&url.protocol!=="http:"){alert("Please use a web link beginning with https:// or http://.");return}
+  if(!/\.gif(?:$|[?#])/i.test(url.href)){
+    alert("Please use a direct GIF image link ending in .gif. A GIF page or share page may not work.");
+    return;
+  }
+  try{
+    await saveCoverGifBlob(value);
+    applyCoverGif(value);
+    closeCoverActions();
+  }catch(error){
+    console.error("LIFE EXP could not save the cover GIF link:",error);
+    alert("The GIF link could not be saved. Please try again.");
+  }
+}
 function openCoverDatabase(){
   return new Promise((resolve,reject)=>{
     if(!window.indexedDB)return reject(new Error("This browser does not support persistent cover storage."));
@@ -1042,9 +1126,14 @@ async function deleteCoverGif(){
 function applyCoverGif(blob){
   const image=document.getElementById("profileCoverGif");
   if(!image)return;
-  if(activeCoverGifUrl){URL.revokeObjectURL(activeCoverGifUrl);activeCoverGifUrl=null}
+  if(activeCoverGifUrl&&activeCoverGifUrl.startsWith("blob:"))URL.revokeObjectURL(activeCoverGifUrl);
+  activeCoverGifUrl=null;
   if(blob){
-    activeCoverGifUrl=URL.createObjectURL(blob);
+    if(typeof blob==="string"){
+      activeCoverGifUrl=blob;
+    }else{
+      activeCoverGifUrl=URL.createObjectURL(blob);
+    }
     image.src=activeCoverGifUrl;
     image.classList.remove("hidden");
   }else{
