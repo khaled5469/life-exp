@@ -1096,7 +1096,7 @@ function updateBottomNavigation(screenId){
   nav.classList.toggle("hidden",!show);
   const profileActive=screenId==="profileScreen";
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
-  const financeActive=screenId==="financeScreen";
+  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen";
   const healthActive=screenId==="healthScreen";
   const dashboard=document.getElementById("navDashboard");
   const finance=document.getElementById("navFinance");
