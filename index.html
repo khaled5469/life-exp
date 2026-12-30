@@ -606,6 +606,7 @@ body{padding-bottom:82px}
         <div class="dev-studio-panel" style="margin-bottom:12px">
           <div class="section-heading"><h3 style="margin:0">Live canvas</h3><span class="small" id="devCanvasStatus">Preview mode</span></div>
           <p class="dev-inspector-hint" id="devCanvasHint">Choose Inspect, then tap an element on the page to select it. You can adjust its size, spacing, colour and position.</p>
+          <label class="small" for="devTargetPage">Page to edit</label><select id="devTargetPage" style="margin:7px 0 12px"><option value="dashboardScreen">Dashboard</option><option value="profileScreen">Profile</option><option value="settingsScreen">Settings</option></select>
           <div class="dev-studio-canvas" id="devStudioCanvas">
             <div style="text-align:center;padding:25px 10px">
               <div style="font-size:32px;margin-bottom:10px">🛠️</div>
@@ -1162,9 +1163,11 @@ function openDeveloperStudio(){
 function closeDeveloperStudio(){stopFloatingDevMode();showScreen(devPreviousScreen||"settingsScreen")}
 function startFloatingDevMode(){
   stopFloatingDevMode();
-  const active=document.querySelector(".screen.active");
-  if(!active||active.id==="developerStudioScreen")return alert("Open the page you want to edit first, then launch Floating Edit Mode from Developer Studio.");
-  devPreviousScreen=active.id;
+  const targetId=document.getElementById("devTargetPage").value||"dashboardScreen";
+  const active=document.getElementById(targetId);
+  if(!active)return alert("That page is not available to edit.");
+  devPreviousScreen=targetId;
+  showScreen(targetId);
   devFloating=true;
   document.getElementById("devStudioCanvas").innerHTML='<div style="padding:16px;text-align:center"><strong>Floating Edit Mode is active</strong><p class="small">Return to your page. Tap Inspect to select an element.</p><button class="primary" onclick="closeDeveloperStudio()">Return to page</button></div>';
   showScreen(active.id);
