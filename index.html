@@ -512,8 +512,8 @@ input,textarea{min-width:0}
       <p>Choose what you want to do with your cover.</p>
       <div class="cover-actions-buttons">
         <button type="button" class="primary" onclick="openCoverGifPaste()">Paste GIF Link</button>
-        <button type="button" onclick="openCoverGifPicker()">Choose from Gallery</button>
-        <button type="button" class="danger" id="deleteCoverGifButton" onclick="deleteCoverGif()">Delete GIF</button>
+        <button type="button" onclick="openCoverGifPicker()">Upload Photo / Picture</button>
+        <button type="button" class="danger" id="deleteCoverGifButton" onclick="deleteCoverGif()">Remove Cover Image</button>
       </div>
       <div id="coverGifPastePanel" class="cover-gif-paste-panel hidden">
         <label for="coverGifLinkInput">GIF link</label>
@@ -525,7 +525,7 @@ input,textarea{min-width:0}
       <button type="button" class="cover-actions-close" onclick="closeCoverActions()" aria-label="Close cover photo options" title="Close">×</button>
     </div>
   </div>
-  <input class="profile-cover-file" id="profileCoverGifInput" type="file" accept="image/gif,.gif" onchange="handleCoverGifChange(event)" aria-label="Choose profile cover GIF">
+  <input class="profile-cover-file" id="profileCoverGifInput" type="file" accept="image/*" onchange="handleCoverGifChange(event)" aria-label="Upload profile cover photo or picture">
 
   <div class="section-heading" style="margin-top:8px">
     <h2>My Cards</h2>
@@ -1140,14 +1140,14 @@ async function handleCoverGifChange(event){
   const picker=event.target;
   const file=picker.files&&picker.files[0];
   if(!file)return;
-  const isGif=file.type==="image/gif"||/\\.gif$/i.test(file.name);
-  if(!isGif){alert("Please choose a GIF file.");picker.value="";return}
+  const isImage=(file.type||"").startsWith("image/");
+  if(!isImage){alert("Please choose an image file, such as JPG, PNG, WEBP or GIF.");picker.value="";return}
   try{
     await saveCoverGifBlob(file);
     applyCoverGif(file);
   }catch(error){
-    console.error("LIFE EXP could not save the profile cover GIF:",error);
-    alert("The GIF could not be saved on this device. Please try a smaller GIF or check your browser storage settings.");
+    console.error("LIFE EXP could not save the profile cover image:",error);
+    alert("The image could not be saved on this device. Please try a smaller image or check your browser storage settings.");
   }finally{picker.value=""}
 }
 
