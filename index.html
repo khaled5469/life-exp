@@ -108,8 +108,11 @@ button.full{width:100%}
 }
 .profile-button{
   display:flex;align-items:center;gap:10px;
-  background:transparent;border:0;color:var(--text);padding:0;text-align:left
+  background:transparent;border:0;color:var(--text);padding:0;text-align:left;
+  cursor:pointer;-webkit-tap-highlight-color:transparent
 }
+.profile-button:focus-visible{outline:2px solid var(--accent);outline-offset:5px;border-radius:10px}
+.avatar-image,.profile-avatar-image{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .profile-button strong{display:block;font-size:15px}
 .profile-name-label{display:flex;align-items:center;min-height:54px}
 .profile-name-label strong{line-height:1.25;overflow-wrap:anywhere}
@@ -302,9 +305,11 @@ body.light #profileScreen .cover-actions-dialog button.primary:active{
   display:flex;align-items:center;justify-content:center;
   overflow:hidden;border-radius:50%;aspect-ratio:1/1;
   background:var(--panel2);border:4px solid var(--panel);
-  box-shadow:none;
-  font-size:43px;line-height:1
+  box-shadow:none;padding:0;color:var(--text);font:inherit;
+  font-size:43px;line-height:1;cursor:pointer;
+  -webkit-tap-highlight-color:transparent
 }
+.profile-floating-avatar:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .profile-cover-identity{
   position:relative;z-index:2;padding:43px 12px 4px;text-align:center;
   animation:profileIdentityFadeIn 420ms var(--motion-ease) 100ms both
@@ -550,12 +555,24 @@ input,textarea{min-width:0}
     <div class="profile-cover-photo" role="button" tabindex="0" aria-label="Open cover photo options" onclick="openCoverActions()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCoverActions()}">
       <img id="profileCoverGif" class="profile-cover-gif hidden" alt="" aria-hidden="true">
     </div>
-    <div class="profile-floating-avatar" id="profileCoverAvatar" aria-label="Profile avatar">👨🏻</div>
+    <button type="button" class="profile-floating-avatar" id="profileCoverAvatar" aria-label="Profile avatar options" onclick="openAvatarActions()">👨🏻</button>
     <div class="profile-cover-identity">
       <span class="profile-name-label"><strong id="profileCoverName">My Profile</strong></span>
       <div class="profile-cover-about-me hidden" id="profileCoverAboutMe"></div>
     </div>
   </div>
+  <div class="cover-actions-overlay hidden" id="avatarActionsOverlay" onclick="handleAvatarActionsBackdrop(event)" role="presentation">
+    <div class="cover-actions-dialog" role="dialog" aria-modal="true" aria-labelledby="avatarActionsTitle">
+      <h2 id="avatarActionsTitle">Profile Picture</h2>
+      <p>Choose what you want to do with your avatar.</p>
+      <div class="cover-actions-buttons">
+        <button type="button" class="primary" onclick="openAvatarImagePicker()">Upload Picture</button>
+        <button type="button" class="danger" id="deleteAvatarButton" onclick="deleteAvatarImage()">Delete Avatar</button>
+      </div>
+      <button type="button" class="cover-actions-close" onclick="closeAvatarActions()" aria-label="Close avatar options" title="Close">×</button>
+    </div>
+  </div>
+  <input class="profile-cover-file" id="profileAvatarInput" type="file" accept="image/*" onchange="handleAvatarImageChange(event)" aria-label="Upload profile avatar picture">
   <div class="cover-actions-overlay hidden" id="coverActionsOverlay" onclick="handleCoverActionsBackdrop(event)" role="presentation">
     <div class="cover-actions-dialog" role="dialog" aria-modal="true" aria-labelledby="coverActionsTitle">
       <h2 id="coverActionsTitle">Cover Photo</h2>
@@ -631,10 +648,10 @@ input,textarea{min-width:0}
 <section id="dashboardScreen" class="screen">
 <div class="container">
   <div class="topbar">
-    <div class="profile-button">
+    <button type="button" class="profile-button" onclick="openProfileTab()" aria-label="Open profile">
       <div class="avatar" id="dashAvatar">👨🏻</div>
       <span class="profile-name-label"><strong id="dashName">My Profile</strong></span>
-    </div>
+    </button>
     <div class="row">
      </div>
   </div>
@@ -1076,6 +1093,7 @@ function showProfilePage(){
   renderProfile();
   showScreen("profileScreen");
   loadCoverGif();
+  loadAvatarImage();
 }
 function editProfile(returnTo="profile"){
   editorReturn=returnTo;
@@ -1220,10 +1238,11 @@ async function useCoverGifLink(){
 function openCoverDatabase(){
   return new Promise((resolve,reject)=>{
     if(!window.indexedDB)return reject(new Error("This browser does not support persistent cover storage."));
-    const request=indexedDB.open("life_exp_media",1);
+    const request=indexedDB.open("life_exp_media",2);
     request.onupgradeneeded=()=>{
       const db=request.result;
       if(!db.objectStoreNames.contains("cover"))db.createObjectStore("cover");
+      if(!db.objectStoreNames.contains("avatar"))db.createObjectStore("avatar");
     };
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error||new Error("Could not open cover storage."));
@@ -1305,6 +1324,110 @@ async function handleCoverGifChange(event){
   }finally{picker.value=""}
 }
 
+
+/* PROFILE AVATAR IMAGE STORAGE */
+let activeAvatarImageUrl=null;
+function openAvatarActions(){
+  const overlay=document.getElementById("avatarActionsOverlay");
+  if(!overlay)return;
+  const deleteButton=document.getElementById("deleteAvatarButton");
+  if(deleteButton)deleteButton.disabled=!activeAvatarImageUrl;
+  overlay.classList.remove("hidden");
+  document.body.style.overflow="hidden";
+}
+function closeAvatarActions(){
+  const overlay=document.getElementById("avatarActionsOverlay");
+  if(overlay)overlay.classList.add("hidden");
+  document.body.style.overflow="";
+}
+function handleAvatarActionsBackdrop(event){
+  if(event.target.id==="avatarActionsOverlay")closeAvatarActions();
+}
+function openAvatarImagePicker(){
+  const picker=document.getElementById("profileAvatarInput");
+  closeAvatarActions();
+  if(picker)picker.click();
+}
+async function saveAvatarImageBlob(blob){
+  const db=await openCoverDatabase();
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction("avatar","readwrite");
+    transaction.objectStore("avatar").put(blob,"profile-avatar-image");
+    transaction.oncomplete=()=>{db.close();resolve()};
+    transaction.onerror=()=>{const error=transaction.error;db.close();reject(error||new Error("Could not save the avatar image."))};
+    transaction.onabort=()=>{const error=transaction.error;db.close();reject(error||new Error("Saving the avatar image was cancelled."))};
+  });
+}
+async function readAvatarImageBlob(){
+  const db=await openCoverDatabase();
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction("avatar","readonly");
+    const request=transaction.objectStore("avatar").get("profile-avatar-image");
+    request.onsuccess=()=>resolve(request.result||null);
+    request.onerror=()=>reject(request.error||new Error("Could not read the saved avatar image."));
+    transaction.oncomplete=()=>db.close();
+    transaction.onerror=()=>db.close();
+  });
+}
+function applyAvatarImage(blob){
+  if(activeAvatarImageUrl&&activeAvatarImageUrl.startsWith("blob:"))URL.revokeObjectURL(activeAvatarImageUrl);
+  activeAvatarImageUrl=null;
+  if(blob)activeAvatarImageUrl=URL.createObjectURL(blob);
+  updateIdentityHeaders();
+}
+async function loadAvatarImage(){
+  try{applyAvatarImage(await readAvatarImageBlob())}
+  catch(error){console.warn("LIFE EXP could not load the profile avatar image:",error)}
+}
+async function handleAvatarImageChange(event){
+  const picker=event.target;
+  const file=picker.files&&picker.files[0];
+  if(!file)return;
+  if(!(file.type||"").startsWith("image/")){
+    alert("Please choose an image file, such as JPG, PNG or WEBP.");
+    picker.value="";
+    return;
+  }
+  try{
+    await saveAvatarImageBlob(file);
+    applyAvatarImage(file);
+  }catch(error){
+    console.error("LIFE EXP could not save the profile avatar:",error);
+    alert("The avatar could not be saved on this device. Please try a smaller image or check your browser storage settings.");
+  }finally{picker.value=""}
+}
+async function deleteAvatarImage(){
+  try{
+    const db=await openCoverDatabase();
+    await new Promise((resolve,reject)=>{
+      const transaction=db.transaction("avatar","readwrite");
+      transaction.objectStore("avatar").delete("profile-avatar-image");
+      transaction.oncomplete=()=>{db.close();resolve()};
+      transaction.onerror=()=>{const error=transaction.error;db.close();reject(error||new Error("Could not delete the avatar image."))};
+      transaction.onabort=()=>{const error=transaction.error;db.close();reject(error||new Error("Deleting the avatar image was cancelled."))};
+    });
+    applyAvatarImage(null);
+    closeAvatarActions();
+  }catch(error){
+    console.error("LIFE EXP could not delete the profile avatar:",error);
+    alert("The avatar could not be deleted. Please try again.");
+  }
+}
+function setAvatarElement(element,emoji){
+  if(!element)return;
+  element.replaceChildren();
+  if(activeAvatarImageUrl){
+    const image=document.createElement("img");
+    image.src=activeAvatarImageUrl;
+    image.alt="Profile avatar";
+    image.className=element.id==="dashAvatar"?"avatar-image":"profile-avatar-image";
+    element.appendChild(image);
+  }else{
+    element.textContent=emoji;
+  }
+}
+
+
 /* DASHBOARD AND THEME */
 function updateIdentityHeaders(){
   const p=getProfile();
@@ -1318,16 +1441,16 @@ function updateIdentityHeaders(){
   const editorName=document.getElementById("editorHeaderName");
   const editorAvatar=document.getElementById("editorHeaderAvatar");
   if(dashName)dashName.textContent=name;
-  if(dashAvatar)dashAvatar.textContent=avatar;
+  setAvatarElement(dashAvatar,avatar);
   if(coverName)coverName.textContent=name;
   if(coverAboutMe){
     const aboutMe=(p.headline||"").trim();
     coverAboutMe.textContent=aboutMe;
     coverAboutMe.classList.toggle("hidden",!aboutMe);
   }
-  if(coverAvatar)coverAvatar.textContent=avatar;
+  setAvatarElement(coverAvatar,avatar);
   if(editorName)editorName.textContent=name;
-  if(editorAvatar)editorAvatar.textContent=avatar;
+  setAvatarElement(editorAvatar,avatar);
 }
 function showDashboard(){
   updateIdentityHeaders();
@@ -1623,6 +1746,8 @@ document.addEventListener("keydown",event=>{
     stayInApp();
     return;
   }
+  const avatarActions=document.getElementById("avatarActionsOverlay");
+  if(avatarActions&&!avatarActions.classList.contains("hidden")){closeAvatarActions();return}
   const coverActions=document.getElementById("coverActionsOverlay");
   if(coverActions&&!coverActions.classList.contains("hidden"))closeCoverActions();
 
@@ -1637,6 +1762,7 @@ function closeCustomizeTip(){
 /* APP STARTUP */
 function startApp(){
   loadTheme();
+  loadAvatarImage();
   const loggedIn=storageGet(KEY_LOGIN)==="true";
   if(loggedIn){
     if(storageGet(KEY_PROFILE))showDashboard();
