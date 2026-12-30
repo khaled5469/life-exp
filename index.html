@@ -269,24 +269,27 @@ body.light .theme-sun{opacity:1;transform:rotate(0deg) scale(1)}
   .profile-cover-photo,.profile-cover-identity{animation:none;opacity:1}
 }
 
-/* WHITE PROFILE PAGE */
+/* PROFILE PAGE THEME: follows the app-wide light/dark setting */
 #profileScreen{
+  background:var(--bg);
+  color:var(--text)
+}
+body.light #profileScreen{
   --bg:#ffffff;--panel:#f3f5f7;--panel2:#e8edf1;
   --text:#17212b;--muted:#71818c;--accent:#0097b2;
-  --border:#d9e2e8;--danger:#c33e3e;
-  background:#ffffff;color:#17212b
+  --border:#d9e2e8;--danger:#c33e3e
 }
 #profileScreen .container{padding-top:0}
 #profileScreen .profile-floating-avatar{
-  background:#e8edf1;border-color:#ffffff
+  background:var(--panel2);border-color:var(--panel)
 }
-#profileScreen .profile-cover-identity{color:#17212b}
+#profileScreen .profile-cover-identity{color:var(--text)}
 body:has(#profileScreen.active) .bottom-nav{
-  background:#ffffff;border-top-color:#d9e2e8
+  background:var(--bg);border-top-color:var(--border)
 }
-body:has(#profileScreen.active) .bottom-nav button{color:#71818c}
+body:has(#profileScreen.active) .bottom-nav button{color:var(--muted)}
 body:has(#profileScreen.active) .bottom-nav button.active{
-  background:#e8edf1;color:#0097b2
+  background:var(--panel2);color:var(--accent)
 }
 
 /* Profile now uses the shared dashboard card grid. */
