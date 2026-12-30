@@ -1462,40 +1462,8 @@ function renderCashFlowAccounts(){
   const balance=Number(a.opening||0)
    +tx.filter(t=>t.account===a.name&&t.type==="income").reduce((v,t)=>v+t.amount,0)
    -tx.filter(t=>t.account===a.name&&t.type==="expense").reduce((v,t)=>v+t.amount,0);
-  return '<div class="cashflow-item"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+' · Opening '+cfMoney(a.opening)+'</small></div><strong>'+cfMoney(balance)+'</strong><div class="cashflow-item-actions"><button onclick="editCashFlowAccount(\\''+a.id+'\\')" aria-label="Edit account">✎</button><button onclick="deleteCashFlowAccount(\\''+a.id+'\\')" aria-label="Delete account">×</button></div></div>';
+  return '<div class="cashflow-item"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+' · Opening '+cfMoney(a.opening)+'</small></div><strong>'+cfMoney(balance)+'</strong><div class="cashflow-item-actions"><button onclick="editCashFlowAccount(\''+a.id+'\')" aria-label="Edit account">✎</button><button onclick="deleteCashFlowAccount(\''+a.id+'\')" aria-label="Delete account">×</button></div></div>';
  }).join(""):cfEmpty("Add an account to start tracking balances.");
-}
-async function addCashFlowAccount(){const values=await lifeAskForm("Add account",[{label:"Account name",placeholder:"e.g. Maybank, Cash, Touch 'n Go",required:true},{label:"Account type",type:"select",value:"Bank",options:[{value:"Bank",label:"Bank"},{value:"Cash",label:"Cash"},{value:"E-wallet",label:"E-wallet"}]},{label:"Opening balance (RM)",type:"number",value:"0",min:"0",step:"0.01",required:true}],"Add account");if(!values)return;const name=values[0].trim(),type=values[1],opening=Number(values[2]);if(!name)return lifeToast("Please enter an account name.");if(!Number.isFinite(opening)||opening<0)return lifeToast("Enter a valid opening balance.");const data=cfLoad();data[cfScope].accounts.push({id:String(Date.now()),name,type,opening});if(cfSave(data))renderCashFlow()}
-async function editCashFlowAccount(id){
- const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>a.id===id);
- if(!account)return;
- const values=await lifeAskForm("Edit account",[
-  {label:"Account name",value:account.name,required:true},
-  {label:"Account type",type:"select",value:account.type,options:[
-   {value:"Bank",label:"Bank"},{value:"Cash",label:"Cash"},{value:"E-wallet",label:"E-wallet"}
-  ]},
-  {label:"Opening balance (RM)",type:"number",value:String(account.opening||0),min:"0",step:"0.01",required:true}
- ],"Save changes");
- if(!values)return;
- const name=values[0].trim(),opening=Number(values[2]);
- if(!name)return lifeToast("Enter an account name.");
- if(!Number.isFinite(opening)||opening<0)return lifeToast("Enter a valid opening balance.");
- if(space.accounts.some(a=>a.id!==id&&a.name.toLowerCase()===name.toLowerCase()))
-  return lifeToast("An account with this name already exists.");
- const oldName=account.name;
- account.name=name;account.type=values[1];account.opening=opening;
- space.transactions.forEach(t=>{if(t.account===oldName)t.account=name});
- if(cfSave(data))renderCashFlow();
-}
-async function deleteCashFlowAccount(id){
- const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>a.id===id);
- if(!account)return;
- if(space.accounts.length<=1)return lifeToast("You must keep at least one account.");
- if(space.transactions.some(t=>t.account===account.name))
-  return lifeToast("This account has transactions. Reassign or remove those transactions first.");
- if(!await lifeConfirm("Delete account "+account.name+"?","Delete account?"))return;
- space.accounts=space.accounts.filter(a=>a.id!==id);
- if(cfSave(data))renderCashFlow();
 }
 function renderCashFlowBudgets(){
  const space=cfSpace(),budgets=space.budgets||[],month=(space.transactions||[]).filter(t=>t.type==="expense"&&t.date.slice(0,7)===cfToday().slice(0,7));
