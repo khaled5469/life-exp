@@ -2223,23 +2223,27 @@ function renderCashFlow(){
 }
 function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'}
 function openCashFlowHistory(){renderCashFlowHistory();showScreen("cashFlowHistoryScreen")}
-function closeCashFlowHistory(){showScreen("cashFlowScreen")}
+function closeCashFlowHistory(){cfTransactionMarkMode=false;showScreen("cashFlowScreen")}
 function cfSortedTransactions(){return [...(cfSpace().transactions||[])].sort((a,b)=>b.date.localeCompare(a.date))}
-let cfTransactionHoldTimer=null,cfTransactionHoldTriggered=false;
+let cfTransactionHoldTimer=null,cfTransactionHoldTriggered=false,cfTransactionMarkMode=false;
 function cfStartTransactionHold(event,id){
  if(event.pointerType==="mouse"&&event.button!==0)return;
  cfTransactionHoldTriggered=false;
  clearTimeout(cfTransactionHoldTimer);
- cfTransactionHoldTimer=setTimeout(()=>{cfTransactionHoldTriggered=true;cfToggleTransactionMark(id)},520);
+ cfTransactionHoldTimer=setTimeout(()=>{cfTransactionHoldTriggered=true;cfTransactionMarkMode=true;cfToggleTransactionMark(id)},520);
 }
 function cfEndTransactionHold(){clearTimeout(cfTransactionHoldTimer);cfTransactionHoldTimer=null}
 function cfCancelTransactionHold(){cfEndTransactionHold()}
-function cfTransactionNameClick(id){if(cfTransactionHoldTriggered){cfTransactionHoldTriggered=false;return}editCashFlowTransaction(id)}
+function cfTransactionNameClick(id){
+ if(cfTransactionHoldTriggered){cfTransactionHoldTriggered=false;return}
+ if(cfTransactionMarkMode){cfToggleTransactionMark(id);return}
+ editCashFlowTransaction(id)
+}
 function cfToggleTransactionMark(id){
  const data=cfLoad(),space=data[cfScope],tx=(space.transactions||[]).find(t=>String(t.id)===String(id));
  if(!tx)return;
  tx.marked=!tx.marked;
- if(cfSave(data)){lifeToast(tx.marked?"Transaction marked":"Mark removed");renderCashFlowHistory();}
+ if(cfSave(data))renderCashFlowHistory();
 }
 function cfTransactionRow(t){
   const type=t.type==="income"?"income":"expense";
