@@ -1438,6 +1438,18 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
  .eva-task-row button:active,.health-week-day:active{transform:scale(.96)}
 }
 
+
+#healthScreen .health-tab-strip{grid-template-columns:repeat(4,minmax(0,1fr))}
+#healthScreen .health-tab-strip button{padding:10px 2px;font-size:12px}
+.water-quick-add{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:12px 0}
+.water-quick-add button{font-size:12px;padding:9px 3px;min-width:0}
+.weight-chart{display:grid;gap:6px;margin:10px 0 14px;padding:12px;background:var(--panel2);border:1px solid var(--border);border-radius:12px}
+.weight-chart svg{width:100%;height:auto;overflow:visible;color:var(--accent)}
+.weight-chart-stat{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.weight-chart-stat strong{font-size:22px}
+.weight-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
+@media(prefers-reduced-motion:no-preference){.debt-progress span{transition:width var(--motion-layout) var(--motion-ease)}}
+
 </style>
 </head>
 
@@ -1795,9 +1807,9 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
     <div class="health-topline"><div><p class="small health-eyebrow">YOUR WELLBEING</p><h1>Health</h1></div><span id="healthDateCaption" class="health-date-caption">Today</span></div>
       <div class="health-diary-date"><button type="button" class="secondary" onclick="healthDiaryShift(-1)" aria-label="Previous day">‹</button><input id="healthDiaryDate" type="date" aria-label="Diary date" onchange="healthDiaryChooseDate()"><button type="button" class="secondary" onclick="healthDiaryShift(1)" aria-label="Next day">›</button></div>
     <div id="healthWeekStrip" class="health-week-strip" aria-label="Choose a date in this week"></div>
-    <div class="health-tab-strip" role="tablist" aria-label="Health sections"><button type="button" role="tab" aria-selected="true" data-health-tab="overview" class="active" onclick="setHealthTab('overview')">Overview</button><button type="button" role="tab" aria-selected="false" data-health-tab="nutrition" onclick="setHealthTab('nutrition')">Nutrition</button><button type="button" role="tab" aria-selected="false" data-health-tab="workouts" onclick="setHealthTab('workouts')">Workouts</button></div>
+    <div class="health-tab-strip" role="tablist" aria-label="Health sections"><button type="button" role="tab" aria-selected="true" data-health-tab="overview" class="active" onclick="setHealthTab('overview')">Overview</button><button type="button" role="tab" aria-selected="false" data-health-tab="nutrition" onclick="setHealthTab('nutrition')">Nutrition</button><button type="button" role="tab" aria-selected="false" data-health-tab="workouts" onclick="setHealthTab('workouts')">Workouts</button><button type="button" role="tab" aria-selected="false" data-health-tab="progress" onclick="setHealthTab('progress')">Progress</button></div>
     <div data-health-panel="overview">
-      <div class="panel health-focus-card"><div class="section-heading"><div><p class="small">DAILY SNAPSHOT</p><h2>Make progress, your way.</h2></div></div><button type="button" class="health-focus-stat" onclick="setHealthTab('nutrition')"><span>Calories logged</span><strong id="healthTodayKcal">0 kcal</strong><small id="healthTodayKcalNote">No daily target</small></button><div class="health-focus-grid"><button type="button" onclick="setHealthTab('nutrition')"><span>Meals logged / planned</span><strong id="healthTodayPlans">0 / 0</strong><small>Meal planner ›</small></button><button type="button" onclick="setHealthTab('workouts')"><span>Workouts completed</span><strong id="healthTodayWorkouts">0 / 0</strong><small>Workout planner ›</small></button></div></div>
+      <div class="panel health-focus-card"><div class="section-heading"><div><p class="small">DAILY SNAPSHOT</p><h2>Make progress, your way.</h2></div></div><button type="button" class="health-focus-stat" onclick="setHealthTab('nutrition')"><span>Calories logged</span><strong id="healthTodayKcal">0 kcal</strong><small id="healthTodayKcalNote">No daily target</small></button><div class="health-focus-grid"><button type="button" onclick="setHealthTab('nutrition')"><span>Meals logged / planned</span><strong id="healthTodayPlans">0 / 0</strong><small>Meal planner ›</small></button><button type="button" onclick="setHealthTab('workouts')"><span>Workouts completed</span><strong id="healthTodayWorkouts">0 / 0</strong><small>Workout planner ›</small></button></div><button type="button" class="health-focus-stat" onclick="setHealthTab('progress')"><span>Water logged</span><strong id="healthTodayWater">0 ml</strong><small id="healthTodayWaterNote">No daily target</small></button></div>
     <div class="panel health-measurements-card">
       <div class="section-heading">
         <div><h2>My Body Measurements</h2></div>
@@ -1827,6 +1839,10 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
     <div data-health-panel="workouts" class="hidden">
       <div class="panel health-planner-card"><div class="section-heading"><div><h2>Workout planner</h2><p id="healthWorkoutSummary" class="small" style="margin:4px 0 0"></p></div><button type="button" class="primary" onclick="openHealthWorkoutForm()">＋ Plan</button></div><p class="small">Create your own activities, record equipment and exercises, and mark sessions complete.</p><div id="healthWorkoutList" class="cashflow-list"></div></div>
       <p class="cashflow-footer-note">Personal planning and logging only; no automatic workout or dietary prescriptions.</p>
+    </div>
+    <div data-health-panel="progress" class="hidden">
+      <div class="panel health-planner-card"><div class="section-heading"><h2>Water diary</h2><button type="button" class="secondary" onclick="editHealthWaterTarget()">Set target</button></div><p class="small">Manually log drinking water for the selected day. Your optional target is personal, not a recommendation.</p><div class="health-diary-summary"><span>Water logged</span><strong id="healthWaterTotal">0 ml</strong><small id="healthWaterTargetNote"></small><div id="healthWaterProgress" class="debt-progress hidden"><span id="healthWaterProgressFill"></span></div></div><div class="water-quick-add"><button type="button" class="secondary" onclick="addHealthWater(250)">＋ 250 ml</button><button type="button" class="secondary" onclick="addHealthWater(500)">＋ 500 ml</button><button type="button" class="secondary" onclick="openHealthWaterForm()">Custom</button></div><div id="healthWaterList" class="cashflow-list"></div></div>
+      <div class="panel health-planner-card"><div class="section-heading"><h2>Weight history</h2><button type="button" class="primary" onclick="openHealthWeightForm()">＋ Log weight</button></div><p class="small">Actual measurements in the 30 days ending on the selected date. Your profile weight and BMI are unchanged.</p><div id="healthWeightChart"></div><div id="healthWeightList" class="cashflow-list"></div></div>
     </div>
   </div>
 </section>
@@ -1958,7 +1974,7 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027193</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027194</div>
   </div>
 </div>
 </section>
@@ -2221,8 +2237,8 @@ function lifeValidDate(value){
 function healthDiaryLoad(){
  try{
   const raw=JSON.parse(storageGet(HEALTH_DIARY_KEY)||"{}"),data=raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{},entries=Array.isArray(data.entries)?data.entries:[];
-  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[]};
- }catch(e){return {target:null,entries:[],plans:[],workouts:[]}}
+  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[]};
+ }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[]}}
 }
 function healthDiarySave(data){
  if(!storageSet(HEALTH_DIARY_KEY,JSON.stringify(data))){lifeToast("Could not save your diary. Check device storage.");return false}
@@ -2302,7 +2318,7 @@ function healthWorkoutValid(e){
  return e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.title==="string"&&e.title.trim()&&e.title.length<=120&&HEALTH_WORKOUT_TYPES.includes(e.category)&&HEALTH_LEVELS.includes(e.difficulty)&&HEALTH_EQUIPMENT.includes(e.equipment)&&(e.minutes===null||(Number.isInteger(e.minutes)&&e.minutes>0&&e.minutes<=1440))&&typeof e.done==="boolean"&&typeof e.notes==="string"&&e.notes.length<=1000;
 }
 function setHealthTab(tab){
- if(!["overview","nutrition","workouts"].includes(tab))return;
+ if(!["overview","nutrition","workouts","progress"].includes(tab))return;
  healthTab=tab;
  document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
@@ -2321,7 +2337,7 @@ function renderHealthPlanning(diary=healthDiaryLoad()){
  const host=document.getElementById("healthWeekStrip");if(!host)return;
  const summary=healthDailySummary(diary,healthDiaryDay),week=healthWeekDays(healthDiaryDay),fmt=n=>Math.round(n).toLocaleString("en-MY");
  host.innerHTML=week.map(day=>{
-  const d=new Date(day+"T12:00:00Z"),label=d.toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"}),activity=diary.plans.some(e=>e.date===day)||diary.workouts.some(e=>e.date===day)||diary.entries.some(e=>e.date===day);
+  const d=new Date(day+"T12:00:00Z"),label=d.toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"}),activity=diary.plans.some(e=>e.date===day)||diary.workouts.some(e=>e.date===day)||diary.entries.some(e=>e.date===day)||diary.water.some(e=>e.date===day)||diary.weights.some(e=>e.date===day);
   return '<button type="button" class="health-week-day '+(day===healthDiaryDay?"active":"")+'" aria-pressed="'+(day===healthDiaryDay)+'" data-day="'+day+'" onclick="healthSelectDay(this.dataset.day)" aria-label="'+plannerDateText(day)+'"><span>'+label+'</span><strong>'+d.getUTCDate()+'</strong><i class="'+(activity?"has-activity":"")+'"></i></button>';
  }).join("");
  document.getElementById("healthDateCaption").textContent=healthDiaryDay===lifeDateToday()?"Today":plannerDateText(healthDiaryDay);
@@ -2335,7 +2351,63 @@ function renderHealthPlanning(diary=healthDiaryLoad()){
   return '<div class="health-plan-item"><div class="health-plan-copy"><span class="health-plan-label">'+lifeEscape(plan.meal)+'</span><strong>'+lifeEscape(plan.food)+'</strong><small>'+(plan.kcal===null?"Calories not estimated":fmt(plan.kcal)+" kcal planned")+'</small></div><div class="health-plan-actions"><button type="button" class="'+(logged?"secondary":"primary")+'" data-plan-id="'+lifeEscape(plan.id)+'" onclick="logHealthPlan(this.dataset.planId)">'+(logged?"✓ Logged":"Log meal")+'</button><button type="button" class="secondary" data-plan-id="'+lifeEscape(plan.id)+'" onclick="openHealthPlanForm(this.dataset.planId)">Edit</button></div></div>';
  }).join(""):'<div class="calendar-empty">No meals planned. Add your own breakfast, lunch, dinner or snacks.</div>';
  document.getElementById("healthWorkoutSummary").textContent=summary.workoutDone+" of "+summary.workouts.length+" completed"+(summary.minutes?" · "+summary.minutes+" min logged":"");
+ renderHealthProgress(diary);
  document.getElementById("healthWorkoutList").innerHTML=summary.workouts.length?summary.workouts.map(w=>'<div class="health-plan-item"><div class="health-plan-copy"><span class="health-plan-label">'+lifeEscape(w.category)+" · "+lifeEscape(w.difficulty)+'</span><strong>'+lifeEscape(w.title)+'</strong><small>'+lifeEscape(w.equipment)+(w.minutes!==null?" · "+w.minutes+" min":"")+'</small>'+(w.notes?'<p class="health-workout-notes">'+lifeEscape(w.notes)+'</p>':"")+'</div><div class="health-plan-actions"><button type="button" class="'+(w.done?"secondary":"primary")+'" data-workout-id="'+lifeEscape(w.id)+'" onclick="toggleHealthWorkout(this.dataset.workoutId)">'+(w.done?"✓ Done":"Complete")+'</button><button type="button" class="secondary" data-workout-id="'+lifeEscape(w.id)+'" onclick="openHealthWorkoutForm(this.dataset.workoutId)">Edit</button></div></div>').join(""):'<div class="calendar-empty">No workout planned for this date. Add your own session or activity.</div>';
+}
+/* HEALTH PROGRESS */
+function healthWaterTargetValid(v){return Number.isInteger(v)&&v>0&&v<=20000}
+function healthWaterValid(e){return !!e&&typeof e.id==="string"&&lifeValidDate(e.date)&&Number.isInteger(e.ml)&&e.ml>0&&e.ml<=5000}
+function healthWeightValid(e){return !!e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.kg==="number"&&Number.isFinite(e.kg)&&e.kg>=1&&e.kg<=500&&Math.abs(e.kg*10-Math.round(e.kg*10))<0.0001}
+function healthWaterSum(diary,date){return (diary.water||[]).filter(e=>e.date===date).reduce((sum,e)=>sum+e.ml,0)}
+function healthWeightPeriod(diary,date){return (diary.weights||[]).filter(e=>e.date<=date&&e.date>=plannerPlusDays(date,-29)).sort((a,b)=>a.date.localeCompare(b.date))}
+function healthWeightDelta(a,b){return (Math.round(b.kg*10)-Math.round(a.kg*10))/10}
+function renderHealthProgress(diary){
+ const total=healthWaterSum(diary,healthDiaryDay),target=diary.waterTarget,fmt=n=>n.toLocaleString("en-MY");
+ document.getElementById("healthTodayWater").textContent=fmt(total)+" ml";
+ document.getElementById("healthTodayWaterNote").textContent=target?"of "+fmt(target)+" ml chosen target":"Water diary ›";
+ document.getElementById("healthWaterTotal").textContent=fmt(total)+" ml";
+ document.getElementById("healthWaterTargetNote").textContent=target?"Personal target: "+fmt(target)+" ml"+(total>=target?" · reached":""):"No target set";
+ document.getElementById("healthWaterProgress").classList.toggle("hidden",!target);
+ document.getElementById("healthWaterProgressFill").style.width=(target?Math.min(100,100*total/target):0)+"%";
+ const water=diary.water.filter(e=>e.date===healthDiaryDay);
+ document.getElementById("healthWaterList").innerHTML=water.length?water.map(e=>'<div class="health-plan-item"><div class="health-plan-copy"><strong>'+fmt(e.ml)+' ml</strong><small>Water</small></div><button type="button" class="secondary" data-progress-id="'+lifeEscape(e.id)+'" onclick="openHealthWaterForm(this.dataset.progressId)">Edit</button></div>').join(""):cfEmpty("No water logged for this date.");
+ const weights=healthWeightPeriod(diary,healthDiaryDay);
+ if(!weights.length){document.getElementById("healthWeightChart").innerHTML=cfEmpty("Log your actual weight to see progress.");document.getElementById("healthWeightList").innerHTML="";return}
+ const last=weights.at(-1),first=weights[0],delta=healthWeightDelta(first,last),low=Math.min(...weights.map(w=>w.kg)),high=Math.max(...weights.map(w=>w.kg)),range=Math.max(1,high-low),mid=(low+high)/2,baseDate=plannerPlusDays(healthDiaryDay,-29);
+ const points=weights.map(w=>{const days=(Date.parse(w.date+"T12:00:00Z")-Date.parse(baseDate+"T12:00:00Z"))/86400000;return [12+296*days/29,54-(w.kg-mid)*84/range]});
+ const path=points.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+ const chart='<svg viewBox="0 0 320 108" role="img" aria-label="Weight measurements in the selected 30-day period"><path d="M12 12H308 M12 54H308 M12 96H308" stroke="var(--border)" stroke-width="1" fill="none"/><path d="'+path+'" stroke="currentColor" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'+points.map(p=>'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="3" fill="currentColor"/>').join("")+'</svg>';
+ document.getElementById("healthWeightChart").innerHTML='<div class="weight-chart"><div class="weight-chart-stat"><div><span class="small">Latest logged</span><br><strong>'+last.kg.toFixed(1)+' kg</strong></div><span class="small">'+(weights.length>1?(delta>0?"+":"")+delta.toFixed(1)+" kg since "+plannerDateText(first.date):plannerDateText(last.date))+'</span></div>'+chart+'<div class="weight-labels"><span>'+plannerDateText(baseDate)+'</span><span>'+plannerDateText(healthDiaryDay)+'</span></div></div>';
+ document.getElementById("healthWeightList").innerHTML=weights.slice().reverse().map(w=>'<div class="health-plan-item"><div class="health-plan-copy"><strong>'+w.kg.toFixed(1)+' kg</strong><small>'+plannerDateText(w.date)+'</small></div><button type="button" class="secondary" data-progress-id="'+lifeEscape(w.id)+'" onclick="openHealthWeightForm(this.dataset.progressId)">Edit</button></div>').join("");
+}
+function addHealthWater(ml){
+ const diary=healthDiaryLoad(),item={id:"water-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),date:healthDiaryDay,ml};
+ if(!healthWaterValid(item)||item.date>lifeDateToday())return lifeToast("Select today or a past day and a valid amount.");
+ diary.water.push(item);if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Water logged.")}
+}
+async function editHealthWaterTarget(){
+ const diary=healthDiaryLoad(),values=await lifeAskForm("Personal water target",[{label:"Daily target (ml), blank to remove",type:"number",value:diary.waterTarget??"",placeholder:"Optional",step:"1",min:"1"}],"Save");if(!values)return;
+ const value=values[0].trim()===""?null:Number(values[0]);if(value!==null&&!healthWaterTargetValid(value))return lifeToast("Enter a positive whole amount in ml, or leave it blank.");
+ const latest=healthDiaryLoad();latest.waterTarget=value;if(healthDiarySave(latest))renderHealthDiary();
+}
+function healthProgressEditDialog(kind,item){
+ const isWater=kind==="water",field=isWater?"ml":"kg";
+ lifeOpenDialog(isWater?"Edit water log":"Edit weight log",'<form id="healthProgressEdit"><div class="field"><label>Amount ('+field+')</label><input id="healthProgressValue" type="number" required min="1" max="'+(isWater?5000:500)+'" step="'+(isWater?1:.1)+'" value="'+item[field]+'"></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Cancel</button><button type="submit" class="save-button">Save</button><button type="button" class="danger" id="healthProgressDelete">Delete</button></div></form>');
+ const key=isWater?"water":"weights",valid=isWater?healthWaterValid:healthWeightValid;
+ document.getElementById("healthProgressEdit").addEventListener("submit",event=>{event.preventDefault();const a=healthDiaryLoad(),i=a[key].findIndex(x=>x.id===item.id);if(i<0)return lifeCloseDialog(null);const changed={...a[key][i],[field]:Number(document.getElementById("healthProgressValue").value)};if(!valid(changed))return lifeToast("Enter a valid measurement.");a[key][i]=changed;if(healthDiarySave(a)){lifeCloseDialog(null);renderHealthDiary();lifeToast("Log updated.")}});
+ document.getElementById("healthProgressDelete").addEventListener("click",async()=>{if(!await lifeConfirm("Delete this measurement?","Delete log?"))return;const a=healthDiaryLoad();a[key]=a[key].filter(x=>x.id!==item.id);if(healthDiarySave(a)){lifeCloseDialog(null);renderHealthDiary();lifeToast("Log deleted.")}});
+}
+async function openHealthWaterForm(id=null){
+ if(id){const found=healthDiaryLoad().water.find(e=>e.id===id);if(found)healthProgressEditDialog("water",found);return}
+ const values=await lifeAskForm("Log water",[{label:"Water amount (ml)",type:"number",min:"1",step:"1",required:true}],"Save");if(values)addHealthWater(Number(values[0]));
+}
+async function openHealthWeightForm(id=null){
+ const diary=healthDiaryLoad(),old=id?diary.weights.find(e=>e.id===id):diary.weights.find(e=>e.date===healthDiaryDay);
+ if(old){healthProgressEditDialog("weight",old);return}
+ if(healthDiaryDay>lifeDateToday())return lifeToast("Choose today or a past day to log a measurement.");
+ const date=healthDiaryDay,values=await lifeAskForm("Log actual weight",[{label:"Weight (kg)",type:"number",min:"1",step:"0.1",required:true}],"Save");if(!values)return;
+ const item={id:"weight-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),date,kg:Number(values[0])};if(!healthWeightValid(item))return lifeToast("Enter a valid weight in kg, to one decimal place.");
+ const latest=healthDiaryLoad();if(latest.weights.some(w=>w.date===date))return lifeToast("A weight was already logged on this date. Edit that measurement instead.");latest.weights.push(item);if(healthDiarySave(latest)){renderHealthDiary();lifeToast("Weight logged. Profile unchanged.")}
 }
 function healthDateInputValue(id){const el=document.getElementById(id);return el.dataset.lifeDateValue??el.value}
 function healthOptions(options,selected){return options.map(v=>'<option '+(v===selected?"selected":"")+'>'+lifeEscape(v)+'</option>').join("")}
@@ -2519,7 +2591,7 @@ function renderEvaBriefing(){
   return '<div class="debt-item"><div class="debt-item-top"><strong>'+(s.scope==="personal"?"Personal":"Business")+'</strong><button type="button" class="secondary" data-scope="'+s.scope+'" onclick="evaOpenPlanner(this.dataset.scope)">View planner</button></div><div class="debt-item-meta"><span>Outstanding '+money(s.outstanding)+'</span><span class="'+(s.overdue>0?"planner-negative":"")+'">Overdue '+money(s.overdue)+'</span></div><p class="small" style="margin:0">'+cfEscape(forecastText)+'</p></div>';
  }).join("");
  document.getElementById("evaCalendarBrief").innerHTML=brief.events.length?brief.events.slice(0,5).map(e=>'<div class="planner-row"><div><span>'+cfEscape(e.title)+'</span><small>'+plannerDateText(e.date)+(e.generated?" · Debt":" · Event")+'</small></div></div>').join("")+(brief.events.length>5?'<p class="small">+'+(brief.events.length-5)+' more in Calendar</p>':''):cfEmpty("No saved events or debt due dates in the next 7 days.");
- document.getElementById("evaHealthBrief").textContent=kcal(brief.calories)+" logged today"+(brief.target?" · "+kcal(brief.target)+" chosen target":"")+" · "+brief.health.plannedDone+"/"+brief.health.plans.length+" planned meals logged · "+brief.health.workoutDone+"/"+brief.health.workouts.length+" workouts completed.";
+ document.getElementById("evaHealthBrief").textContent=kcal(brief.calories)+" logged today"+(brief.target?" · "+kcal(brief.target)+" chosen target":"")+" · "+brief.health.plannedDone+"/"+brief.health.plans.length+" planned meals logged · "+brief.health.workoutDone+"/"+brief.health.workouts.length+" workouts completed · "+healthWaterSum(healthDiaryLoad(),brief.today).toLocaleString("en-MY")+" ml water logged.";
 }
 
 /* FINANCIAL PLANNER */
@@ -3452,6 +3524,9 @@ function lifeValidateSaveData(payload){
  if(d.health!==null){
   if(d.health.plans!==undefined&&(!Array.isArray(d.health.plans)||!d.health.plans.every(healthPlanValid)||!unique(d.health.plans)))fail();
   if(d.health.workouts!==undefined&&(!Array.isArray(d.health.workouts)||!d.health.workouts.every(healthWorkoutValid)||!unique(d.health.workouts)))fail();
+  if(d.health.water!==undefined&&(!Array.isArray(d.health.water)||!d.health.water.every(healthWaterValid)||!unique(d.health.water)))fail();
+  if(d.health.waterTarget!=null&&!healthWaterTargetValid(d.health.waterTarget))fail();
+  if(d.health.weights!==undefined&&(!Array.isArray(d.health.weights)||!d.health.weights.every(healthWeightValid)||!unique(d.health.weights)||new Set(d.health.weights.map(w=>w.date)).size!==d.health.weights.length))fail();
   if(!obj(d.health)||!Array.isArray(d.health.entries)||!(d.health.target==null||(Number.isFinite(d.health.target)&&d.health.target>0))||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal)))||!unique(d.health.entries))fail();
  }
  if(d.tasks!=null&&(!Array.isArray(d.tasks)||!d.tasks.every(evaTaskValid)||!unique(d.tasks)))fail();

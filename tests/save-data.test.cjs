@@ -11,6 +11,7 @@ vm.runInContext(section("function lifeValidDate(value)","function healthDiaryLoa
 vm.runInContext(section("function cfValidateBackup(payload)","async function readFinanceBackup"),context);
 vm.runInContext(section("/* EVA ACTION CENTER */","/* EVA LOCAL BRIEFING */"),context);
 vm.runInContext(section("function cfTransactionLinked(","function cfAccountStats("),context);
+vm.runInContext(section("/* HEALTH PROGRESS */","function healthDateInputValue("),context);
 vm.runInContext(section("/* PORTABLE SAVE DATA */","/* LOGIN AND REGISTRATION */"),context);
 const space=()=>({transactions:[],accounts:[],debts:[],budgets:[],categories:{income:[],expense:[]}});
 const sample=()=>({format:"life-exp-save",version:1,data:{profile:{name:"Portable",dateOfBirth:"1999-09-03"},cards:[],profileCards:null,financeCards:null,finances:{personal:space(),business:space()},calendar:[],health:{target:2000,entries:[]},theme:"dark",cashFlowMode:"small"},media:{avatar:{kind:"image",mime:"image/png",base64:"AQID"},cover:null}});
@@ -50,4 +51,21 @@ test("priority grouping and completion keep overdue and future tasks distinct",(
  assert.equal(g.overdue.length,1); assert.equal(g.today[0].id,"high");
  assert.equal(g.upcoming.length,1);assert.equal(g.later.length,1);assert.equal(g.done.length,1);
  assert.ok(vm.runInContext("tasks.every(evaTaskValid)",context));
+});
+test("hydration and weight records validate without affecting old health backups",()=>{
+ context.payload=sample();
+ context.payload.data.health.water=[{id:"water",date:"2027-01-01",ml:250}];
+ context.payload.data.health.waterTarget=1500;
+ context.payload.data.health.weights=[{id:"weight",date:"2027-01-01",kg:91.2}];
+ const res=vm.runInContext("lifeValidateSaveData(payload)",context);
+ assert.equal(JSON.parse(res.local.health).weights[0].kg,91.2);
+ context.payload.data.health.weights.push({id:"weight2",date:"2027-01-01",kg:90});
+ assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+ context.payload.data.health.weights.pop();context.payload.data.health.water[0].ml=-1;
+ assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+});
+test("hydration totals filter by exact date and weight change uses exact tenths",()=>{
+ context.d={water:[{date:"2027-01-01",ml:250},{date:"2027-01-01",ml:500},{date:"2027-01-02",ml:100}]};
+ assert.equal(vm.runInContext('healthWaterSum(d,"2027-01-01")',context),750);
+ assert.equal(vm.runInContext('healthWeightDelta({kg:91.2},{kg:90.7})',context),-0.5);
 });
