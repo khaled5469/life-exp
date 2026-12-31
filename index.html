@@ -1562,6 +1562,16 @@ body{
   </div>
 </section>
 
+<section id="cashFlowAccountManagerScreen" class="screen">
+  <div class="container cashflow-container">
+    <button type="button" class="back-button cashflow-back-icon" onclick="closeCashFlowAccountManager()" aria-label="Back to Accounts"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="section-heading"><div><p class="small" style="margin-bottom:5px">CASH FLOW</p><h1 style="margin:0">Account Manager</h1></div></div>
+    <div id="cfAccountManagerDetails"></div>
+    <div class="section-heading" style="margin-top:24px"><h2>Recent transactions</h2></div>
+    <div id="cfAccountManagerTransactions" class="cashflow-list"></div>
+  </div>
+</section>
+
 <!-- ALL TRANSACTIONS SCREEN -->
 <section id="cashFlowHistoryScreen" class="screen">
   <div class="container cashflow-container">
@@ -2266,9 +2276,22 @@ function renderCashFlowAccounts(){
   const balance=Number(a.opening||0)
    +tx.filter(t=>t.account===a.name&&t.type==="income").reduce((v,t)=>v+t.amount,0)
    -tx.filter(t=>t.account===a.name&&t.type==="expense").reduce((v,t)=>v+t.amount,0);
-  return '<div class="cashflow-item"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+' · Opening '+cfMoney(a.opening)+'</small></div><strong>'+cfMoney(balance)+'</strong><div class="cashflow-item-actions"><button onclick="editCashFlowAccount(\''+a.id+'\')" aria-label="Edit account">✎</button><button onclick="deleteCashFlowAccount(\''+a.id+'\')" aria-label="Delete account">×</button></div></div>';
+  return '<button type="button" class="cashflow-item cf-account-open" style="width:100%;text-align:left;cursor:pointer" onclick="openCashFlowAccountManager(\''+a.id+'\')"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+' · Opening '+cfMoney(a.opening)+'</small></div><strong>'+cfMoney(balance)+'</strong><span aria-hidden="true" style="color:var(--muted);font-size:20px;margin-left:8px">›</span></button>';
  }).join(""):cfEmpty("Add an account to start tracking balances.");
 }
+let cfManagedAccountId=null;
+function openCashFlowAccountManager(id){cfManagedAccountId=String(id);renderCashFlowAccountManager();showScreen("cashFlowAccountManagerScreen")}
+function closeCashFlowAccountManager(){cfManagedAccountId=null;showScreen("cashFlowScreen");setCashFlowTab("accounts")}
+function renderCashFlowAccountManager(){
+ const space=cfSpace(),account=(space.accounts||[]).find(a=>String(a.id)===String(cfManagedAccountId));
+ if(!account){closeCashFlowAccountManager();return}
+ const tx=(space.transactions||[]).filter(t=>t.account===account.name).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+ const balance=Number(account.opening||0)+tx.filter(t=>t.type==="income").reduce((v,t)=>v+Number(t.amount||0),0)-tx.filter(t=>t.type==="expense").reduce((v,t)=>v+Number(t.amount||0),0);
+ document.getElementById("cfAccountManagerDetails").innerHTML='<div class="cashflow-summary-card cashflow-balance"><span>'+cfEscape(account.name)+'</span><strong>'+cfMoney(balance)+'</strong><small>'+cfEscape(account.type||"Account")+' · Opening balance '+cfMoney(account.opening)+'</small></div><div class="cashflow-form-actions" style="margin-top:16px"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button><button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div>';
+ document.getElementById("cfAccountManagerTransactions").innerHTML=tx.length?tx.slice(0,20).map(t=>'<div class="cashflow-item"><span class="cashflow-item-description '+(t.type==="income"?"income":"expense")+'">'+cfEscape(t.title||"Transaction")+'<small>'+cfDate(t.date)+'</small></span><strong class="cashflow-item-amount '+(t.type==="income"?"income":"expense")+'">'+(t.type==="income"?"+":"−")+cfMoney(t.amount)+'</strong></div>').join(""):cfEmpty("No transactions are linked to this account yet.");
+}
+async function manageEditCashFlowAccount(){const id=cfManagedAccountId;await editCashFlowAccount(id);if(document.getElementById("cashFlowAccountManagerScreen")?.classList.contains("active"))renderCashFlowAccountManager()}
+async function manageDeleteCashFlowAccount(){const id=cfManagedAccountId;await deleteCashFlowAccount(id);const exists=(cfSpace().accounts||[]).some(a=>String(a.id)===String(id));if(!exists){cfManagedAccountId=null;showScreen("cashFlowScreen");setCashFlowTab("accounts")}else renderCashFlowAccountManager()}
 async function addCashFlowAccount(){
  const values=await lifeAskForm("Add account",[{label:"Account name",placeholder:"e.g. Maybank, Touch 'n Go",required:true},{label:"Account type",type:"select",options:["Cash","Bank","E-wallet","Savings","Other"],value:"Bank"},{label:"Opening balance (RM)",type:"number",value:"0",min:"0",step:"0.01",required:true}],"Add account");
  if(!values)return;
