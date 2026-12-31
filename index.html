@@ -1165,6 +1165,35 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
   background:transparent!important;
   box-shadow:none!important;
 }
+
+/* Precisely centre bottom-navigation icons in every tab. */
+.bottom-nav{
+  align-items:center!important;
+}
+.bottom-nav button{
+  align-self:center!important;
+  height:48px!important;
+  min-height:48px!important;
+  padding:0!important;
+  line-height:1!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+.bottom-nav button svg{
+  display:block!important;
+  width:22px!important;
+  height:22px!important;
+  margin:0!important;
+  flex:0 0 22px!important;
+  vertical-align:middle!important;
+}
+.bottom-nav button.active{
+  justify-content:center!important;
+}
+.bottom-nav button.active span{
+  line-height:1!important;
+  margin:0!important;
+}
 </style>
 </head>
 
