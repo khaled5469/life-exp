@@ -663,7 +663,7 @@ input,textarea{min-width:0}
   --bg:#0c1217;
   --panel:#141e25;
   --panel2:#1c2a32;
-  --text:#edf3f4;
+  --text:#ffffff;
   --muted:#91a1a8;
   --accent:#83c5be;
   --border:#293941;
@@ -925,7 +925,7 @@ button:focus-visible,a:focus-visible{
   --bg:#101713;
   --panel:#18231d;
   --panel2:#202e26;
-  --text:#edf4ef;
+  --text:#ffffff;
   --muted:#a0b0a5;
   --accent:#42b883;
   --border:#2d4034;
@@ -1184,7 +1184,7 @@ body.light #profileScreen{
     <div class="field"><label>Interests (separate with commas)</label><input id="profileInterests" placeholder="Fitness, Finance, Travel"></div>
     <div class="field"><label>My Goals</label><textarea id="profileGoals" placeholder="What do you want to achieve?"></textarea></div>
     <div class="field"><label>My Achievements</label><textarea id="profileAchievements" placeholder="Your milestones and achievements..."></textarea></div>
-    <button class="primary full" onclick="saveProfile()">Save Profile</button>
+    <button type="button" class="save-button full" onclick="saveProfile()">Save</button>
   </div>
 </div>
 </section>
@@ -1413,7 +1413,7 @@ body.light #profileScreen{
     <div class="field"><label>Card name</label><input id="dashboardEditTitle" placeholder="Card name"></div>
     <div class="field"><label>Description</label><textarea id="dashboardEditDescription" placeholder="What will you track?"></textarea></div>
     <button type="button" class="danger full" onclick="deleteEditingDashboardCard()" style="margin-top:4px">Delete Card</button>
-    <div class="dashboard-edit-actions"><button type="button" class="secondary" onclick="closeDashboardCardEdit()">Cancel</button><button type="button" class="primary" onclick="saveDashboardCardEdit()">Save Changes</button></div>
+    <div class="dashboard-edit-actions"><button type="button" class="secondary" onclick="closeDashboardCardEdit()">Cancel</button><button type="button" class="save-button" onclick="saveDashboardCardEdit()">Save</button></div>
   </div>
 </div>
 
