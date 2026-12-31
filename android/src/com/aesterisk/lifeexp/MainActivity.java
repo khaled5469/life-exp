@@ -82,6 +82,10 @@ public final class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl(START_URL);
     }
+    @Override protected void onResume(){
+        super.onResume();
+        if(web!=null)web.evaluateJavascript("if(typeof renderWatchCard==='function')renderWatchCard()",null);
+    }
     private boolean isLocalAppPage(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
             ("/assets/index.html".equals(uri.getPath()) || "/assets/".equals(uri.getPath()));
@@ -165,6 +169,9 @@ public final class MainActivity extends Activity {
         private String name, mime;
         private long bytes;
         private boolean picking;
+        @JavascriptInterface public String getWearableStatus(){
+            return WearableDiagnosticsActivity.statusJson();
+        }
         @JavascriptInterface public void openWearableDiagnostics() {
             runOnUiThread(new Runnable(){@Override public void run(){startActivity(new Intent(MainActivity.this,WearableDiagnosticsActivity.class));}});
         }

@@ -24,3 +24,17 @@ test("only explicit capability read is allowed on matching UTE characteristic",(
  assert.match(activity,/list8&0x20/);
  assert.equal((activity.match(/\.readCharacteristic\(/g)||[]).length,1);
 });
+test("watch card distinguishes app connection from service check, and browser from APK",()=>{
+ const vm=require("node:vm"),health=read("assets/health.js"),source=health.slice(health.indexOf("function watchCardModel("),health.indexOf("function renderWatchCard("));
+ const model=vm.runInNewContext(source+"; watchCardModel");
+ assert.equal(model(null,false).status,"APK only");
+ assert.equal(model({connection:"disconnected",outcome:"ute-ready",device:"GT6 Pro",checkedAt:Date.now()},true).status,"Disconnected");
+ assert.equal(model({connection:"disconnected",outcome:"ute-ready"},true).check,"UTE services detected");
+ assert.equal(model({connection:"connected",outcome:"checking"},true).status,"Connected for check");
+ assert.equal(model({connection:"connecting",outcome:"checking"},true).status,"Connecting…");
+ assert.equal(model(null,true).check,"Not checked yet");
+ assert.match(activity,/recordLink\("connected"\)/);
+ assert.match(activity,/activeGatt=null;recordLink\("disconnected"\)/);
+ assert.match(read("android/src/com/aesterisk/lifeexp/MainActivity.java"),/getWearableStatus\(\).*\{/);
+ assert.match(page,/id="healthWatchStatus"/);
+});

@@ -1459,3 +1459,6 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
 .exercise-library-row>span:first-child{min-width:0;display:grid;gap:4px}.exercise-library-row small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.exercise-add{flex:none;color:var(--accent)}
 .workout-exercises-preview{list-style:none;padding:0;margin:6px 0 0;font-size:12px;color:var(--muted);white-space:normal}
 
+
+/* Health watch connection card */
+.health-watch-card{display:grid;gap:12px}.health-watch-title{display:flex;gap:10px;align-items:center;min-width:0}.health-watch-title h2,.health-watch-title p{margin:0;overflow-wrap:anywhere}.health-watch-icon{flex:none;display:grid;place-items:center;width:44px;height:44px;background:var(--panel2);border-radius:12px;color:var(--accent)}.health-watch-status{font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--border);padding:6px 9px;border-radius:999px;text-align:center;flex:none}.health-watch-status[data-tone="connected"]{color:var(--accent)}.health-watch-status[data-tone="pending"]{color:var(--accent)}.health-watch-details{display:grid;gap:4px;background:var(--panel2);border-radius:12px;padding:12px}.health-watch-details strong{font-size:14px}.health-watch-details small{font-size:11px;color:var(--muted)}.health-watch-card>p{margin:0}.health-watch-card button{width:100%}

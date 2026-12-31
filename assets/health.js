@@ -35,6 +35,7 @@ function renderHealthDiary(){
  document.getElementById("healthDiaryRemaining").textContent=diary.target?(total<=diary.target?kcal(diary.target-total)+" remaining":kcal(total-diary.target)+" above your target"):"";
  document.getElementById("healthDiaryList").innerHTML=items.length?items.map(e=>'<button type="button" class="health-diary-entry" data-entry-id="'+lifeEscape(e.id)+'" onclick="openHealthMealForm(this.dataset.entryId)"><span><strong>'+lifeEscape(e.food)+'</strong><small>'+lifeEscape(e.meal||"Other")+'</small></span><strong>'+kcal(e.kcal)+'</strong></button>').join(""):'<div class="calendar-empty">No meals recorded for this date.</div>';
  renderHealthPlanning(diary);
+ renderWatchCard();
 }
 function openHealthMealForm(id=null,planId=null){
  const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;
@@ -91,6 +92,7 @@ function healthWorkoutValid(e){
 function setHealthTab(tab){
  if(!["overview","nutrition","workouts","progress"].includes(tab))return;
  healthTab=tab;
+ if(tab==="overview")renderWatchCard();
  document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
 }
@@ -206,6 +208,25 @@ function logHealthPlan(id){
  const diary=healthDiaryLoad(),plan=diary.plans.find(e=>e.id===String(id));if(!plan)return;
  if(healthPlanIsLogged(plan,diary))openHealthMealForm(plan.loggedEntryId);
  else openHealthMealForm(null,plan.id);
+}
+function watchCardModel(nativeStatus,available){
+ if(!available)return {status:"APK only",name:"Wearable connection",check:"Not available in browser",hint:"Install the Android APK to check your watch. No health data is synced.",time:"",tone:"neutral"};
+ const v=nativeStatus||{},labels={none:"Not checked yet",checking:"Check in progress",inspected:"Services inspected successfully","ute-ready":"UTE services detected",capabilities:"UTE capabilities verified",failed:"Could not complete check",cancelled:"Check stopped"};
+ const connection=v.connection==="connected"?"Connected for check":v.connection==="connecting"?"Connecting…":"Disconnected";
+ return {status:connection,name:typeof v.device==="string"&&v.device?v.device:"No watch checked",check:labels[v.outcome]||labels.none,hint:"The watch connects only while running a check. Automatic health sync is not available yet.",time:Number.isFinite(v.checkedAt)&&v.checkedAt>0?new Date(v.checkedAt).toLocaleString("en-MY"):"",tone:v.connection==="connected"?"connected":v.connection==="connecting"?"pending":"neutral"};
+}
+function renderWatchCard(){
+ const badge=document.getElementById("healthWatchStatus");if(!badge)return;
+ const bridge=window.LifeExpAndroid,available=!!bridge&&typeof bridge.getWearableStatus==="function";
+ let raw=null;
+ if(available)try{raw=JSON.parse(bridge.getWearableStatus())}catch(e){}
+ const m=watchCardModel(raw,available);
+ badge.textContent=m.status;badge.dataset.tone=m.tone;
+ document.getElementById("healthWatchName").textContent=m.name;
+ document.getElementById("healthWatchCheck").textContent=m.check;
+ document.getElementById("healthWatchTime").textContent=m.time?m.time+" · this app session":"";
+ document.getElementById("healthWatchHint").textContent=m.hint;
+ document.getElementById("healthWatchInspect").disabled=!available;
 }
 function openLifeWearableLab(){
  const bridge=window.LifeExpAndroid;
