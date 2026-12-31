@@ -991,8 +991,6 @@ button:focus-visible,a:focus-visible{
   transform:scale(.92);
 }
 #cashFlowHistoryScreen .cashflow-container{padding-bottom:35px}
-#cashFlowHistoryScreen .cf-transaction-marked{color:var(--accent)!important;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;font-weight:700}
-#cashFlowHistoryScreen .cashflow-item-description{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 
 
 /* LIFE EXP — PROFESSIONAL MINIMAL DESIGN SYSTEM
@@ -2216,29 +2214,11 @@ function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'
 function openCashFlowHistory(){renderCashFlowHistory();showScreen("cashFlowHistoryScreen")}
 function closeCashFlowHistory(){showScreen("cashFlowScreen")}
 function cfSortedTransactions(){return [...(cfSpace().transactions||[])].sort((a,b)=>b.date.localeCompare(a.date))}
-let cfMarkHoldTimer=null,cfMarkHoldTriggered=false;
-function cfStartMarkHold(event,id){
- if(event.pointerType==="mouse"&&event.button!==0)return;
- cfMarkHoldTriggered=false;
- clearTimeout(cfMarkHoldTimer);
- cfMarkHoldTimer=setTimeout(()=>{cfMarkHoldTriggered=true;cfToggleTransactionMark(id)},550);
-}
-function cfCancelMarkHold(){clearTimeout(cfMarkHoldTimer);cfMarkHoldTimer=null}
-function cfTransactionNameClick(event,id){
- if(cfMarkHoldTriggered){event.preventDefault();event.stopPropagation();cfMarkHoldTriggered=false;return}
- editCashFlowTransaction(id);
-}
-function cfToggleTransactionMark(id){
- const data=cfLoad(),space=data[cfScope],transaction=(space.transactions||[]).find(t=>String(t.id)===String(id));
- if(!transaction)return;
- transaction.marked=!transaction.marked;
- if(cfSave(data)){renderCashFlowHistory();lifeToast(transaction.marked?"Transaction marked":"Mark removed")}
-}
 function cfTransactionRow(t){
   const type=t.type==="income"?"income":"expense";
   const sign=type==="income"?"+":"−";
-  const id=JSON.stringify(String(t.id));
-  return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+(t.marked?' cf-transaction-marked':'')+'" onpointerdown="cfStartMarkHold(event,'+id+')" onpointerup="cfCancelMarkHold()" onpointerleave="cfCancelMarkHold()" onpointercancel="cfCancelMarkHold()" onclick="cfTransactionNameClick(event,'+id+')" aria-label="'+cfEscape(t.title)+'; hold to mark">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+
+  return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+'" onclick="editCashFlowTransaction(\\''+t.id+'\\')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
