@@ -1152,6 +1152,14 @@ body:not(.light) .life-calendar-day.selected{
   .bottom-nav{box-sizing:border-box}
 }
 
+
+/* Keep active bottom navigation state text/icon-only; remove highlight pill. */
+.bottom-nav button.active,
+body:has(#profileScreen.active) .bottom-nav button.active{
+  background:transparent!important;
+  box-shadow:none!important;
+  color:var(--accent);
+}
 </style>
 </head>
 
