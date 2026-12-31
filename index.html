@@ -886,15 +886,35 @@ button:focus-visible,a:focus-visible{
   outline-offset:3px;
 }
 
-.cf-category-field-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.cf-category-field-heading label{margin:0!important}.cf-manage-link{padding:3px 0;border:0;background:transparent;color:var(--accent);font-size:12px;font-weight:650}.cf-category-type-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:13px}.cf-category-type-tabs button{min-height:40px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text)}.cf-category-type-tabs button.active{border-color:var(--accent);color:var(--accent)}.cf-category-manage-list{display:grid;gap:7px;max-height:45vh;overflow-y:auto}.cf-category-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;border:1px solid var(--border);border-radius:11px;background:var(--bg);font-size:13px}.cf-category-manage-row>span{min-width:0;overflow-wrap:anywhere}.cf-category-manage-row>div{display:flex;gap:6px;flex:0 0 auto}.cf-category-manage-row button{min-height:34px;padding:6px 9px;font-size:12px}.cf-category-default{color:var(--muted)}.cf-category-default small{font-size:11px;color:var(--muted)}\n.cf-history-footer{
-  margin-top:20px;
-  padding-top:18px;
-  border-top:1px solid var(--border);
+.cf-category-field-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.cf-category-field-heading label{margin:0!important}.cf-manage-link{padding:3px 0;border:0;background:transparent;color:var(--accent);font-size:12px;font-weight:650}.cf-category-type-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:13px}.cf-category-type-tabs button{min-height:40px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text)}.cf-category-type-tabs button.active{border-color:var(--accent);color:var(--accent)}.cf-category-manage-list{display:grid;gap:7px;max-height:45vh;overflow-y:auto}.cf-category-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;border:1px solid var(--border);border-radius:11px;background:var(--bg);font-size:13px}.cf-category-manage-row>span{min-width:0;overflow-wrap:anywhere}.cf-category-manage-row>div{display:flex;gap:6px;flex:0 0 auto}.cf-category-manage-row button{min-height:34px;padding:6px 9px;font-size:12px}.cf-category-default{color:var(--muted)}.cf-category-default small{font-size:11px;color:var(--muted)}\n.cf-transactions-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
 }
-.cf-all-transactions-button{
-  display:block;
-  width:100%;
-  margin:0!important;
+.cf-history-icon-button{
+  width:40px;
+  height:40px;
+  padding:0;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:0;
+  background:transparent;
+  color:var(--text);
+  border-radius:10px;
+  cursor:pointer;
+}
+.cf-history-icon-button svg{
+  width:21px;
+  height:21px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.cf-history-icon-button:active{
+  transform:scale(.92);
 }
 #cashFlowHistoryScreen .cashflow-container{padding-bottom:35px}
 </style>
@@ -1135,11 +1155,17 @@ button:focus-visible,a:focus-visible{
       <button data-cf-tab="reports" onclick="setCashFlowTab('reports')">Reports</button>
     </div>
     <div id="cfTransactionsPanel" class="cashflow-panel cf-tab-panel">
-      <div class="section-heading"><h2>Transactions</h2><span class="small" id="cfTransactionCount">0 records</span></div>
-      <div id="cfTransactionList" class="cashflow-list"></div>
-      <div class="cf-history-footer">
-        <button type="button" class="secondary full cf-all-transactions-button" onclick="openCashFlowHistory()">All Transactions</button>
+      <div class="section-heading cf-transactions-heading">
+        <h2>Transactions</h2>
+        <button type="button" class="cf-history-icon-button" onclick="openCashFlowHistory()" aria-label="View all transactions" title="View all transactions">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+        </button>
       </div>
+      <div id="cfTransactionList" class="cashflow-list"></div>
     </div>
     <div id="cfAccountsPanel" class="cashflow-panel cf-tab-panel hidden">
       <div class="section-heading"><h2>Accounts</h2><button class="secondary" onclick="addCashFlowAccount()">＋ Add account</button></div>
