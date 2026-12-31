@@ -432,7 +432,7 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .cashflow-legend b{color:var(--text)}
 .cf-dot{width:8px;height:8px;border-radius:50%;display:inline-block}.cf-dot.income{background:#32bd8a}.cf-dot.expense{background:#e87979}
 
-.cashflow-net-panel{width:calc(100% - 24px);box-sizing:border-box;margin:0 auto 18px;padding:20px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--surface-shadow)}
+.cashflow-net-panel{width:100%;box-sizing:border-box;margin:0 0 13px;padding:20px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--surface-shadow)}
 .cashflow-net-panel .section-heading{align-items:center}
 .cashflow-net-panel #cfNetFlow{margin:7px 0 3px;font-size:clamp(27px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
 .cashflow-net-panel select{width:auto;max-width:48%;padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text)}
@@ -451,7 +451,7 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .cashflow-trend-detail strong{font-size:13px}
 .cashflow-chart-point{cursor:pointer;outline:none}
 .cashflow-chart-point:focus-visible{stroke:var(--text);stroke-width:2}
-@media(max-width:380px){.cashflow-net-panel{width:calc(100% - 20px);padding:15px}.cashflow-chart-legend{gap:9px}}
+@media(max-width:380px){.cashflow-net-panel{padding:15px}.cashflow-chart-legend{gap:9px}}
 .cashflow-tabs{display:flex;gap:5px;overflow-x:auto;margin:0 0 12px;padding:3px 0;scrollbar-width:none}
 .cashflow-tabs button{flex:1;min-width:max-content;padding:11px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
 .cashflow-tabs button.active{background:var(--panel2);border-color:var(--border);color:var(--accent)}
