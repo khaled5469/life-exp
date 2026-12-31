@@ -476,6 +476,20 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 @media(max-width:380px){.debt-form-grid{grid-template-columns:1fr}}
 .cashflow-net-panel{width:100%;box-sizing:border-box;margin:0 0 13px;padding:20px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--surface-shadow)}
 .cashflow-net-panel .section-heading{align-items:center}
+.cf-net-mode-toggle{display:inline-flex;align-items:center;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-align:left;cursor:pointer}
+.cf-net-mode-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.cashflow-net-panel.cf-small-mode{padding:11px 15px;margin-bottom:10px}
+.cashflow-net-panel.cf-small-mode .section-heading{align-items:center}
+.cashflow-net-panel.cf-small-mode .section-heading>div{display:block;min-width:0}
+.cashflow-net-panel.cf-small-mode #cfNetFlow,
+.cashflow-net-panel.cf-small-mode #cfNetFlowPeriod,
+.cashflow-net-panel.cf-small-mode #cfPeriod,
+.cashflow-net-panel.cf-small-mode .cashflow-period-totals,
+.cashflow-net-panel.cf-small-mode .cashflow-chart-legend,
+.cashflow-net-panel.cf-small-mode #cfTrendDetail{display:none!important}
+.cashflow-net-panel.cf-small-mode #cfTrendChart{height:62px;margin-top:5px}
+.cashflow-net-panel.cf-small-mode #cfTrendChart svg{height:62px;max-height:62px}
+.cashflow-net-panel.cf-small-mode #cfTrendChart .cashflow-empty{display:none}
 .cashflow-net-panel #cfNetFlow{margin:7px 0 3px;font-size:clamp(27px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
 .cashflow-net-panel select{width:auto;max-width:48%;padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text)}
 .cashflow-period-totals{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 16px}
@@ -1506,7 +1520,7 @@ body{
     <div class="cashflow-panel cashflow-net-panel">
       <div class="section-heading">
         <div>
-          <span class="small">NET CASH FLOW</span>
+          <button type="button" class="cf-net-mode-toggle" id="cfNetModeToggle" onclick="cfToggleNetFlowMode()" aria-label="Switch Net Cash Flow panel size" title="Switch panel size">NET CASH FLOW</button>
           <h2 id="cfNetFlow">RM 0.00</h2>
           <small id="cfNetFlowPeriod">This month</small>
         </div>
@@ -1732,7 +1746,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026171</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026172</div>
   </div>
 </div>
 </section>
@@ -2143,6 +2157,39 @@ function toggleCashFlowSeries(key){
  });
  cfRenderTrendChart(cfTrendBuckets);
 }
+let cfNetFlowMode="big";
+function cfApplyNetFlowMode(){
+ const panel=document.querySelector(".cashflow-net-panel");
+ if(!panel)return;
+ try{cfNetFlowMode=localStorage.getItem("lifeExpCashFlowPanelMode")==="small"?"small":"big"}catch(e){cfNetFlowMode="big"}
+ panel.classList.toggle("cf-small-mode",cfNetFlowMode==="small");
+ const toggle=document.getElementById("cfNetModeToggle");
+ if(toggle){toggle.setAttribute("aria-pressed",String(cfNetFlowMode==="small"));toggle.setAttribute("aria-label",cfNetFlowMode==="small"?"Switch to big Net Cash Flow mode":"Switch to small Net Cash Flow mode");toggle.title=cfNetFlowMode==="small"?"Switch to big mode":"Switch to small mode"}
+}
+function cfToggleNetFlowMode(){
+ const panel=document.querySelector(".cashflow-net-panel");
+ if(!panel)return;
+ cfNetFlowMode=panel.classList.contains("cf-small-mode")?"big":"small";
+ try{localStorage.setItem("lifeExpCashFlowPanelMode",cfNetFlowMode)}catch(e){}
+ panel.classList.toggle("cf-small-mode",cfNetFlowMode==="small");
+ const toggle=document.getElementById("cfNetModeToggle");
+ if(toggle){toggle.setAttribute("aria-pressed",String(cfNetFlowMode==="small"));toggle.setAttribute("aria-label",cfNetFlowMode==="small"?"Switch to big Net Cash Flow mode":"Switch to small Net Cash Flow mode");toggle.title=cfNetFlowMode==="small"?"Switch to big mode":"Switch to small mode"}
+ if(cfNetFlowMode==="small")cfRenderSmallNetChart(cfTrendBuckets);
+ else cfRenderTrendChart(cfTrendBuckets);
+}
+function cfRenderSmallNetChart(buckets){
+ const container=document.getElementById("cfTrendChart");
+ if(!container)return;
+ if(!buckets||!buckets.length){container.innerHTML="";return}
+ const width=640,height=62,pad=5,values=buckets.map(b=>Number(b.net)||0);
+ let min=Math.min(...values),max=Math.max(...values);
+ if(min===max){min-=1;max+=1}
+ const range=max-min||1;
+ const x=i=>buckets.length===1?width/2:pad+i/(buckets.length-1)*(width-pad*2);
+ const y=v=>height-pad-(v-min)/range*(height-pad*2);
+ const path=values.map((v,i)=>(i?"L":"M")+x(i)+" "+y(v)).join(" ");
+ container.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Simplified net cash flow trend"><path d="'+path+'" fill="none" stroke="#7298ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
 function cfRenderTrendChart(buckets){
  const container=document.getElementById("cfTrendChart");
  if(!container)return;
@@ -2190,6 +2237,7 @@ function cfRenderTrendChart(buckets){
  });
  svg+="</svg>";
  container.innerHTML=svg;
+ if(cfNetFlowMode==="small"){cfRenderSmallNetChart(buckets);return}
  cfShowTrendPoint(buckets.length-1);
 }
 function renderCashFlow(){
@@ -2216,6 +2264,7 @@ function renderCashFlow(){
  set("cfPeriodIncome",cfMoney(periodIncome));
  set("cfPeriodExpense",cfMoney(periodExpense));
  set("cfNetFlow",cfMoney(net));
+  cfApplyNetFlowMode();
  set("cfNetFlowPeriod",cfPeriodLabel(period));
  const netElement=document.getElementById("cfNetFlow");
  if(netElement)netElement.className=net>=0?"cf-positive":"cf-negative";
