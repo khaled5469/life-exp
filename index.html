@@ -1071,6 +1071,48 @@ body:not(.light) .life-calendar-day.selected{
   color:#ffffff!important;
 }
 
+
+/* DATE FIELD / CALENDAR BUTTON — prevent the date text being covered */
+.life-date-wrap{
+  position:relative;
+  display:block;
+  width:100%;
+  min-width:0;
+}
+.life-date-wrap>input{
+  display:block;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding-right:62px!important;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:clip;
+  font-variant-numeric:tabular-nums;
+}
+.life-date-wrap>.life-date-button{
+  position:absolute;
+  top:50%;
+  right:5px;
+  transform:translateY(-50%);
+  width:40px;
+  height:40px;
+  min-width:40px;
+  padding:0;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  z-index:1;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--panel2);
+  color:var(--text);
+  line-height:1;
+}
+.life-date-wrap>.life-date-button:active{
+  transform:translateY(-50%) scale(.94);
+}
+
 </style>
 </head>
 
