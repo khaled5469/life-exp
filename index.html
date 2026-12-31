@@ -1801,7 +1801,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026183</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027184</div>
   </div>
 </div>
 </section>
@@ -2110,7 +2110,7 @@ function renderDebts(){
   const original=Math.max(0,Number(d.original||0)),outstanding=Math.max(0,Number(d.outstanding||0)),paid=Math.max(0,original-outstanding),pct=original>0?Math.min(100,paid/original*100):0;
   const isOverdue=outstanding>0&&!!d.dueDate&&d.dueDate<today;
   const due=d.dueDate?"Due "+cfEscape(d.dueDate):"No due date set";
-  return '<div class="debt-item"><div class="debt-item-top"><div style="min-width:0"><div class="debt-item-title">'+cfEscape(d.name)+'</div><div class="debt-item-meta"><span>'+cfEscape(d.lender||"Lender not specified")+'</span><span>'+due+'</span>'+(isOverdue?'<span class="debt-overdue-label">Overdue</span>':'')+'</div></div><div class="debt-item-balance">'+cfMoney(outstanding)+'</div></div><div class="debt-progress"><span style="width:'+pct+'%"></span></div><div class="debt-item-meta"><span>Original '+cfMoney(original)+'</span><span>'+Math.round(pct)+'% repaid</span>'+(Number(d.minimumPayment)>0?'<span>Min. payment '+cfMoney(d.minimumPayment)+'</span>':'')+'</div><div class="debt-actions"><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="recordDebtPayment(this.dataset.debtId)">Record payment</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="openDebtForm(this.dataset.debtId)">Edit</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="deleteDebt(this.dataset.debtId)">Delete</button></div></div>';
+  return '<div class="debt-item"><div class="debt-item-top"><div style="min-width:0"><div class="debt-item-title">'+cfEscape(d.name)+'</div><div class="debt-item-meta"><span>'+cfEscape(d.lender||"Lender not specified")+'</span><span>'+due+'</span>'+(isOverdue?'<span class="debt-overdue-label">Overdue '+cfMoney(outstanding)+'</span>':'')+'</div></div><div class="debt-item-balance">'+cfMoney(outstanding)+'</div></div><div class="debt-progress"><span style="width:'+pct+'%"></span></div><div class="debt-item-meta"><span>Original '+cfMoney(original)+'</span><span>'+Math.round(pct)+'% repaid</span>'+(Number(d.minimumPayment)>0?'<span>Min. payment '+cfMoney(d.minimumPayment)+'</span>':'')+'</div><div class="debt-actions"><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="recordDebtPayment(this.dataset.debtId)">Record payment</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="openDebtForm(this.dataset.debtId)">Edit</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="deleteDebt(this.dataset.debtId)">Delete</button></div></div>';
  }).join(""):cfEmpty("No debts added yet. Add a debt to start tracking your repayments.");
 }
 function openDebtForm(id){
