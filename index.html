@@ -378,6 +378,14 @@
       <p id="healthWatchHint" class="small">The watch connects only while running a check. Automatic health sync is not available yet.</p>
       <button id="healthWatchInspect" type="button" class="secondary" onclick="openLifeWearableLab()">Check watch connection</button>
     </div>
+    <div class="panel health-step-card">
+      <div class="section-heading"><div><h2>Steps</h2><p class="small">Daily watch readings</p></div><span aria-hidden="true">👟</span></div>
+      <strong id="healthStepTotal">No steps recorded</strong><p class="small" id="healthStepDetail"></p>
+      <div id="healthStepWeek" class="step-week" aria-label="Steps across this week"></div>
+      <button id="healthStepReview" type="button" class="primary full hidden" onclick="reviewHealthSteps()">Review readings</button>
+      <button type="button" id="healthStepRemove" class="secondary full hidden" onclick="removeHealthStepsDay()">Remove this day's readings</button>
+      <p class="small">Watch steps are stored separately from workouts. Not every hour may be reported.</p>
+    </div>
     <div class="panel health-measurements-card">
       <div class="section-heading">
         <div><h2>My Body Measurements</h2></div>
@@ -549,7 +557,7 @@
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027204</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027205</div>
   </div>
 </div>
 </section>

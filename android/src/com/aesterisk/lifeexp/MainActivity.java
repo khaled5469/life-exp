@@ -84,7 +84,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();
-        if(web!=null)web.evaluateJavascript("if(typeof renderWatchCard==='function')renderWatchCard()",null);
+        if(web!=null)web.evaluateJavascript("if(typeof refreshWearableReturn==='function')refreshWearableReturn();else if(typeof renderWatchCard==='function')renderWatchCard()",null);
     }
     private boolean isLocalAppPage(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
@@ -169,6 +169,9 @@ public final class MainActivity extends Activity {
         private String name, mime;
         private long bytes;
         private boolean picking;
+        @JavascriptInterface public String getStepPreview(){return WearableDiagnosticsActivity.stepPreviewJson();}
+        @JavascriptInterface public boolean clearStepPreview(String token){return WearableDiagnosticsActivity.clearStepPreview(token);}
+        @JavascriptInterface public void discardStepPreview(){WearableDiagnosticsActivity.discardStepPreview();}
         @JavascriptInterface public String getWearableStatus(){
             return WearableDiagnosticsActivity.statusJson();
         }

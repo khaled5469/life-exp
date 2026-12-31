@@ -12,6 +12,7 @@ vm.runInContext(section("function cfValidateBackup(payload)","async function rea
 vm.runInContext(section("/* EVA ACTION CENTER */","/* EVA LOCAL BRIEFING */"),context);
 vm.runInContext(section("function cfTransactionLinked(","function cfAccountStats("),context);
 vm.runInContext(section("/* HEALTH PROGRESS */","function healthDateInputValue("),context);
+vm.runInContext(section("function healthStepValid(","function healthStepPreview("),context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,"..","assets","receipt.js"),"utf8"),context);
 vm.runInContext(section("/* PORTABLE SAVE DATA */","/* LOGIN AND REGISTRATION */"),context);
 const space=()=>({transactions:[],accounts:[],debts:[],budgets:[],categories:{income:[],expense:[]}});
@@ -69,4 +70,11 @@ test("hydration totals filter by exact date and weight change uses exact tenths"
  context.d={water:[{date:"2027-01-01",ml:250},{date:"2027-01-01",ml:500},{date:"2027-01-02",ml:100}]};
  assert.equal(vm.runInContext('healthWaterSum(d,"2027-01-01")',context),750);
  assert.equal(vm.runInContext('healthWeightDelta({kg:91.2},{kg:90.7})',context),-0.5);
+});
+
+test("hourly watch step snapshots survive backup validation and duplicate hours are rejected",()=>{
+ context.payload=sample();const row={source:"ute-watch",date:"2027-01-01",hour:7,steps:100,observedAt:100};context.payload.data.health.steps=[row];
+ const result=vm.runInContext("lifeValidateSaveData(payload)",context);assert.equal(JSON.parse(result.local.health).steps[0].steps,100);
+ context.payload.data.health.steps.push({...row,observedAt:200});assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+ context.payload.data.health.steps=[{...row,hour:24}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
 });

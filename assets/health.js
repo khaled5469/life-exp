@@ -8,8 +8,8 @@ function lifeValidDate(value){
 function healthDiaryLoad(){
  try{
   const raw=JSON.parse(storageGet(HEALTH_DIARY_KEY)||"{}"),data=raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{},entries=Array.isArray(data.entries)?data.entries:[];
-  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[]};
- }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[]}}
+  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[],steps:healthStepMerge([],Array.isArray(data.steps)?data.steps:[])};
+ }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[],steps:[]}}
 }
 function healthDiarySave(data){
  if(!storageSet(HEALTH_DIARY_KEY,JSON.stringify(data))){lifeToast("Could not save your diary. Check device storage.");return false}
@@ -36,6 +36,7 @@ function renderHealthDiary(){
  document.getElementById("healthDiaryList").innerHTML=items.length?items.map(e=>'<button type="button" class="health-diary-entry" data-entry-id="'+lifeEscape(e.id)+'" onclick="openHealthMealForm(this.dataset.entryId)"><span><strong>'+lifeEscape(e.food)+'</strong><small>'+lifeEscape(e.meal||"Other")+'</small></span><strong>'+kcal(e.kcal)+'</strong></button>').join(""):'<div class="calendar-empty">No meals recorded for this date.</div>';
  renderHealthPlanning(diary);
  renderWatchCard();
+ renderStepTracker(diary);
 }
 function openHealthMealForm(id=null,planId=null){
  const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;
@@ -110,7 +111,7 @@ function renderHealthPlanning(diary=healthDiaryLoad()){
  const host=document.getElementById("healthWeekStrip");if(!host)return;
  const summary=healthDailySummary(diary,healthDiaryDay),week=healthWeekDays(healthDiaryDay),fmt=n=>Math.round(n).toLocaleString("en-MY");
  host.innerHTML=week.map(day=>{
-  const d=new Date(day+"T12:00:00Z"),label=d.toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"}),activity=diary.plans.some(e=>e.date===day)||diary.workouts.some(e=>e.date===day)||diary.entries.some(e=>e.date===day)||diary.water.some(e=>e.date===day)||diary.weights.some(e=>e.date===day);
+  const d=new Date(day+"T12:00:00Z"),label=d.toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"}),activity=diary.plans.some(e=>e.date===day)||diary.workouts.some(e=>e.date===day)||diary.entries.some(e=>e.date===day)||diary.water.some(e=>e.date===day)||diary.weights.some(e=>e.date===day)||diary.steps.some(e=>e.date===day);
   return '<button type="button" class="health-week-day '+(day===healthDiaryDay?"active":"")+'" aria-pressed="'+(day===healthDiaryDay)+'" data-day="'+day+'" onclick="healthSelectDay(this.dataset.day)" aria-label="'+plannerDateText(day)+'"><span>'+label+'</span><strong>'+d.getUTCDate()+'</strong><i class="'+(activity?"has-activity":"")+'"></i></button>';
  }).join("");
  document.getElementById("healthDateCaption").textContent=healthDiaryDay===lifeDateToday()?"Today":plannerDateText(healthDiaryDay);
@@ -208,6 +209,67 @@ function logHealthPlan(id){
  const diary=healthDiaryLoad(),plan=diary.plans.find(e=>e.id===String(id));if(!plan)return;
  if(healthPlanIsLogged(plan,diary))openHealthMealForm(plan.loggedEntryId);
  else openHealthMealForm(null,plan.id);
+}
+/* Watch step snapshots: one UTE watch, deduplicated by local date and hour. */
+function healthStepValid(r){
+ return !!r&&r.source==="ute-watch"&&lifeValidDate(r.date)&&Number.isInteger(r.hour)&&r.hour>=0&&r.hour<=23&&Number.isInteger(r.steps)&&r.steps>=0&&r.steps<=65535&&Number.isSafeInteger(r.observedAt)&&r.observedAt>0&&r.observedAt<=8640000000000000;
+}
+function healthStepKey(r){return r.date+":"+String(r.hour).padStart(2,"0")}
+function healthStepMerge(existing,incoming){
+ const byHour=new Map();
+ for(const r of [...existing,...incoming]){
+  if(!healthStepValid(r))continue;
+  const k=healthStepKey(r),old=byHour.get(k);
+  if(!old||r.observedAt>=old.observedAt)byHour.set(k,{source:"ute-watch",date:r.date,hour:r.hour,steps:r.steps,observedAt:r.observedAt});
+ }
+ return [...byHour.values()].sort((a,b)=>healthStepKey(a).localeCompare(healthStepKey(b)));
+}
+function healthStepDaily(rows,date){
+ const hours=rows.filter(r=>r.date===date);
+ return {count:hours.length,total:hours.reduce((a,r)=>a+r.steps,0),last:hours.reduce((a,r)=>Math.max(a,r.observedAt),0)};
+}
+function healthStepPreview(){
+ if(storageGet(KEY_LOGIN)!=="true")return null;
+ try{
+  const raw=window.LifeExpAndroid?.getStepPreview?.();if(!raw)return null;
+  const p=JSON.parse(raw);
+  if(typeof p.token!=="string"||!/^[-a-f0-9]{36}$/i.test(p.token)||!Array.isArray(p.records)||!p.records.length||p.records.length>2400||!p.records.every(healthStepValid)||p.records.some(r=>r.date>lifeDateToday())||new Set(p.records.map(healthStepKey)).size!==p.records.length)return null;
+  return p;
+ }catch(e){return null}
+}
+function renderStepTracker(diary=healthDiaryLoad()){
+ const host=document.getElementById("healthStepTotal");if(!host)return;
+ const d=healthStepDaily(diary.steps||[],healthDiaryDay),fmt=n=>n.toLocaleString("en-MY"),dates=healthWeekDays(healthDiaryDay);
+ host.textContent=d.count?fmt(d.total)+" steps":"No steps recorded";
+ document.getElementById("healthStepDetail").textContent=d.count?d.count+" reported hours · UTE watch · last saved reading "+new Date(d.last).toLocaleDateString("en-MY"):"Import a step reading from your watch. Missing hours are not treated as zero.";
+ const days=dates.map(date=>({...healthStepDaily(diary.steps||[],date),date})),max=Math.max(1,...days.map(x=>x.total));
+ document.getElementById("healthStepWeek").innerHTML=days.map(x=>'<button type="button" class="step-day '+(x.date===healthDiaryDay?"active":"")+'" data-day="'+x.date+'" onclick="healthSelectDay(this.dataset.day)" aria-label="'+x.date+": "+(x.count?fmt(x.total)+" received steps":"no reading")+'"><span>'+new Date(x.date+"T12:00:00Z").toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"})+'</span><div class="step-bar"><i style="height:'+(x.count?Math.max(4,Math.round(100*x.total/max)):0)+'%"></i></div><small>'+ (x.count?fmt(x.total):"—")+'</small></button>').join("");
+ const preview=healthStepPreview();
+ document.getElementById("healthStepReview").classList.toggle("hidden",!preview);
+ document.getElementById("healthStepReview").textContent=preview?"Review "+preview.records.length+" received hours":"Review readings";
+ document.getElementById("healthStepRemove").classList.toggle("hidden",!d.count);
+}
+function refreshWearableReturn(){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ renderWatchCard();renderStepTracker();
+ if(healthStepPreview()&&activeScreenId==="healthScreen")setHealthTab("overview");
+}
+async function reviewHealthSteps(){
+ const p=healthStepPreview();if(!p)return lifeToast("No new step readings to review.");
+ const days=[...new Set(p.records.map(r=>r.date))].sort().reverse(),detail=days.map(date=>{const d=healthStepDaily(p.records,date);return date+": "+d.total.toLocaleString("en-MY")+" steps ("+d.count+" hours)"}).join("\n");
+ if(!await lifeConfirm("Save these watch readings locally? Matching date/hour readings are replaced only by newer readings, never added twice. Unreported hours stay unchanged. Use this tracker with one watch.\n\n"+detail,"Save watch steps?"))return;
+ const current=healthStepPreview();if(!current||current.token!==p.token)return lifeToast("The step preview changed. Review again.");
+ const diary=healthDiaryLoad();diary.steps=healthStepMerge(diary.steps,p.records);
+ if(healthDiarySave(diary)){
+  try{window.LifeExpAndroid?.clearStepPreview?.(p.token)}catch(e){}
+  healthDiaryDay=days[0];renderHealthDiary();setHealthTab("overview");lifeToast("Watch step readings saved. No duplicate counting.");
+ }
+}
+async function removeHealthStepsDay(){
+ const date=healthDiaryDay;
+ if(!await lifeConfirm("Remove saved watch steps for "+plannerDateText(date)+"? Other health records stay unchanged.","Remove step readings?"))return;
+ const diary=healthDiaryLoad();diary.steps=diary.steps.filter(r=>r.date!==date);
+ if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Step readings removed.")}
 }
 function watchCardModel(nativeStatus,available){
  if(!available)return {status:"APK only",name:"Wearable connection",check:"Not available in browser",hint:"Install the Android APK to check your watch. No health data is synced.",time:"",tone:"neutral"};

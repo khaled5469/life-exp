@@ -51,6 +51,27 @@ public final class WearableDiagnosticsActivity extends Activity {
     // Android system-wide Bluetooth connections are NOT LIFE EXP connections.
     private static String linkState="disconnected", lastDevice="", lastOutcome="none";
     private static long lastChecked=0;
+    private static String pendingStepPreview="",pendingToken="";
+    static synchronized String stepPreviewJson(){return pendingStepPreview;}
+    static synchronized boolean clearStepPreview(String token){
+        if(token==null||!token.equals(pendingToken))return false;
+        pendingStepPreview="";pendingToken="";return true;
+    }
+    static synchronized void discardStepPreview(){pendingStepPreview="";pendingToken="";}
+    private static synchronized boolean publishStepPreview(LegacyStepProbe probe){
+        if(probe==null||!probe.reviewable())return false;
+        try{
+            org.json.JSONArray rows=new org.json.JSONArray();long observed=System.currentTimeMillis();
+            for(Map.Entry<String,Integer> item:probe.records().entrySet()){
+                String key=item.getKey();org.json.JSONObject row=new org.json.JSONObject();
+                row.put("date",key.substring(0,10));row.put("hour",Integer.parseInt(key.substring(11)));
+                row.put("steps",item.getValue());row.put("observedAt",observed);row.put("source","ute-watch");rows.put(row);
+            }
+            String token=UUID.randomUUID().toString();
+            org.json.JSONObject payload=new org.json.JSONObject();payload.put("token",token);payload.put("records",rows);
+            pendingToken=token;pendingStepPreview=payload.toString();return true;
+        }catch(org.json.JSONException|IllegalArgumentException e){return false;}
+    }
     static synchronized String statusJson(){
         org.json.JSONObject o=new org.json.JSONObject();
         try{
@@ -77,7 +98,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private CheckBox showOther;
     private TextView status, report;
     private LinearLayout results;
-    private Button scanButton, stopButton, copyButton, capabilityButton, stepButton;
+    private Button scanButton, stopButton, copyButton, capabilityButton, stepButton, reviewButton;
     private Candidate selectedCandidate;
     private boolean capabilityMode,stepMode,legacyVerified;
     private int stepPhase;
@@ -109,7 +130,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         Button back = button("‹ Back to LIFE EXP");back.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){finish();}});root.addView(back);
         TextView title = label("Wearable lab",26,FG);root.addView(title);
         root.addView(label("EXPERIMENTAL · USER-INITIATED",12,MUTED));
-        root.addView(label("Identify Bluetooth services exposed by your own watch. An optional UTE capability check reads only hardware feature flags. A separate opt-in step query previews received step history without saving it. No watch settings, firmware or pairing changes. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
+        root.addView(label("Identify Bluetooth services exposed by your own watch. An optional UTE capability check reads only hardware feature flags. A separate opt-in step query previews received step history; you can then review and save it locally. No watch settings, firmware or pairing changes. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
         showOther = new CheckBox(this);showOther.setText("Show other named nearby devices");showOther.setTextColor(FG);showOther.setChecked(false);root.addView(showOther);
         scanButton = button("Find Aolon / GT6 watch"); scanButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){requestAndScan();}});root.addView(scanButton);
         stopButton = button("Stop check");stopButton.setEnabled(false);stopButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){cancelCheck("Check stopped.");}});root.addView(stopButton);
@@ -118,6 +139,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         report = label("",13,FG);report.setTextIsSelectable(true);root.addView(report);
         capabilityButton=button("Read UTE capabilities");capabilityButton.setEnabled(false);capabilityButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmCapabilityRead();}});root.addView(capabilityButton);
         stepButton=button("Test legacy step reading");stepButton.setEnabled(false);stepButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmStepProbe();}});root.addView(stepButton);
+        reviewButton=button("Review and save steps in Health");reviewButton.setEnabled(false);reviewButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){finish();}});root.addView(reviewButton);
         copyButton = button("Copy service report");copyButton.setEnabled(false);copyButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){copyReport();}});root.addView(copyButton);
         setContentView(scroll);
     }
@@ -127,7 +149,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextColor(FG);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PANEL));b.setMinHeight(dp(48));return b;}
     @Override protected void onStart(){super.onStart();foreground=true;}
-    @Override protected void onStop(){foreground=false;cancelCheck("Check stopped when leaving the screen.");candidates.clear();results.removeAllViews();selectedCandidate=null;legacyVerified=false;capabilityButton.setEnabled(false);stepButton.setEnabled(false);super.onStop();}
+    @Override protected void onStop(){foreground=false;cancelCheck("Check stopped when leaving the screen.");candidates.clear();results.removeAllViews();selectedCandidate=null;legacyVerified=false;capabilityButton.setEnabled(false);stepButton.setEnabled(false);reviewButton.setEnabled(false);super.onStop();}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);stopScan();closeGatt();super.onDestroy();}
     private boolean has(String permission){return checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED;}
     private boolean hasNearby(){
@@ -231,7 +253,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private void connect(Candidate c,boolean readCapabilities){connect(c,readCapabilities,false);}
     private void connect(Candidate c,boolean readCapabilities,boolean readSteps){
         if(!foreground||!hasNearby()||(readSteps&&(!legacyVerified||c!=selectedCandidate)))return;
-        closeGatt();stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
+        closeGatt();if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
         if(!readCapabilities){legacyVerified=false;discoveryReport="";reportText="";report.setText("");copyButton.setEnabled(false);selectedCandidate=c;}
         status.setText((readSteps?"Rechecking legacy step capability on ":readCapabilities?"Checking UTE hardware capabilities on ":"Discovering services on ")+c.name+"…");scanButton.setEnabled(false);stopButton.setEnabled(true);
         try{
@@ -378,10 +400,12 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private void finishStepProbe(String reason){
         LegacyStepProbe result=stepProbe;
+        boolean reviewReady=reason.startsWith("Received short B2 response")&&publishStepPreview(result);
+        reviewButton.setEnabled(reviewReady);
         reportText=reportText.split("\\n\\nLegacy step query",2)[0]+"\n\n"+(result==null?"Legacy step query · no results":result.summary())+"\nResult: "+reason;
         report.setText(reportText);copyButton.setEnabled(true);
         recordOutcome(selectedName,result!=null&&result.count()>0?"steps-preview":"steps-empty");
-        closeGatt();capabilityMode=false;status.setText("Disconnected · "+reason);scanButton.setEnabled(true);stopButton.setEnabled(false);
+        closeGatt();capabilityMode=false;status.setText(reviewReady?"Disconnected · Steps ready to review and save in Health.":"Disconnected · "+reason);scanButton.setEnabled(true);stopButton.setEnabled(false);
         capabilityButton.setEnabled(selectedCandidate!=null);stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);
     }
     private static String standardLabel(String uuid){

@@ -37,6 +37,8 @@ final class LegacyStepProbe {
         return false;
     }
     int count(){return hours.size();}
+    boolean reviewable(){return !hours.isEmpty()&&conflicts==0&&malformed==0&&(shortReply.equals("B2 FD")||shortReply.startsWith("B2 FD "));}
+    Map<String,Integer> records(){return new LinkedHashMap<>(hours);}
     String summary(){
         Map<String,Long> totals=new TreeMap<>();
         Map<String,Integer> dayCounts=new TreeMap<>();

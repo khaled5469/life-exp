@@ -12,6 +12,6 @@ public final class LegacyStepProbeTest {
     check(!p.accept(data(0xB2,13,1,8,3)));check(!p.accept(data(0xB2,1,2,8,50)));check(!p.accept(data(0xB2,1,1,24,50)));
     check(p.count()==2);check(p.accept(new byte[]{(byte)0xB2,(byte)0xFD}));
     String result=p.summary();check(result.contains("1800 received steps (2 hours)"));check(result.contains("Conflicting duplicates: 1"));check(result.contains("Ignored duplicate hours: 2"));check(result.contains("Rejected B2 records: 3"));check(result.contains("Short B2 reply: B2 FD"));
-    check(result.contains("No steps saved or uploaded."));System.out.println("PASS: Java legacy step probe fixture");
+    check(!p.reviewable());LegacyStepProbe clean=new LegacyStepProbe(LocalDate.of(2027,1,1));clean.accept(data(0xB2,1,1,8,100));check(!clean.reviewable());clean.accept(new byte[]{(byte)0xB2,(byte)0xFD,0x18});check(clean.reviewable());check(clean.records().size()==1);check(result.contains("No steps saved or uploaded."));System.out.println("PASS: Java legacy step probe fixture");
   }
 }
