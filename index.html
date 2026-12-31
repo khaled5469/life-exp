@@ -655,6 +655,27 @@ input,textarea{min-width:0}
 .life-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.life-calendar-head strong{flex:1;text-align:center}
 .life-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.life-calendar-day,.life-calendar-weekday{min-width:0;min-height:39px;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:13px}.life-calendar-weekday{color:var(--muted);font-size:11px}
 .life-calendar-day{border:1px solid transparent;background:var(--panel2);color:var(--text)}.life-calendar-day.selected{background:var(--accent);color:#092027;font-weight:bold}.life-calendar-day.today{border-color:var(--accent)}.life-calendar-day.empty{background:transparent;border:0}
+
+/* Unified calendar refresh */
+.life-date-wrap{min-width:0}.life-date-wrap input{padding-right:52px!important;cursor:pointer}
+.life-date-button{display:grid;place-items:center;font-size:0}
+.life-date-button:before{content:"";width:16px;height:15px;border:1.7px solid currentColor;border-radius:3px;background:linear-gradient(to bottom,transparent 0 4px,var(--accent) 4px 6px,transparent 6px)}
+.life-dialog:has(.life-calendar-grid){width:min(calc(100% - 28px),420px);padding:20px}
+.life-calendar-head{gap:12px;margin-bottom:16px}.life-calendar-head button{width:42px;min-width:42px;height:42px;padding:0;font-size:24px}.life-calendar-head strong{font-size:16px;font-weight:700}
+.life-calendar-grid{gap:5px}.life-calendar-day,.life-calendar-weekday{min-height:clamp(36px,9vw,44px);border-radius:12px;font-size:14px}.life-calendar-weekday{min-height:28px;font-weight:700}
+.life-calendar-day{background:var(--panel2);font-weight:550}.life-calendar-day.selected{background:var(--accent);border-color:var(--accent);color:#fff!important;font-weight:750}.life-calendar-day.today:not(.selected){border-color:var(--accent);color:var(--accent);font-weight:750}
+.life-calendar-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px}.life-calendar-actions button{min-height:42px;padding:9px 14px}
+#calendarScreen .container{max-width:760px}.calendar-month-card{padding:16px;background:var(--panel);border:1px solid var(--border);border-radius:18px}
+.calendar-month-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}.calendar-month-head strong{font-size:18px}.calendar-month-head button{width:42px;height:42px;padding:0;font-size:24px}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.calendar-weekday,.calendar-cell{display:flex;align-items:center;justify-content:center;min-width:0}.calendar-weekday{min-height:30px;color:var(--muted);font-size:11px;font-weight:700}
+.calendar-cell{flex-direction:column;gap:4px;min-height:48px;border:1px solid transparent;border-radius:12px;background:var(--panel2);color:var(--text);font-size:14px}.calendar-cell.muted{background:transparent;color:var(--muted);opacity:.4}.calendar-cell.today{border-color:var(--accent)}.calendar-cell.selected{background:var(--accent);color:#fff!important;font-weight:750}
+.calendar-dots{display:flex;gap:3px;min-height:4px}.calendar-dots i{width:4px;height:4px;border-radius:50%;background:currentColor}
+.calendar-day-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 12px}
+.calendar-event{display:flex;align-items:flex-start;gap:12px;padding:14px;margin-bottom:9px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}.calendar-event-mark{width:4px;align-self:stretch;min-height:36px;border-radius:8px;background:var(--accent)}
+.calendar-event-copy{flex:1;min-width:0}.calendar-event-copy strong{display:block;overflow-wrap:anywhere}.calendar-event-copy small{display:block;margin-top:4px;color:var(--muted)}
+.calendar-event-actions{display:flex;gap:5px}.calendar-event-actions button{min-width:36px;min-height:36px;padding:5px;border-radius:9px}.calendar-empty{padding:22px 12px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:14px}
+@media(max-width:380px){.calendar-month-card{padding:12px}.calendar-cell{min-height:43px}.life-dialog:has(.life-calendar-grid){padding:16px}}
+
 @media(max-width:380px){.life-dialog{padding:16px}.life-dialog-actions{gap:8px}.life-select-button{padding:10px}}
 
 
@@ -1353,11 +1374,24 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
   <div class="card-grid">
     <button type="button" class="dashboard-card" onclick="openFinanceTab()"><div class="card-icon">💰</div><h3>Finance</h3><p>Manage your money, expenses and financial goals.</p></button>
     <button type="button" class="dashboard-card" onclick="openHealthTab()"><div class="card-icon">❤️</div><h3>Health</h3><p>Track your calories, weight and physical progress.</p></button>
+    <button type="button" class="dashboard-card" onclick="openCalendarTab()"><div class="card-icon">🗓️</div><h3>Calendar</h3><p>Plan your days, save events and keep track of what matters.</p></button>
   </div>
   <p class="small" style="text-align:center;margin-top:35px">LIFE EXP · LEVEL UP YOUR REAL LIFE</p>
 </div>
 </section>
 
+<!-- CALENDAR SCREEN -->
+<section id="calendarScreen" class="screen">
+ <div class="container">
+  <div class="topbar"><h1 style="margin:0">Calendar</h1></div>
+  <div class="calendar-month-card">
+   <div class="calendar-month-head"><button type="button" class="secondary" onclick="shiftMainCalendar(-1)" aria-label="Previous month">‹</button><strong id="mainCalendarMonth"></strong><button type="button" class="secondary" onclick="shiftMainCalendar(1)" aria-label="Next month">›</button></div>
+   <div id="mainCalendarGrid" class="calendar-grid"></div>
+  </div>
+  <div class="calendar-day-heading"><div><p class="small" style="margin:0 0 4px">YOUR SCHEDULE</p><h2 id="calendarSelectedLabel" style="margin:0">Today</h2></div><button type="button" class="primary" onclick="openCalendarEventForm()">＋ Add event</button></div>
+  <div id="calendarEventList"></div>
+ </div>
+</section>
 <!-- FINANCE SCREEN -->
 <section id="financeScreen" class="screen">
   <div class="container" style="max-width:760px">
@@ -1893,6 +1927,36 @@ function cfGetCategories(type,space=cfSpace()){const defaults=CF_CATEGORIES[type
 function cfCategoryLabel(value){return value==null||value===""?"Uncategorized":String(value)}
 function cfMoney(value){return "RM "+Number(value||0).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function cfDate(value){return new Date(value+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short",year:"numeric"})}
+
+/* Main calendar and locally saved events */
+const LIFE_CALENDAR_KEY="life_exp_calendar_events";
+let mainCalendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),mainCalendarSelected=lifeDateToday();
+function calendarLoadEvents(){try{const a=JSON.parse(storageGet(LIFE_CALENDAR_KEY)||"[]");return Array.isArray(a)?a.filter(e=>e&&e.id&&e.date&&e.title):[]}catch(e){return []}}
+function calendarSaveEvents(a){return storageSet(LIFE_CALENDAR_KEY,JSON.stringify(a))}
+function openCalendarTab(){if(storageGet(KEY_LOGIN)!=="true")return;const d=new Date(mainCalendarSelected+"T12:00:00");mainCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMainCalendar();showScreen("calendarScreen")}
+function shiftMainCalendar(n){mainCalendarMonth=new Date(mainCalendarMonth.getFullYear(),mainCalendarMonth.getMonth()+n,1);renderMainCalendar()}
+function selectMainCalendarDate(v){mainCalendarSelected=v;renderMainCalendar()}
+function renderMainCalendar(){
+ const grid=document.getElementById("mainCalendarGrid");if(!grid)return;
+ const y=mainCalendarMonth.getFullYear(),m=mainCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=lifeDateToday(),events=calendarLoadEvents();
+ document.getElementById("mainCalendarMonth").textContent=mainCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"});
+ const heads=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="calendar-weekday">'+d+'</div>').join("");let cells="";
+ for(let i=0;i<first;i++)cells+='<div class="calendar-cell muted" aria-hidden="true"></div>';
+ for(let d=1;d<=days;d++){const v=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),n=events.filter(e=>e.date===v).length;cells+='<button type="button" class="calendar-cell '+(v===today?"today ":"")+(v===mainCalendarSelected?"selected":"")+'" onclick="selectMainCalendarDate(\''+v+'\')" aria-label="'+v+(n?", "+n+" events":"")+'"><span>'+d+'</span><span class="calendar-dots">'+(n?"<i></i>".repeat(Math.min(n,3)):"")+'</span></button>'}
+ grid.innerHTML=heads+cells;
+ const dt=new Date(mainCalendarSelected+"T12:00:00");document.getElementById("calendarSelectedLabel").textContent=dt.toLocaleDateString("en-MY",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const list=document.getElementById("calendarEventList"),items=events.filter(e=>e.date===mainCalendarSelected).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+ list.innerHTML=items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions"><button type="button" class="secondary" aria-label="Edit event" onclick="openCalendarEventForm(\''+e.id+'\')">✎</button><button type="button" class="secondary" aria-label="Delete event" onclick="deleteCalendarEvent(\''+e.id+'\')">×</button></div></article>').join(""):'<div class="calendar-empty">Nothing planned for this day yet.</div>';
+}
+async function openCalendarEventForm(eventId=null){
+ const old=eventId?calendarLoadEvents().find(e=>e.id===eventId):null;
+ const v=await lifeAskForm(old?"Edit event":"New event",[{label:"Event title",value:old?.title||"",required:true,placeholder:"e.g. Appointment"},{label:"Date",type:"date",value:old?.date||mainCalendarSelected,required:true},{label:"Time (optional)",type:"time",value:old?.time||""},{label:"Notes (optional)",value:old?.notes||"",placeholder:"Add a note"}],old?"Save changes":"Add event");
+ if(!v)return;const title=v[0].trim();if(!title){lifeToast("Please enter an event title.");return}
+ const a=calendarLoadEvents();if(old){const i=a.findIndex(e=>e.id===old.id);if(i>=0)a[i]={...old,title,date:v[1],time:v[2],notes:v[3]}}else a.push({id:"evt_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7),title,date:v[1],time:v[2],notes:v[3]});
+ if(!calendarSaveEvents(a)){lifeToast("Could not save this event.");return}mainCalendarSelected=v[1];const d=new Date(v[1]+"T12:00:00");mainCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMainCalendar();lifeToast(old?"Event updated":"Event added");
+}
+async function deleteCalendarEvent(id){const a=calendarLoadEvents(),e=a.find(x=>x.id===id);if(!e)return;const ok=await lifeConfirm('Delete "'+e.title+'"?',"Delete event");if(!ok)return;calendarSaveEvents(a.filter(x=>x.id!==id));renderMainCalendar();lifeToast("Event deleted")}
+
 function cfToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 function openCashFlow(){cfTab="transactions";showScreen("cashFlowScreen");renderCashFlow()}
 function setCashFlowScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;document.getElementById("cfPersonalScope").classList.toggle("active",scope==="personal");document.getElementById("cfBusinessScope").classList.toggle("active",scope==="business");renderCashFlow()}
@@ -2925,7 +2989,16 @@ function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")
 function lifeUpgradeControls(root=document){root.querySelectorAll("select").forEach(lifeUpgradeSelect);root.querySelectorAll('input[type="date"]').forEach(lifeUpgradeDate)}
 function lifeDateToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const base=input.value?new Date(input.value+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
-function lifeRenderCalendar(){const input=document.getElementById(lifeCalendarInputId);if(!input)return;const year=lifeCalendarMonth.getFullYear(),month=lifeCalendarMonth.getMonth(),first=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate(),selected=input.value;const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="life-calendar-weekday">'+d+'</div>').join("");let cells="";for(let i=0;i<first;i++)cells+='<div class="life-calendar-day empty"></div>';for(let d=1;d<=days;d++){const value=year+"-"+String(month+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),today=value===lifeDateToday();cells+='<button type="button" class="life-calendar-day '+(value===selected?"selected ":"")+(today?"today":"")+'" onclick="lifeChooseCalendarDate(\''+value+'\')">'+d+'</button>'}const body='<div class="life-calendar-head"><button type="button" class="secondary" onclick="lifeShiftCalendar(-1)">‹</button><strong>'+lifeCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"})+'</strong><button type="button" class="secondary" onclick="lifeShiftCalendar(1)">›</button></div><div class="life-calendar-grid">'+weekdays+cells+'</div><div class="life-dialog-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Cancel</button><button type="button" class="primary" onclick="lifeChooseCalendarDate(\''+(selected||lifeDateToday())+'\')">Today / Select</button></div>';const existing=document.getElementById("lifeDialogOverlay");if(existing){const content=existing.querySelector(".life-dialog-body");if(content)content.innerHTML=body}else lifeOpenDialog("Choose date",body)}
+
+function lifeRenderCalendar(){
+ const input=document.getElementById(lifeCalendarInputId);if(!input)return;
+ const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=input.value,today=lifeDateToday();
+ const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="life-calendar-weekday">'+d+'</div>').join("");let cells="";
+ for(let i=0;i<first;i++)cells+='<div class="life-calendar-day empty" aria-hidden="true"></div>';
+ for(let d=1;d<=days;d++){const v=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),isToday=v===today;cells+='<button type="button" class="life-calendar-day '+(v===selected?"selected ":"")+(isToday?"today":"")+'" aria-pressed="'+(v===selected)+'" onclick="lifeChooseCalendarDate(\''+v+'\')">'+d+'</button>'}
+ const body='<div class="life-calendar-head"><button type="button" class="secondary" onclick="lifeShiftCalendar(-1)" aria-label="Previous month">‹</button><strong>'+lifeCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"})+'</strong><button type="button" class="secondary" onclick="lifeShiftCalendar(1)" aria-label="Next month">›</button></div><div class="life-calendar-grid">'+weekdays+cells+'</div><div class="life-calendar-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Cancel</button><div style="display:flex;gap:7px"><button type="button" class="secondary" onclick="lifeChooseCalendarDate(\''+today+'\')">Today</button><button type="button" class="primary" onclick="lifeChooseCalendarDate(\''+(selected||today)+'\')">Select</button></div></div>';
+ const existing=document.getElementById("lifeDialogOverlay");if(existing){const content=existing.querySelector(".life-dialog-body");if(content)content.innerHTML=body}else lifeOpenDialog("Choose date",body);
+}
 function lifeShiftCalendar(amount){lifeCalendarMonth.setMonth(lifeCalendarMonth.getMonth()+amount);lifeRenderCalendar()}
 function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
 document.addEventListener("click",e=>{if(!e.target.closest(".life-select-wrap"))document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded",String(!b.nextElementSibling?.classList.contains("hidden"))))});
