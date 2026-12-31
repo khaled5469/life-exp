@@ -1229,19 +1229,6 @@ body:not(.light) .life-calendar-day.selected{
   </div>
   <input class="profile-cover-file" id="profileCoverGifInput" type="file" accept="image/*" onchange="handleCoverGifChange(event)" aria-label="Upload profile cover photo or picture">
 
-  <div class="section-heading" style="margin-top:8px">
-    <h2>My Cards</h2>
-    <div class="dashboard-toolbar">
-      <button type="button" class="icon-button" id="profileCustomizeButton" onclick="toggleDashboardCustomize('profile')" aria-label="Customize cards" title="Customize cards">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3"/><path d="M1 14h6m2-6h6m2 8h6"/></svg>
-      </button>
-      <button type="button" class="icon-button" onclick="openAddCard('profile')" aria-label="Add card" title="Add card">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
-      </button>
-    </div>
-  </div>
-  <div class="card-grid" id="customCardsProfile"></div>
-  <p class="empty hidden" id="emptyProfileCards">No cards yet. Tap + to add your first card.</p>
 </div>
 </section>
 
@@ -1299,18 +1286,6 @@ body:not(.light) .life-calendar-day.selected{
     <button type="button" class="dashboard-card" onclick="openFinanceTab()"><div class="card-icon">💰</div><h3>Finance</h3><p>Manage your money, expenses and financial goals.</p></button>
     <button type="button" class="dashboard-card" onclick="openHealthTab()"><div class="card-icon">❤️</div><h3>Health</h3><p>Track your calories, weight and physical progress.</p></button>
   </div>
-  <div class="section-heading" style="margin-top:25px">
-    <h2>My Cards</h2>
-    <div class="dashboard-toolbar">
-      <button type="button" class="icon-button" id="dashboardCustomizeButton" onclick="toggleDashboardCustomize('dashboard')" aria-label="Customize dashboard cards" title="Customize cards">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3"/><path d="M1 14h6m2-6h6m2 8h6"/></svg>
-      </button>
-      <button type="button" class="icon-button" onclick="openAddCard()" aria-label="Add dashboard card" title="Add card">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
-      </button>
-    </div>
-  </div>
-  <div class="card-grid" id="customCards"></div>
   <p class="small" style="text-align:center;margin-top:35px">LIFE EXP · LEVEL UP YOUR REAL LIFE</p>
 </div>
 </section>
@@ -1323,19 +1298,6 @@ body:not(.light) .life-calendar-day.selected{
       <div class="card-icon">💸</div><h3>Cash Flow</h3>
       <p>Track income, expenses, accounts, budgets and financial reports.</p>
     </button>
-    <div class="section-heading" style="margin-top:25px">
-      <h2>My Cards</h2>
-      <div class="dashboard-toolbar">
-        <button type="button" class="icon-button" id="financeCustomizeButton" onclick="toggleDashboardCustomize('finance')" aria-label="Customize finance cards" title="Customize cards">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3"/><path d="M1 14h6m2-6h6m2 8h6"/></svg>
-        </button>
-        <button type="button" class="icon-button" onclick="openAddCard('finance')" aria-label="Add finance card" title="Add card">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
-        </button>
-      </div>
-    </div>
-    <div class="card-grid" id="customCardsFinance"></div>
-    <p class="empty hidden" id="emptyFinanceCards">No cards yet. Tap + to add your first card.</p>
   </div>
 </section>
 
