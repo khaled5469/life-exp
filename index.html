@@ -497,7 +497,7 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .cashflow-tabs{display:flex;gap:5px;overflow-x:auto;margin:0 0 12px;padding:3px 0;scrollbar-width:none}
 .cashflow-tabs button{flex:1;min-width:max-content;padding:11px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
 .cashflow-tabs button.active{background:var(--panel2);border-color:var(--border);color:var(--accent)}
-.cashflow-search{margin-bottom:0;flex:1;min-width:0}.cashflow-search-row{display:flex;align-items:center;gap:8px;margin-bottom:9px}.cf-bulk-select-toggle{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text)}.cf-bulk-select-toggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cf-bulk-select-toggle.active{border-color:var(--accent);background:var(--panel2);color:var(--accent)}.cf-bulk-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:var(--panel2);font-size:13px;font-weight:600}.cf-bulk-actions[hidden]{display:none}.cf-bulk-actions>div{display:flex;align-items:center;gap:7px}.cf-bulk-actions button{padding:8px 11px;border-radius:9px;font-size:12px}.cf-bulk-actions button:disabled{opacity:.45}.cashflow-item.cf-selected{background:#dcfce7;border-color:#86efac;color:#14532d}.cashflow-item.cf-selected .cashflow-item-description,.cashflow-item.cf-selected .cashflow-item-amount{color:inherit}.cashflow-item.cf-selectable{cursor:pointer}
+.cashflow-search{margin-bottom:0;flex:1;min-width:0}.cashflow-search-row{display:flex;align-items:center;gap:8px;margin-bottom:9px}.cf-bulk-select-toggle{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text)}.cf-bulk-select-toggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cf-bulk-select-toggle.active{border-color:var(--accent);background:var(--panel2);color:var(--accent)}.cf-bulk-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:var(--panel2);font-size:13px;font-weight:600}.cf-bulk-actions[hidden]{display:none}.cf-bulk-actions>div{display:flex;align-items:center;gap:7px}.cf-bulk-actions button{padding:8px 11px;border-radius:9px;font-size:12px}.cf-bulk-actions button:disabled{opacity:.45}.cashflow-item.cf-selected{background:#dcfce7;border-color:#86efac;color:#14532d}.cashflow-item.cf-selected .cashflow-item-description,.cashflow-item.cf-selected .cashflow-item-amount{color:inherit}.cashflow-item.cf-selectable{cursor:pointer}.cf-transaction-row{cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .cashflow-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .cashflow-filter-row select,.cashflow-form-grid select,.cashflow-form-grid input{min-width:0;width:100%;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)}
 .cashflow-list{display:grid;gap:9px}
@@ -1732,7 +1732,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026168</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026169</div>
   </div>
 </div>
 </section>
@@ -2239,8 +2239,35 @@ function cfUpdateBulkActions(){
  if(button){button.textContent="Delete "+cfSelectedTransactionIds.length+" selected";button.disabled=cfSelectedTransactionIds.length===0}
  if(toggle){toggle.classList.toggle("active",cfBulkSelectMode);toggle.setAttribute("aria-label",cfBulkSelectMode?"Exit selection mode":"Select transactions");toggle.title=cfBulkSelectMode?"Exit selection mode":"Select transactions"}
 }
+let cfTransactionHoldTimer=null,cfTransactionHoldId=null,cfTransactionHoldPointer=null,cfSuppressNextTransactionClick=false,cfTransactionSuppressTimer=null;
+function cfCancelTransactionHold(){if(cfTransactionHoldTimer!==null)clearTimeout(cfTransactionHoldTimer);cfTransactionHoldTimer=null;cfTransactionHoldId=null;cfTransactionHoldPointer=null}
+function cfSelectTransactionByHold(id){
+ const key=String(id);
+ if(!cfBulkSelectMode)cfBulkSelectMode=true;
+ const index=cfSelectedTransactionIds.indexOf(key);
+ if(index>=0)cfSelectedTransactionIds.splice(index,1);else cfSelectedTransactionIds.push(key);
+ cfUpdateBulkActions();renderCashFlowHistory();
+ cfSuppressNextTransactionClick=true;
+ if(cfTransactionSuppressTimer!==null)clearTimeout(cfTransactionSuppressTimer);
+ cfTransactionSuppressTimer=setTimeout(()=>{cfSuppressNextTransactionClick=false;cfTransactionSuppressTimer=null},900);
+}
+document.addEventListener("pointerdown",event=>{
+ const row=event.target.closest&&event.target.closest("#cfAllTransactionList .cf-transaction-row");
+ if(!row||event.isPrimary===false||event.button!==undefined&&event.button!==0)return;
+ cfCancelTransactionHold();
+ cfTransactionHoldId=row.getAttribute("data-cf-transaction-id");
+ cfTransactionHoldPointer=event.pointerId;
+ const id=cfTransactionHoldId;
+ cfTransactionHoldTimer=setTimeout(()=>{cfTransactionHoldTimer=null;cfSelectTransactionByHold(id)},550);
+});
+document.addEventListener("pointermove",event=>{
+ if(cfTransactionHoldTimer===null||event.pointerId!==cfTransactionHoldPointer)return;
+ if(Math.abs(event.movementX||0)+Math.abs(event.movementY||0)>8)cfCancelTransactionHold();
+});
+document.addEventListener("pointerup",event=>{if(event.pointerId===cfTransactionHoldPointer)cfCancelTransactionHold()});
+document.addEventListener("pointercancel",event=>{if(event.pointerId===cfTransactionHoldPointer)cfCancelTransactionHold()});
 function cfTransactionNameClick(id){
- if(cfBulkSelectMode){const key=String(id),index=cfSelectedTransactionIds.indexOf(key);if(index>=0)cfSelectedTransactionIds.splice(index,1);else cfSelectedTransactionIds.push(key);cfUpdateBulkActions();renderCashFlowHistory();return}
+ if(cfSuppressNextTransactionClick){cfSuppressNextTransactionClick=false;if(cfTransactionSuppressTimer!==null)clearTimeout(cfTransactionSuppressTimer);cfTransactionSuppressTimer=null;return}
  editCashFlowTransaction(id)
 }
 function cfDeleteSelectedTransactions(){
@@ -2254,7 +2281,7 @@ function cfDeleteSelectedTransactions(){
 function cfTransactionRow(t){
  const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−",id=JSON.stringify(String(t.id)),selected=cfSelectedTransactionIds.includes(String(t.id));
  const role=cfBulkSelectMode?'role="checkbox" aria-checked="'+selected+'"':'role="button" tabindex="0"';
- return '<div class="cashflow-item '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" onclick="cfTransactionNameClick('+id+')" '+role+' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();cfTransactionNameClick('+id+') }"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" onclick="cfTransactionNameClick('+id+')" '+role+' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();cfTransactionNameClick('+id+') }"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
