@@ -9,6 +9,8 @@ const storage=new Map([["profile",JSON.stringify({name:"Earlier"})],["account","
 const context=vm.createContext({...keys,Blob,Uint8Array,URL,atob,localStorage:{getItem:key=>storage.get(key)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
 vm.runInContext(section("function lifeValidDate(value)","function healthDiaryLoad("),context);
 vm.runInContext(section("function cfValidateBackup(payload)","async function readFinanceBackup"),context);
+vm.runInContext(section("/* EVA ACTION CENTER */","/* EVA LOCAL BRIEFING */"),context);
+vm.runInContext(section("function cfTransactionLinked(","function cfAccountStats("),context);
 vm.runInContext(section("/* PORTABLE SAVE DATA */","/* LOGIN AND REGISTRATION */"),context);
 const space=()=>({transactions:[],accounts:[],debts:[],budgets:[],categories:{income:[],expense:[]}});
 const sample=()=>({format:"life-exp-save",version:1,data:{profile:{name:"Portable",dateOfBirth:"1999-09-03"},cards:[],profileCards:null,financeCards:null,finances:{personal:space(),business:space()},calendar:[],health:{target:2000,entries:[]},theme:"dark",cashFlowMode:"small"},media:{avatar:{kind:"image",mime:"image/png",base64:"AQID"},cover:null}});
@@ -31,4 +33,21 @@ test("failed media restore rolls back local records and keeps account",async()=>
  context.payload=sample();vm.runInContext("lifeWriteMediaPair=async()=>{throw new Error('mock failure')}",context);
  await assert.rejects(vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload))",context),/mock failure/);
  assert.equal(JSON.parse(storage.get("profile")).name,"Earlier");assert.equal(storage.get("account"),"local credential");
+});
+test("new task records are validated and legacy saves initialize them empty",()=>{
+ context.payload=sample();const old=vm.runInContext("lifeValidateSaveData(payload)",context);
+ assert.equal(old.local.life_exp_eva_tasks_v1,null);
+ context.payload.data.tasks=[{id:"task-1",title:"Plan",date:"2027-01-01",priority:"High",area:"Finance",notes:"",completedAt:null}];
+ const checked=vm.runInContext("lifeValidateSaveData(payload)",context);
+ assert.equal(checked.preview.tasks,1);
+ assert.equal(JSON.parse(checked.local.life_exp_eva_tasks_v1)[0].title,"Plan");
+ context.payload.data.tasks.push(context.payload.data.tasks[0]);assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+});
+test("priority grouping and completion keep overdue and future tasks distinct",()=>{
+ const item=(id,date,priority,completedAt=null)=>({id,title:id,date,priority,area:"Personal",notes:"",completedAt});
+ context.tasks=[item("overdue","2026-12-30","Normal"),item("normal","2027-01-01","Normal"),item("high","2027-01-01","High"),item("upcoming","2027-01-03","Low"),item("later","2027-03-01","Normal"),item("done","2026-12-31","High","2027-01-01")];
+ const g=vm.runInContext('evaTaskGroups(tasks,"2027-01-01","2027-01-07")',context);
+ assert.equal(g.overdue.length,1); assert.equal(g.today[0].id,"high");
+ assert.equal(g.upcoming.length,1);assert.equal(g.later.length,1);assert.equal(g.done.length,1);
+ assert.ok(vm.runInContext("tasks.every(evaTaskValid)",context));
 });

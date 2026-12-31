@@ -10,13 +10,13 @@ No account connections, paid API, backend or subscription are required by the ap
 
 ## Move your save to another device
 
-Settings → Save Data → Export save data downloads a single JSON file containing profile details, saved avatar and cover images, custom cards, both finance spaces, calendar, meal diary, meal and workout plans, and appearance preferences. On a new device, create a local login and choose **Import existing save data** on the profile setup page, or use Settings → Save Data → Import save data. The app validates the file before asking you to replace existing save data.
+Settings → Save Data → Export save data downloads a single JSON file containing profile details, saved avatar and cover images, custom cards, both finance spaces, calendar, meal diary, meal and workout plans, EVA tasks, and appearance preferences. On a new device, create a local login and choose **Import existing save data** on the profile setup page, or use Settings → Save Data → Import save data. The app validates the file before asking you to replace existing save data.
 
 The file is not encrypted; keep it private. Your local PIN and login session are intentionally not included. Covers saved as GIF links remain links.
 
 ## EVA local briefing
 
-The Dashboard's EVA card provides a read-only daily overview drawn from saved finance, calendar and calorie records. It is a deterministic offline briefing, not a connected AI model and not an automated action service.
+The Dashboard’s EVA card provides a deterministic offline briefing drawn from finance, calendar, meal and workout plans. Its Action center also lets you create dated tasks with priority and area, edit or delete them, mark them complete, and reopen completed tasks. Open tasks appear on the calendar as shortcuts, without creating duplicate calendar records. No connected AI model, automatic actions, or background notifications are used. Save files containing EVA tasks require build 193 or newer to retain those tasks.
 
 ## Financial Planner
 
@@ -35,7 +35,7 @@ Personal and Business are separate spaces. Cash Flow tracks transactions, accoun
 
 Health includes an overview, nutrition and workout tabs with a shared week/date navigator, profile-based measurement and BMI cards, plus a manual calorie diary with a user-chosen optional target, daily history and CSV export. Plan meals separately from logged calories, then log a planned meal once; removing the logged entry makes the plan available again. Plan and complete custom workouts with duration, category, difficulty, equipment and notes. No food database, exercise calorie estimate or medical recommendation is built in. All records are local to the device. See [design benchmarks](docs/design-benchmarks.md) for the account and health UX research.
 
-Calendar shows manually saved events and debt due dates derived from the current Personal and Business balances. The due dates are read-only shortcuts to Debt, not duplicate events or notifications.
+Calendar shows manually saved events, open EVA tasks and debt due dates derived from the current Personal and Business balances. The due dates are read-only shortcuts to Debt, not duplicate events or notifications.
 
 ## Development
 

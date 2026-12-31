@@ -1420,6 +1420,24 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
 .health-plan-actions{flex:0 0 auto;display:grid;gap:5px}.health-plan-actions button{font-size:12px;padding:9px 10px;min-height:36px}.health-workout-notes{font-size:12px;white-space:pre-wrap;margin:3px 0 0}
 @media(max-width:360px){.health-focus-grid button{padding:9px}.health-plan-actions button{padding:8px}.health-week-day>span{font-size:10px}}
 
+
+.eva-focus-stats{margin-top:14px}.eva-task-tabs{grid-template-columns:1fr 1fr;margin-bottom:8px}
+.eva-task-row{border:1px solid var(--border);border-radius:12px;background:var(--panel);cursor:default;align-items:center;margin:5px 0}
+.eva-task-row+.eva-task-row{border-top:1px solid var(--border)}
+.eva-task-row .eva-task-check{width:38px;height:38px;flex:0 0 38px;padding:0;font-size:20px;color:var(--accent)}
+.eva-task-row .account-row-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.eva-task-row button[aria-label="Task actions"]{min-width:38px;padding:6px}
+@keyframes lifeCardReveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ #evaScreen.active .container> .panel,#evaScreen.active .container> .cashflow-panel{animation:lifeCardReveal var(--motion-layout) var(--motion-ease) both}
+ #evaScreen.active .container> .cashflow-panel:nth-of-type(2){animation-delay:35ms}
+ #evaScreen.active .container> .cashflow-panel:nth-of-type(3){animation-delay:70ms}
+ #evaScreen.active .container> .cashflow-panel:nth-of-type(4){animation-delay:105ms}
+ [data-health-panel]:not(.hidden){animation:lifeCardReveal var(--motion-layout) var(--motion-ease) both}
+ .eva-task-row button,.health-week-day{transition:transform var(--motion-fast) var(--motion-ease),background-color var(--motion-ui) ease}
+ .eva-task-row button:active,.health-week-day:active{transform:scale(.96)}
+}
+
 </style>
 </head>
 
@@ -1555,7 +1573,7 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
   </div>
   <div class="section-heading"><h2>Your Life</h2></div>
   <div class="card-grid">
-    <button type="button" class="dashboard-card" onclick="openEvaBriefing()"><div class="card-icon">✦</div><h3>EVA</h3><p>Your daily briefing, powered by your saved local records.</p></button>
+    <button type="button" class="dashboard-card" onclick="openEvaBriefing()"><div class="card-icon">✦</div><h3>EVA</h3><p>Your daily actions and briefing, powered by local records.</p></button>
     <button type="button" class="dashboard-card" onclick="openFinanceTab()"><div class="card-icon">💰</div><h3>Finance</h3><p>Manage your money, expenses and financial goals.</p></button>
     <button type="button" class="dashboard-card" onclick="openHealthTab()"><div class="card-icon">❤️</div><h3>Health</h3><p>Track your calories, weight and physical progress.</p></button>
     <button type="button" class="dashboard-card" onclick="openCalendarTab()"><div class="card-icon">🗓️</div><h3>Calendar</h3><p>Plan your days, save events and keep track of what matters.</p></button>
@@ -1567,7 +1585,8 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
 <section id="evaScreen" class="screen">
   <div class="container cashflow-container">
     <div class="cashflow-header"><button type="button" class="back-button cashflow-back-icon" onclick="showDashboard()" aria-label="Back to Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div><p class="small" style="margin-bottom:5px">EXECUTIVE VIRTUAL ASSISTANT</p><h1 style="margin:0">EVA</h1></div></div>
-    <div class="panel"><p class="small" id="evaBriefDate"></p><h2>Your daily briefing</h2><p class="small">A read-only overview calculated from LIFE EXP's local data. No AI service, internet connection or automatic actions required.</p></div>
+    <div class="panel"><p class="small" id="evaBriefDate"></p><h2>Your day, organized.</h2><p class="small">Local planning and a rules-based briefing. No connected AI, paid service or automatic actions.</p><div id="evaFocusSummary" class="eva-focus-stats"></div></div>
+    <div class="cashflow-panel"><div class="section-heading"><h2>Action center</h2><button type="button" class="primary" onclick="openEvaTaskForm()">＋ Task</button></div><p class="small">Plan, prioritize and complete your own tasks.</p><div class="health-tab-strip eva-task-tabs" role="group" aria-label="Task filter"><button type="button" id="evaOpenTasksTab" class="active" onclick="setEvaTaskFilter(false)">Open tasks</button><button type="button" id="evaDoneTasksTab" onclick="setEvaTaskFilter(true)">Completed</button></div><div id="evaTaskList" class="cashflow-list" style="margin-top:12px"></div></div>
     <div class="cashflow-panel"><div class="section-heading"><h2>Finances</h2></div><div id="evaFinanceBrief" class="cashflow-list"></div></div>
     <div class="cashflow-panel"><div class="section-heading"><h2>Next 7 days</h2><button type="button" class="secondary" onclick="openCalendarTab()">Calendar</button></div><div id="evaCalendarBrief" class="cashflow-list"></div></div>
     <div class="cashflow-panel"><div class="section-heading"><h2>Health</h2><button type="button" class="secondary" onclick="openHealthTab()">Diary</button></div><p id="evaHealthBrief" class="small"></p></div>
@@ -1939,7 +1958,7 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027192</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027193</div>
   </div>
 </div>
 </section>
@@ -2404,7 +2423,7 @@ function calendarDebtEvents(){
 function openCalendarDebt(scope){showScreen("debtScreen");setDebtScope(scope)}
 function renderMainCalendar(){
  const grid=document.getElementById("mainCalendarGrid");if(!grid)return;
- const y=mainCalendarMonth.getFullYear(),m=mainCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=lifeDateToday(),events=[...calendarLoadEvents(),...calendarDebtEvents()];
+ const y=mainCalendarMonth.getFullYear(),m=mainCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=lifeDateToday(),events=[...calendarLoadEvents(),...calendarDebtEvents(),...evaCalendarTasks()];
  document.getElementById("mainCalendarMonth").textContent=mainCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"});
  const heads=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="calendar-weekday">'+d+'</div>').join("");let cells="";
  for(let i=0;i<first;i++)cells+='<div class="calendar-cell muted" aria-hidden="true"></div>';
@@ -2412,7 +2431,7 @@ function renderMainCalendar(){
  grid.innerHTML=heads+cells;
  const dt=new Date(mainCalendarSelected+"T12:00:00");document.getElementById("calendarSelectedLabel").textContent=dt.toLocaleDateString("en-MY",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const list=document.getElementById("calendarEventList"),items=events.filter(e=>e.date===mainCalendarSelected).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
- list.innerHTML=items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions">'+(e.generated?'<button type="button" class="secondary" data-scope="'+lifeEscape(e.scope)+'" onclick="openCalendarDebt(this.dataset.scope)">View debt</button>':'<button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Edit event" onclick="openCalendarEventForm(this.dataset.eventId)">✎</button><button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Delete event" onclick="deleteCalendarEvent(this.dataset.eventId)">×</button>')+'</div></article>').join(""):'<div class="calendar-empty">Nothing planned for this day yet.</div>';
+ list.innerHTML=items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions">'+(e.task?'<button type="button" class="secondary" onclick="openEvaBriefing()">View task</button>':e.generated?'<button type="button" class="secondary" data-scope="'+lifeEscape(e.scope)+'" onclick="openCalendarDebt(this.dataset.scope)">View debt</button>':'<button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Edit event" onclick="openCalendarEventForm(this.dataset.eventId)">✎</button><button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Delete event" onclick="deleteCalendarEvent(this.dataset.eventId)">×</button>')+'</div></article>').join(""):'<div class="calendar-empty">Nothing planned for this day yet.</div>';
 }
 async function openCalendarEventForm(eventId=null){
  const old=eventId?calendarLoadEvents().find(e=>e.id===eventId):null;
@@ -2424,6 +2443,56 @@ async function openCalendarEventForm(eventId=null){
 async function deleteCalendarEvent(id){const a=calendarLoadEvents(),e=a.find(x=>x.id===id);if(!e)return;const ok=await lifeConfirm('Delete "'+e.title+'"?',"Delete event");if(!ok)return;calendarSaveEvents(a.filter(x=>x.id!==id));renderMainCalendar();lifeToast("Event deleted")}
 
 
+/* EVA ACTION CENTER */
+const EVA_TASK_KEY="life_exp_eva_tasks_v1";
+const EVA_TASK_PRIORITIES=["High","Normal","Low"],EVA_TASK_AREAS=["Personal","Finance","Health","Work","Other"];
+let evaShowCompleted=false;
+function evaTaskValid(t){
+ return !!t&&typeof t.id==="string"&&/^[a-zA-Z0-9_-]{1,100}$/.test(t.id)&&typeof t.title==="string"&&!!t.title.trim()&&t.title.length<=120&&lifeValidDate(t.date)&&EVA_TASK_PRIORITIES.includes(t.priority)&&EVA_TASK_AREAS.includes(t.area)&&typeof t.notes==="string"&&t.notes.length<=500&&(t.completedAt===null||lifeValidDate(t.completedAt));
+}
+function evaTaskLoad(){try{const a=JSON.parse(storageGet(EVA_TASK_KEY)||"[]");return Array.isArray(a)?a.filter(evaTaskValid):[]}catch{return []}}
+function evaTaskSave(a){return storageSet(EVA_TASK_KEY,JSON.stringify(a))}
+function evaTaskGroups(tasks,today,end){
+ const sort=(a,b)=>a.date.localeCompare(b.date)||EVA_TASK_PRIORITIES.indexOf(a.priority)-EVA_TASK_PRIORITIES.indexOf(b.priority)||a.title.localeCompare(b.title);
+ const open=tasks.filter(t=>!t.completedAt).sort(sort);
+ return {overdue:open.filter(t=>t.date<today),today:open.filter(t=>t.date===today),upcoming:open.filter(t=>t.date>today&&t.date<=end),later:open.filter(t=>t.date>end),done:tasks.filter(t=>t.completedAt).sort((a,b)=>b.completedAt.localeCompare(a.completedAt)||sort(a,b))};
+}
+function evaCalendarTasks(){return evaTaskLoad().filter(t=>!t.completedAt).map(t=>({id:"task-"+t.id,date:t.date,title:t.title,notes:t.priority+" priority · "+t.area,task:true}))}
+function setEvaTaskFilter(done){evaShowCompleted=!!done;renderEvaTasks()}
+function renderEvaTasks(){
+ const host=document.getElementById("evaTaskList");if(!host)return;
+ const today=lifeDateToday(),end=plannerPlusDays(today,6),g=evaTaskGroups(evaTaskLoad(),today,end);
+ for(const [id,active] of [["evaOpenTasksTab",!evaShowCompleted],["evaDoneTasksTab",evaShowCompleted]]){const b=document.getElementById(id);b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))}
+ const row=t=>'<div class="account-row eva-task-row"><button type="button" class="secondary eva-task-check" data-task-id="'+lifeEscape(t.id)+'" onclick="toggleEvaTask(this.dataset.taskId)" aria-label="'+(t.completedAt?"Reopen task":"Complete task")+'">'+(t.completedAt?"✓":"○")+'</button><span class="account-row-name"><strong style="'+(t.completedAt?"text-decoration:line-through":"")+'">'+lifeEscape(t.title)+'</strong><small>'+plannerDateText(t.date)+' · '+lifeEscape(t.priority)+' · '+lifeEscape(t.area)+'</small>'+(t.notes?'<small>'+lifeEscape(t.notes)+'</small>':"")+'</span><button type="button" class="secondary" data-task-id="'+lifeEscape(t.id)+'" onclick="openEvaTaskActions(this.dataset.taskId)" aria-label="Task actions">⋯</button></div>';
+ const group=(label,items)=>items.length?'<div class="small" style="font-weight:700;margin:12px 0 5px">'+label+' · '+items.length+'</div>'+items.map(row).join(""):"";
+ const html=evaShowCompleted?group("Completed",g.done):group("Overdue",g.overdue)+group("Today",g.today)+group("Next 7 days",g.upcoming)+group("Later",g.later);
+ host.innerHTML=html||cfEmpty(evaShowCompleted?"No completed tasks yet.":"No open tasks. Add a task to organize your day.");
+}
+async function openEvaTaskForm(id=null){
+ const current=evaTaskLoad(),old=id?current.find(t=>t.id===id):null;if(id&&!old)return;
+ const options=a=>a.map(x=>({value:x,label:x}));
+ const values=await lifeAskForm(old?"Edit task":"New task",[{label:"Task title",value:old?.title||"",required:true},{label:"Due date",type:"date",value:old?.date||lifeDateToday(),required:true},{label:"Priority",type:"select",value:old?.priority||"Normal",options:options(EVA_TASK_PRIORITIES)},{label:"Area",type:"select",value:old?.area||"Personal",options:options(EVA_TASK_AREAS)},{label:"Notes (optional)",value:old?.notes||""}],old?"Save":"Add task");
+ if(!values)return;
+ const task={id:old?.id||"task-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),title:values[0].trim(),date:values[1],priority:values[2],area:values[3],notes:values[4].trim(),completedAt:old?.completedAt||null};
+ if(!evaTaskValid(task))return lifeToast("Enter a task title (up to 120 characters), valid date and notes up to 500 characters.");
+ const items=evaTaskLoad();
+ if(old){const i=items.findIndex(t=>t.id===old.id);if(i<0)return;items[i]=task}else items.push(task);
+ if(evaTaskSave(items)){if(!old)evaShowCompleted=false;renderEvaBriefing();lifeToast(old?"Task updated.":"Task added.")}else lifeToast("Could not save this task.");
+}
+function toggleEvaTask(id){
+ const items=evaTaskLoad(),t=items.find(x=>x.id===id);if(!t)return;
+ t.completedAt=t.completedAt?null:lifeDateToday();
+ if(evaTaskSave(items)){renderEvaBriefing();lifeToast(t.completedAt?"Task completed. Reopen it from Completed if needed.":"Task reopened.")}else lifeToast("Could not save this task.");
+}
+async function deleteEvaTask(id){
+ const items=evaTaskLoad(),t=items.find(x=>x.id===id);if(!t)return;
+ if(!await lifeConfirm('Delete "'+t.title+'"?',"Delete task?"))return;
+ if(evaTaskSave(evaTaskLoad().filter(x=>x.id!==id))){renderEvaBriefing();lifeToast("Task deleted.")}else lifeToast("Could not delete this task.");
+}
+function openEvaTaskActions(id){
+ const t=evaTaskLoad().find(x=>x.id===id);if(!t)return;
+ lifeOpenDialog("Task actions",'<p>'+lifeEscape(t.title)+'</p><div class="account-action-stack"><button type="button" class="secondary" data-task-id="'+lifeEscape(t.id)+'" onclick="lifeCloseDialog(null);openEvaTaskForm(this.dataset.taskId)">Edit task</button><button type="button" class="danger" data-task-id="'+lifeEscape(t.id)+'" onclick="lifeCloseDialog(null);deleteEvaTask(this.dataset.taskId)">Delete task</button></div>');
+}
 /* EVA LOCAL BRIEFING */
 function evaBriefData(){
  const today=lifeDateToday(),end=plannerPlusDays(today,6),data=cfLoad();
@@ -2436,19 +2505,21 @@ function evaBriefData(){
  });
  const events=[...calendarLoadEvents(),...calendarDebtEvents()].filter(e=>e.date>=today&&e.date<=end).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||"")||String(a.title).localeCompare(String(b.title)));
  const diary=healthDiaryLoad(),calories=diary.entries.filter(e=>e.date===today).reduce((sum,e)=>sum+e.kcal,0);
- return {today,end,scopes,events,calories,target:diary.target};
+ return {today,end,scopes,events,calories,target:diary.target,health:healthDailySummary(diary,today),tasks:evaTaskGroups(evaTaskLoad(),today,end)};
 }
 function openEvaBriefing(){renderEvaBriefing();showScreen("evaScreen")}
 function evaOpenPlanner(scope){showScreen("plannerScreen");setPlannerScope(scope)}
 function renderEvaBriefing(){
  const brief=evaBriefData(),money=c=>cfMoney(c/100),kcal=n=>Math.round(n).toLocaleString("en-MY")+" kcal";
  document.getElementById("evaBriefDate").textContent=plannerDateText(brief.today);
+ document.getElementById("evaFocusSummary").innerHTML='<div class="account-overview-split"><div><span>Tasks due / overdue</span><strong>'+brief.tasks.today.length+' / '+brief.tasks.overdue.length+'</strong></div><div><span>Completed today</span><strong>'+brief.tasks.done.filter(t=>t.completedAt===brief.today).length+'</strong></div></div>';
+ renderEvaTasks();
  document.getElementById("evaFinanceBrief").innerHTML=brief.scopes.map(s=>{
   const f=s.forecast,forecastText=f&&!s.stale?"Projected closing: "+money(f.closing)+(f.lowest<0?" · shortfall "+money(-f.lowest)+" on "+plannerDateText(f.lowestDate):"")+" ("+plannerDateText(f.start)+" – "+plannerDateText(f.end)+")":s.stale?"Your forecast period has ended. Update its dates.":"Set up a cash forecast for this space.";
   return '<div class="debt-item"><div class="debt-item-top"><strong>'+(s.scope==="personal"?"Personal":"Business")+'</strong><button type="button" class="secondary" data-scope="'+s.scope+'" onclick="evaOpenPlanner(this.dataset.scope)">View planner</button></div><div class="debt-item-meta"><span>Outstanding '+money(s.outstanding)+'</span><span class="'+(s.overdue>0?"planner-negative":"")+'">Overdue '+money(s.overdue)+'</span></div><p class="small" style="margin:0">'+cfEscape(forecastText)+'</p></div>';
  }).join("");
  document.getElementById("evaCalendarBrief").innerHTML=brief.events.length?brief.events.slice(0,5).map(e=>'<div class="planner-row"><div><span>'+cfEscape(e.title)+'</span><small>'+plannerDateText(e.date)+(e.generated?" · Debt":" · Event")+'</small></div></div>').join("")+(brief.events.length>5?'<p class="small">+'+(brief.events.length-5)+' more in Calendar</p>':''):cfEmpty("No saved events or debt due dates in the next 7 days.");
- document.getElementById("evaHealthBrief").textContent=kcal(brief.calories)+" logged today"+(brief.target?" · "+kcal(brief.target)+" chosen target":"");
+ document.getElementById("evaHealthBrief").textContent=kcal(brief.calories)+" logged today"+(brief.target?" · "+kcal(brief.target)+" chosen target":"")+" · "+brief.health.plannedDone+"/"+brief.health.plans.length+" planned meals logged · "+brief.health.workoutDone+"/"+brief.health.workouts.length+" workouts completed.";
 }
 
 /* FINANCIAL PLANNER */
@@ -3303,7 +3374,7 @@ async function lifeDownloadBlob(blob,filename){
 /* PORTABLE SAVE DATA */
 const LIFE_SAVE_VERSION=1;
 const LIFE_SAVE_MAX_BYTES=128*1024*1024;
-const LIFE_SAVE_KEYS=[KEY_PROFILE,KEY_CARDS,KEY_PROFILE_CARDS,KEY_FINANCE_CARDS,KEY_THEME,CF_STORAGE_KEY,LIFE_CALENDAR_KEY,HEALTH_DIARY_KEY,"lifeExpCashFlowPanelMode"];
+const LIFE_SAVE_KEYS=[KEY_PROFILE,KEY_CARDS,KEY_PROFILE_CARDS,KEY_FINANCE_CARDS,KEY_THEME,CF_STORAGE_KEY,LIFE_CALENDAR_KEY,HEALTH_DIARY_KEY,EVA_TASK_KEY,"lifeExpCashFlowPanelMode"];
 let lifeSaveBusy=false;
 
 function lifeReadMediaPair(){
@@ -3353,7 +3424,7 @@ async function lifeBuildSaveData(){
  const readJSON=key=>{const raw=localStorage.getItem(key);return raw===null?null:JSON.parse(raw)};
  return {format:"life-exp-save",version:LIFE_SAVE_VERSION,exportedAt:new Date().toISOString(),data:{
   profile:readJSON(KEY_PROFILE),cards:readJSON(KEY_CARDS),profileCards:readJSON(KEY_PROFILE_CARDS),financeCards:readJSON(KEY_FINANCE_CARDS),
-  finances:cfLoad(),calendar:readJSON(LIFE_CALENDAR_KEY),health:readJSON(HEALTH_DIARY_KEY),theme:localStorage.getItem(KEY_THEME),cashFlowMode:localStorage.getItem("lifeExpCashFlowPanelMode")
+  finances:cfLoad(),calendar:readJSON(LIFE_CALENDAR_KEY),health:readJSON(HEALTH_DIARY_KEY),tasks:readJSON(EVA_TASK_KEY),theme:localStorage.getItem(KEY_THEME),cashFlowMode:localStorage.getItem("lifeExpCashFlowPanelMode")
  },media:{avatar:await lifePackMedia(media.avatar),cover:await lifePackMedia(media.cover)}};
 }
 function lifeValidateSaveData(payload){
@@ -3383,14 +3454,15 @@ function lifeValidateSaveData(payload){
   if(d.health.workouts!==undefined&&(!Array.isArray(d.health.workouts)||!d.health.workouts.every(healthWorkoutValid)||!unique(d.health.workouts)))fail();
   if(!obj(d.health)||!Array.isArray(d.health.entries)||!(d.health.target==null||(Number.isFinite(d.health.target)&&d.health.target>0))||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal)))||!unique(d.health.entries))fail();
  }
+ if(d.tasks!=null&&(!Array.isArray(d.tasks)||!d.tasks.every(evaTaskValid)||!unique(d.tasks)))fail();
  if(![null,"light","dark","system"].includes(d.theme)||![null,"small","big"].includes(d.cashFlowMode))fail();
  const local={
   [KEY_PROFILE]:d.profile,[KEY_CARDS]:d.cards,[KEY_PROFILE_CARDS]:d.profileCards,[KEY_FINANCE_CARDS]:d.financeCards,
-  [CF_STORAGE_KEY]:finances,[LIFE_CALENDAR_KEY]:d.calendar,[HEALTH_DIARY_KEY]:d.health
+  [CF_STORAGE_KEY]:finances,[LIFE_CALENDAR_KEY]:d.calendar,[HEALTH_DIARY_KEY]:d.health,[EVA_TASK_KEY]:d.tasks??null
  };
  for(const key of Object.keys(local))if(local[key]!==null)local[key]=JSON.stringify(local[key]);
  local[KEY_THEME]=d.theme;local.lifeExpCashFlowPanelMode=d.cashFlowMode;
- return {local,media:{avatar:lifeUnpackMedia(payload.media.avatar),cover:lifeUnpackMedia(payload.media.cover,true)},preview:{name:d.profile?.name||"No profile",transactions:finances.personal.transactions.length+finances.business.transactions.length,debts:finances.personal.debts.length+finances.business.debts.length,events:d.calendar?.length||0,meals:d.health?.entries.length||0}};
+ return {local,media:{avatar:lifeUnpackMedia(payload.media.avatar),cover:lifeUnpackMedia(payload.media.cover,true)},preview:{name:d.profile?.name||"No profile",transactions:finances.personal.transactions.length+finances.business.transactions.length,debts:finances.personal.debts.length+finances.business.debts.length,events:d.calendar?.length||0,meals:d.health?.entries.length||0,tasks:d.tasks?.length||0}};
 }
 function lifeReplaceSaveKeys(values){
  for(const key of LIFE_SAVE_KEYS)localStorage.removeItem(key);
@@ -3408,7 +3480,7 @@ async function lifeRestoreSaveData(save){
  }
 }
 function openLifeSaveData(){
- lifeOpenDialog("Save Data",'<p class="small">Move your entire LIFE EXP profile and offline records between devices. The file includes profile details and images, Personal and Business finance, calendar, calorie diary, cards and preferences. Your PIN and login session are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportLifeSaveData()">Export save data</button><button type="button" class="secondary" onclick="document.getElementById(\'lifeSaveFile\').click()">Import save data</button></div><p class="small" style="margin-top:12px">Your save file is private and not encrypted. Keep it somewhere safe. On a new device, create a local account first, then import here. Import replaces existing save data, not your login. External GIF covers remain links.</p><input id="lifeSaveFile" class="hidden" type="file" accept=".json,application/json" onchange="readLifeSaveData(event)">');
+ lifeOpenDialog("Save Data",'<p class="small">Move your entire LIFE EXP profile and offline records between devices. The file includes profile details and images, Personal and Business finance, calendar, meal and workout plans, tasks, cards and preferences. Your PIN and login session are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportLifeSaveData()">Export save data</button><button type="button" class="secondary" onclick="document.getElementById(\'lifeSaveFile\').click()">Import save data</button></div><p class="small" style="margin-top:12px">Your save file is private and not encrypted. Keep it somewhere safe. On a new device, create a local account first, then import here. Import replaces existing save data, not your login. External GIF covers remain links.</p><input id="lifeSaveFile" class="hidden" type="file" accept=".json,application/json" onchange="readLifeSaveData(event)">');
 }
 async function exportLifeSaveData(){
  if(lifeSaveBusy)return;lifeSaveBusy=true;
@@ -3428,7 +3500,7 @@ async function readLifeSaveData(event){
   let save;
   try{save=lifeValidateSaveData(JSON.parse(await file.text()))}catch(error){lifeToast("Invalid or unsupported LIFE EXP save data. Nothing was changed.");return}
   const p=save.preview;
-  if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events and "+p.meals+" meals. Import replaces existing save data and images on this device. Keep your current export first if needed. Your local login and PIN stay unchanged.","Import full save data?"))return;
+  if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events, "+p.meals+" meals and "+p.tasks+" tasks. Import replaces existing save data and images on this device. Keep your current export first if needed. Your local login and PIN stay unchanged.","Import full save data?"))return;
   try{await lifeRestoreSaveData(save)}catch(error){console.warn("LIFE EXP save import failed",error);lifeToast("Import failed. "+(error.message?.includes("rollback")||error.message?.includes("recover")?error.message:"Your previous data was kept."));return}
   lifeToast("Save data imported. Reloading LIFE EXP…");setTimeout(()=>location.reload(),700);
  }finally{lifeSaveBusy=false}
