@@ -2269,6 +2269,41 @@ function renderCashFlowAccounts(){
   return '<div class="cashflow-item"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+' · Opening '+cfMoney(a.opening)+'</small></div><strong>'+cfMoney(balance)+'</strong><div class="cashflow-item-actions"><button onclick="editCashFlowAccount(\''+a.id+'\')" aria-label="Edit account">✎</button><button onclick="deleteCashFlowAccount(\''+a.id+'\')" aria-label="Delete account">×</button></div></div>';
  }).join(""):cfEmpty("Add an account to start tracking balances.");
 }
+async function addCashFlowAccount(){
+ const values=await lifeAskForm("Add account",[{label:"Account name",placeholder:"e.g. Maybank, Touch 'n Go",required:true},{label:"Account type",type:"select",options:["Cash","Bank","E-wallet","Savings","Other"],value:"Bank"},{label:"Opening balance (RM)",type:"number",value:"0",min:"0",step:"0.01",required:true}],"Add account");
+ if(!values)return;
+ const name=values[0].trim(),type=values[1]||"Bank",opening=Number(values[2]||0);
+ if(!name)return lifeToast("Please enter an account name.");
+ if(!Number.isFinite(opening)||opening<0)return lifeToast("Enter a valid opening balance.");
+ const data=cfLoad(),space=data[cfScope];
+ if(space.accounts.some(a=>(a.name||"").trim().toLowerCase()===name.toLowerCase()))return lifeToast("An account with this name already exists.");
+ space.accounts.push({id:"account-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,type,opening});
+ if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account added.")}
+}
+async function editCashFlowAccount(id){
+ const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
+ if(!account)return lifeToast("Account not found.");
+ const values=await lifeAskForm("Edit account",[{label:"Account name",value:account.name||"",required:true},{label:"Account type",type:"select",options:["Cash","Bank","E-wallet","Savings","Other"],value:account.type||"Bank"},{label:"Opening balance (RM)",type:"number",value:String(Number(account.opening||0)),min:"0",step:"0.01",required:true}],"Save changes");
+ if(!values)return;
+ const name=values[0].trim(),type=values[1]||"Bank",opening=Number(values[2]||0);
+ if(!name)return lifeToast("Please enter an account name.");
+ if(!Number.isFinite(opening)||opening<0)return lifeToast("Enter a valid opening balance.");
+ if(space.accounts.some(a=>String(a.id)!==String(id)&&(a.name||"").trim().toLowerCase()===name.toLowerCase()))return lifeToast("Another account already uses this name.");
+ const oldName=account.name;account.name=name;account.type=type;account.opening=opening;
+ if(oldName!==name)(space.transactions||[]).forEach(t=>{if(t.account===oldName)t.account=name});
+ if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account updated.")}
+}
+async function deleteCashFlowAccount(id){
+ const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
+ if(!account)return lifeToast("Account not found.");
+ if(space.accounts.length<=1)return lifeToast("Keep at least one account. Add another account before deleting this one.");
+ const linked=(space.transactions||[]).filter(t=>t.account===account.name).length;
+ const message=linked?"Delete "+account.name+"? "+linked+" linked transaction(s) will remain in your history but will no longer be linked to an account.":"Delete "+account.name+"? This cannot be undone.";
+ if(!await lifeConfirm(message,"Delete account?"))return;
+ space.accounts=space.accounts.filter(a=>String(a.id)!==String(id));
+ if(linked)(space.transactions||[]).forEach(t=>{if(t.account===account.name)t.account=""});
+ if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account deleted.")}
+}
 function renderCashFlowBudgets(){const space=cfSpace(),budgets=space.budgets||[],month=(space.transactions||[]).filter(t=>t.type==="expense"&&t.date.slice(0,7)===cfToday());document.getElementById("cfBudgetList").innerHTML=budgets.length?budgets.map(b=>{const spent=month.filter(t=>t.category===b.category).reduce((v,t)=>v+t.amount,0),pct=Math.min(100,spent/b.amount*100);return '<div class="cashflow-item" style="display:block"><div class="section-heading"><strong>'+cfEscape(cfCategoryLabel(b.category))+'</strong><b>'+cfMoney(spent)+' / '+cfMoney(b.amount)+'</b></div><div class="cashflow-progress"><span style="width:'+pct+'%;background:'+(spent>b.amount?"#e87979":"var(--accent)")+'"></span></div><small class="small">'+Math.round(pct)+'% used · '+cfMoney(Math.max(0,b.amount-spent))+' remaining</small></div>'}).join(""):cfEmpty("No budgets set. Add a monthly limit for a category.")}
 async function addCashFlowBudget(){const values=await lifeAskForm("Set monthly budget",[{label:"Budget category",placeholder:"e.g. Food & dining",required:true},{label:"Monthly budget (RM)",type:"number",value:"500",min:"0.01",step:"0.01",required:true}],"Save budget");if(!values)return;const category=values[0].trim(),amount=Number(values[1]);if(!category)return lifeToast("Please enter a budget category.");if(!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a valid budget amount.");const data=cfLoad(),space=data[cfScope],existing=space.budgets.find(b=>(b.category||"").toLowerCase()===category.toLowerCase());if(existing)existing.amount=amount;else space.budgets.push({id:String(Date.now()),category,amount});if(cfSave(data))renderCashFlowBudgets()}
 function renderCashFlowReports(){
