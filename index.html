@@ -1707,12 +1707,15 @@ function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'
 function openCashFlowHistory(){renderCashFlowHistory();showScreen("cashFlowHistoryScreen")}
 function closeCashFlowHistory(){showScreen("cashFlowScreen")}
 function cfSortedTransactions(){return [...(cfSpace().transactions||[])].sort((a,b)=>b.date.localeCompare(a.date))}
-function cfTransactionRow(t){const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−";return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+'" onclick="editCashFlowTransaction(\''+t.id+'\')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>'}
+function cfTransactionPreviewRow(t){
+ const type=t.type==="income"?"income":"expense";
+ const sign=type==="income"?"+":"−";
+ return '<div class="cashflow-item"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+}
 function renderCashFlowTransactions(){
  const list=cfSortedTransactions();
- document.getElementById("cfTransactionCount").textContent=list.length+" records";
  const preview=list.slice(0,5);
- document.getElementById("cfTransactionList").innerHTML=preview.length?preview.map(cfTransactionRow).join(""):cfEmpty("No transactions yet. Add your first income or expense.");
+ document.getElementById("cfTransactionList").innerHTML=preview.length?preview.map(cfTransactionPreviewRow).join(""):cfEmpty("No transactions yet. Add your first income or expense.");
  renderCashFlowHistory();
 }
 function renderCashFlowHistory(){
