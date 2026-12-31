@@ -1786,7 +1786,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026176</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026177</div>
   </div>
 </div>
 </section>
@@ -2438,7 +2438,7 @@ function renderCashFlowHistory(){
  cfBindTransactionInteractions();
 }
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="section-heading"><h2>'+title+'</h2><button class="icon-button" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
+function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="life-dialog-head"><h2>'+title+'</h2><button type="button" class="popup-close-button life-dialog-close" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
 function cfCloseModal(){const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
 function openCashFlowTransactionForm(id,presetType){
  const space=cfSpace(),old=(space.transactions||[]).find(t=>String(t.id)===String(id)),accounts=space.accounts||[],type=old?.type||presetType||"expense";cfEditingId=id==null?null:String(id);
