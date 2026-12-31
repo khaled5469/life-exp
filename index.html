@@ -1725,7 +1725,7 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
     <div id="cfAccountsPanel" class="cashflow-panel cf-tab-panel hidden">
       <div class="section-heading"><h2>Accounts</h2><button class="secondary" onclick="addCashFlowAccount()">＋ Add account</button></div>
       <p class="small">Your manual account balances, grouped by type.</p>
-      <div id="cfAccountOverview" class="account-overview-card"></div><div id="cfAccountList" class="cashflow-list"></div>
+      <div id="cfAccountOverview" class="account-overview-card"></div><button type="button" class="secondary full" style="margin:8px 0 12px" onclick="openCashFlowTransfer()">⇄ Transfer between accounts</button><div id="cfAccountList" class="cashflow-list"></div>
     </div>
     <div id="cfBudgetsPanel" class="cashflow-panel cf-tab-panel hidden">
       <div class="section-heading"><h2>Monthly budgets</h2><button class="secondary" onclick="addCashFlowBudget()">＋ Set budget</button></div>
@@ -1762,7 +1762,7 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
     <div class="cashflow-search-row"><input id="cfAllSearch" class="cashflow-search" placeholder="Search transactions..." oninput="renderCashFlowHistory()" aria-label="Search transactions"><button type="button" id="cfBulkSelectToggle" class="cf-bulk-select-toggle" onclick="cfToggleBulkSelectMode()" aria-label="Select transactions" title="Select transactions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 2.5 2.5L16 9"/></svg></button></div>
     <div id="cfBulkActions" class="cf-bulk-actions" hidden><span id="cfBulkSelectedCount">0 selected</span><div><button type="button" class="secondary" onclick="cfExitBulkSelectMode()">Done</button><button type="button" class="danger" id="cfBulkDeleteButton" onclick="cfDeleteSelectedTransactions()" disabled>Delete selected</button></div></div>
     <div class="cashflow-filter-row">
-      <select id="cfAllTypeFilter" onchange="renderCashFlowHistory()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select>
+      <select id="cfAllTypeFilter" onchange="renderCashFlowHistory()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option><option value="transfer">Transfers</option></select>
       <select id="cfAllCategoryFilter" onchange="renderCashFlowHistory()"><option value="all">All categories</option></select>
     </div>
     <div class="cashflow-filter-row"><select id="cfAllAccountFilter" onchange="renderCashFlowHistory()" aria-label="Filter by account"><option value="all">All accounts</option></select></div>
@@ -1939,7 +1939,7 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027191</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027192</div>
   </div>
 </div>
 </section>
@@ -2752,7 +2752,7 @@ function cfBuildTrendBuckets(transactions,period){
  }else{
   let earliest=null;
   transactions.forEach(t=>{
-   const d=new Date(t.date+"T12:00:00");
+   const d=new Date(t.date+"T00:00:00");
    if(!isNaN(d)&&d<=now&&(!earliest||d<earliest))earliest=d;
   });
   start=earliest?new Date(earliest.getFullYear(),earliest.getMonth(),1):new Date(now.getFullYear(),now.getMonth()-11,1);
@@ -2768,7 +2768,7 @@ function cfBuildTrendBuckets(transactions,period){
  }
  const lookup=new Map(buckets.map((b,i)=>[b.key,i]));
  transactions.forEach(t=>{
-  const date=new Date(t.date+"T12:00:00");
+  const date=new Date(t.date+"T00:00:00");
   if(isNaN(date)||date>now)return;
   const key=period==="month"?cfDateKey(date):date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
   const index=lookup.get(key);
@@ -3021,15 +3021,15 @@ async function cfDeleteSelectedTransactions(){
  if(!confirmed)return;
  const data=cfLoad(),space=data[cfScope];
  space.transactions=(space.transactions||[]).filter(t=>!cfSelectedTransactionIds.includes(String(t.id)));
- if(cfSave(data)){cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlowTransactions();}
+ if(cfSave(data)){cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlow();}
 }
 function cfTransactionRow(t){
- const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−",selected=cfSelectedTransactionIds.includes(String(t.id));
- return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'" tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense",sign=type==="transfer"?"⇄ ":type==="income"?"+":"−",selected=cfSelectedTransactionIds.includes(String(t.id));
+ return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'" tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(type==="transfer"?'<small class="small" style="display:block">'+cfEscape(t.account)+' → '+cfEscape(t.toAccount)+'</small>':"")+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
- const type=t.type==="income"?"income":"expense";
- const sign=type==="income"?"+":"−";
+ const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense";
+ const sign=type==="transfer"?"⇄ ":type==="income"?"+":"−";
  return '<div class="cashflow-item"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function renderCashFlowTransactions(){
@@ -3043,7 +3043,7 @@ function renderCashFlowHistory(){
  const all=cfSortedTransactions(),cat=document.getElementById("cfAllCategoryFilter");
  if(cat){const selected=cat.value,categories=[...new Set(all.map(t=>t.category==null||t.category===""?"__uncategorized__":String(t.category)))].sort();cat.innerHTML='<option value="all">All categories</option>'+categories.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c==="__uncategorized__"?"Uncategorized":c)+'</option>').join("");cat.value=Array.from(cat.options).some(option=>option.value===selected)?selected:"all"}
  cfRefreshHistoryAccountOptions();const accountFilter=document.getElementById("cfAllAccountFilter")?.value||"all",accounts=cfSpace().accounts||[],selectedAccount=accounts.find(a=>"account:"+String(a.id)===accountFilter);
- const filtered=all.filter(t=>(accountFilter==="all"||(accountFilter==="__unassigned__"?!accounts.some(a=>a.name===t.account):selectedAccount?.name===t.account))&&(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account].join(" ").toLowerCase().includes(search));
+ const filtered=all.filter(t=>(accountFilter==="all"||(accountFilter==="__unassigned__"?!accounts.some(a=>a.name===t.account):selectedAccount&&cfTransactionLinked(t,selectedAccount.name)))&&(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account,t.toAccount].join(" ").toLowerCase().includes(search));
  document.getElementById("cfAllTransactionCount").textContent=filtered.length+" records";
  const list=document.getElementById("cfAllTransactionList");
  list.innerHTML=filtered.length?filtered.map(cfTransactionRow).join(""):cfEmpty("No matching transactions found.");
@@ -3082,8 +3082,8 @@ function saveCashFlowTransaction(event){
  if(cfEditingId){const i=space.transactions.findIndex(t=>String(t.id)===String(cfEditingId));if(i>=0)space.transactions[i]=tx}else space.transactions.push(tx);
  if(cfSave(data)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}
 }
-function editCashFlowTransaction(id){openCashFlowTransactionForm(id)}
-async function deleteCashFlowTransaction(id){if(!await lifeConfirm("Delete this transaction? This cannot be undone.","Delete transaction?"))return;const data=cfLoad();data[cfScope].transactions=data[cfScope].transactions.filter(t=>String(t.id)!==String(id));if(cfSave(data)){cfCloseModal();renderCashFlow()}}
+function editCashFlowTransaction(id){const t=cfSpace().transactions.find(x=>String(x.id)===String(id));if(t?.type==="transfer")openCashFlowTransfer(id);else openCashFlowTransactionForm(id)}
+async function deleteCashFlowTransaction(id){if(!await lifeConfirm("Delete this transaction? This cannot be undone.","Delete transaction?"))return;const data=cfLoad();data[cfScope].transactions=data[cfScope].transactions.filter(t=>String(t.id)!==String(id));if(cfSave(data)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}}
 /* ACCOUNT MANAGEMENT */
 let cfManagedAccountId=null,cfAccountAmountsHidden=false,cfHistoryReturn="cashflow";
 const CF_ACCOUNT_GROUPS=["Bank","Cash","E-wallet","Savings","Other"];
@@ -3092,15 +3092,48 @@ function cfAccountIcon(type){
  const paths={Bank:'<path d="M3 9l9-5 9 5M4 10v10m16-10v10M8 11v7m8-7v7M3 20h18"/>',Cash:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9h1m10 6h1"/>',"E-wallet":'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 17h4M10 7h4"/>',Savings:'<circle cx="12" cy="12" r="8"/><path d="M12 7v10m-3-8h5a2 2 0 0 1 0 4h-4a2 2 0 0 0 0 4h5"/>',Other:'<rect x="4" y="6" width="16" height="12" rx="3"/><path d="M4 10h16m-13 4h4"/>'};
  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[type]||paths.Other)+'</svg>';
 }
-function cfAccountStats(space,a){
- const transactions=(space.transactions||[]).filter(t=>t.account===a.name),month=cfToday().slice(0,7);
- let income=0,expense=0,monthIncome=0,monthExpense=0;
- for(const t of transactions){const amount=Math.round(Number(t.amount||0)*100);if(!Number.isFinite(amount))continue;if(t.type==="income"){income+=amount;if(t.date?.slice(0,7)===month)monthIncome+=amount}else if(t.type==="expense"){expense+=amount;if(t.date?.slice(0,7)===month)monthExpense+=amount}}
- return {balance:(Math.round(Number(a.opening||0)*100)+income-expense)/100,monthIncome:monthIncome/100,monthExpense:monthExpense/100,count:transactions.length};
+function cfTransactionLinked(t,name){return t.account===name||(t.type==="transfer"&&t.toAccount===name)}
+function cfTransferValid(t,space){
+ const cents=Math.round(t.amount*100);
+ return t.type==="transfer"&&typeof t.account==="string"&&typeof t.toAccount==="string"&&t.account!==t.toAccount&&space.accounts.some(a=>a.name===t.account)&&space.accounts.some(a=>a.name===t.toAccount)&&Number.isSafeInteger(cents)&&cents>0&&Math.abs(t.amount*100-cents)<0.0001&&lifeValidDate(t.date);
+}
+function cfAccountStats(space,a,asOf=null){
+ const transactions=(space.transactions||[]).filter(t=>cfTransactionLinked(t,a.name)&&(!asOf||t.date<=asOf)),month=(asOf||cfToday()).slice(0,7);
+ let income=0,expense=0,monthIncome=0,monthExpense=0,transferNet=0;
+ for(const t of transactions){const amount=Math.round(Number(t.amount||0)*100);if(!Number.isFinite(amount))continue;if(t.type==="transfer"){transferNet+=t.toAccount===a.name?amount:-amount}else if(t.type==="income"){income+=amount;if(t.date?.slice(0,7)===month)monthIncome+=amount}else if(t.type==="expense"){expense+=amount;if(t.date?.slice(0,7)===month)monthExpense+=amount}}
+ return {balance:(Math.round(Number(a.opening||0)*100)+income-expense+transferNet)/100,monthIncome:monthIncome/100,monthExpense:monthExpense/100,count:transactions.length};
 }
 function cfAccountOverview(space){
  const all=(space.accounts||[]).map(a=>({...a,...cfAccountStats(space,a)})),active=all.filter(a=>!a.archived),archived=all.filter(a=>a.archived);
  return {active,archived,net:active.reduce((s,a)=>s+Math.round(a.balance*100),0)/100,positive:active.filter(a=>a.balance>=0).reduce((s,a)=>s+Math.round(a.balance*100),0)/100,negative:active.filter(a=>a.balance<0).reduce((s,a)=>s+Math.round(-a.balance*100),0)/100};
+}
+async function openCashFlowTransfer(id=null,presetId=null){
+ const scope=cfScope,space=cfLoad()[scope],old=id==null?null:space.transactions.find(t=>String(t.id)===String(id)&&t.type==="transfer");
+ if(id!=null&&!old)return lifeToast("Transfer not found.");
+ const eligible=space.accounts.filter(a=>!a.archived||(old&&(a.name===old.account||a.name===old.toAccount)));
+ if(eligible.length<2)return lifeToast("Add or restore a second account first.");
+ const first=old?.account||eligible.find(a=>String(a.id)===String(presetId))?.name||eligible[0].name,second=old?.toAccount||eligible.find(a=>a.name!==first)?.name;
+ const opts=(value)=>eligible.map(a=>'<option value="'+cfEscape(a.name)+'" '+(a.name===value?"selected":"")+'>'+cfEscape(a.name)+(a.archived?" (archived)":"")+'</option>').join("");
+ cfShowModal(old?"Edit transfer":"Record transfer",'<form id="cfTransferForm"><p class="small">Record money moved between your own accounts in this financial space. This does not send money or count as income or spending.</p><div class="cashflow-form-grid"><div class="field full-width"><label>From account</label><select id="cfTransferFrom">'+opts(first)+'</select></div><div class="field full-width"><label>To account</label><select id="cfTransferTo">'+opts(second)+'</select></div><div class="field"><label>Amount (RM)</label><input id="cfTransferAmount" type="number" min="0.01" step="0.01" required value="'+cfEscape(old?.amount??"")+'" placeholder="0.00"></div><div class="field"><label>Date</label><input id="cfTransferDate" type="date" required value="'+cfEscape(old?.date||cfToday())+'"></div><div class="field full-width"><label>Description</label><input id="cfTransferTitle" maxlength="80" required value="'+cfEscape(old?.title||"Account transfer")+'"></div><div class="field full-width"><label>Notes (optional)</label><input id="cfTransferNote" maxlength="200" value="'+cfEscape(old?.note||"")+'"></div></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button>'+(old?'<button type="button" class="danger" data-transaction-id="'+cfEscape(String(old.id))+'" onclick="deleteCashFlowTransaction(this.dataset.transactionId)">Delete</button>':"")+'</div></form>');
+ document.getElementById("cfTransferForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  const value=key=>document.getElementById(key).value;
+  const latest=cfLoad(),current=latest[scope],from=value("cfTransferFrom"),to=value("cfTransferTo");
+  const tx={id:old?.id||"transfer-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),type:"transfer",title:value("cfTransferTitle").trim(),account:from,toAccount:to,amount:Number(value("cfTransferAmount")),date:document.getElementById("cfTransferDate").dataset.lifeDateValue||value("cfTransferDate"),category:null,recurring:false,note:value("cfTransferNote").trim()};
+  if(!tx.title||!cfTransferValid(tx,current)||current.accounts.some(a=>a.archived&&[from,to].includes(a.name)&&!(old&&[old.account,old.toAccount].includes(a.name))))return lifeToast("Choose two different eligible accounts, a date and a valid amount.");
+  if(old){const idx=current.transactions.findIndex(t=>String(t.id)===String(old.id));if(idx<0)return lifeToast("Transfer not found.");current.transactions[idx]=tx}else current.transactions.push(tx);
+  if(cfSave(latest)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();lifeToast("Transfer recorded. No money was moved by the app.")}
+ });
+}
+function cfBalanceDifference(recorded,statement){return (Math.round(statement*100)-Math.round(recorded*100))/100}
+async function cfCompareManagedBalance(){
+ const a=managedAccount(),scope=cfScope;if(!a)return;
+ const result=await lifeAskForm("Compare statement balance",[{label:"Statement date",type:"date",value:cfToday(),required:true},{label:"Actual balance (RM)",type:"number",step:"0.01",value:"",required:true,placeholder:"Enter your bank or cash balance"}],"Compare");
+ if(!result)return;const amount=Number(result[1]),date=result[0];
+ if(!lifeValidDate(date)||date>cfToday()||!result[1].trim()||!Number.isFinite(amount)||Math.abs(amount)>1000000000)return lifeToast("Enter a valid statement date and balance.");
+ const current=cfLoad()[scope],account=current.accounts.find(x=>String(x.id)===String(a.id));if(!account)return;
+ const recorded=cfAccountStats(current,account,date).balance,diff=cfBalanceDifference(recorded,amount);
+ lifeOpenDialog("Balance check",'<p class="small">'+cfEscape(account.name)+' · '+cfEscape(plannerDateText(date))+'</p><div class="account-overview-split"><div><span>Recorded balance</span><strong>'+cfMoney(recorded)+'</strong></div><div><span>Actual balance</span><strong>'+cfMoney(amount)+'</strong></div></div><p class="account-overview-balance">'+(diff===0?"Balances match":cfMoney(Math.abs(diff))+" difference")+'</p><p class="small">'+(diff===0?"No difference found in the recorded total. This does not verify individual transactions.":diff>0?"Actual balance is higher. Review missing income or transfers, duplicate expenses, and the opening balance.":"Actual balance is lower. Review missing expenses or transfers, duplicate income, and the opening balance.")+' Nothing was changed. Use account history to review. </p><button type="button" class="secondary full" onclick="lifeCloseDialog(null)">Done</button>');
 }
 function cfDisplayAccountMoney(value){return cfAccountAmountsHidden?"••••":cfMoney(value)}
 function cfToggleAccountAmounts(){cfAccountAmountsHidden=!cfAccountAmountsHidden;renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}
@@ -3126,7 +3159,7 @@ function renderCashFlowAccountManager(){
  const space=cfSpace(),account=managedAccount();
  if(!account){closeCashFlowAccountManager();return}
  const stats=cfAccountStats(space,account),archived=!!account.archived;
- document.getElementById("cfAccountManagerDetails").innerHTML='<div class="account-overview-card"><div class="account-manager-identity"><span class="account-type-icon large">'+cfAccountIcon(cfAccountType(account))+'</span><div><h2>'+cfEscape(account.name)+'</h2><p class="small">'+cfEscape(account.type||"Account")+(archived?" · Archived":" · Active")+'</p></div><button type="button" class="account-privacy" onclick="cfToggleAccountAmounts()">'+(cfAccountAmountsHidden?"Show":"Hide")+'</button></div><span class="small">Current tracked balance</span><strong class="account-overview-balance '+(stats.balance<0?"cf-negative":"")+'">'+cfDisplayAccountMoney(stats.balance)+'</strong><div class="account-overview-split"><div><span>Income this month</span><strong class="planner-positive">'+cfDisplayAccountMoney(stats.monthIncome)+'</strong></div><div><span>Expenses this month</span><strong class="cf-negative">'+cfDisplayAccountMoney(stats.monthExpense)+'</strong></div></div><p class="small" style="margin:0">'+stats.count+' linked record(s) · Manual ledger, not a connected bank balance.</p></div><div class="account-action-stack">'+(archived?'<button type="button" class="primary full" onclick="manageArchiveCashFlowAccount()">Restore account</button>':'<button type="button" class="primary full" onclick="addManagedAccountTransaction()">＋ Add transaction</button>')+'<button type="button" class="secondary full" onclick="viewManagedAccountHistory()">View account transactions ›</button></div><div class="cashflow-panel"><div class="section-heading"><h2>Manage account</h2></div><div class="account-action-stack"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button>'+(archived?'':'<button type="button" class="secondary" onclick="manageArchiveCashFlowAccount()">Archive account</button>')+'<button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div><p class="small" style="margin:12px 0 0">Archiving hides an inactive account from active balance totals and new entries. All linked transactions remain in your history.</p></div>';
+ document.getElementById("cfAccountManagerDetails").innerHTML='<div class="account-overview-card"><div class="account-manager-identity"><span class="account-type-icon large">'+cfAccountIcon(cfAccountType(account))+'</span><div><h2>'+cfEscape(account.name)+'</h2><p class="small">'+cfEscape(account.type||"Account")+(archived?" · Archived":" · Active")+'</p></div><button type="button" class="account-privacy" onclick="cfToggleAccountAmounts()">'+(cfAccountAmountsHidden?"Show":"Hide")+'</button></div><span class="small">Current tracked balance</span><strong class="account-overview-balance '+(stats.balance<0?"cf-negative":"")+'">'+cfDisplayAccountMoney(stats.balance)+'</strong><div class="account-overview-split"><div><span>Income this month</span><strong class="planner-positive">'+cfDisplayAccountMoney(stats.monthIncome)+'</strong></div><div><span>Expenses this month</span><strong class="cf-negative">'+cfDisplayAccountMoney(stats.monthExpense)+'</strong></div></div><p class="small" style="margin:0">'+stats.count+' linked record(s) · Manual ledger, not a connected bank balance.</p></div><div class="account-action-stack">'+(archived?'<button type="button" class="primary full" onclick="manageArchiveCashFlowAccount()">Restore account</button>':'<button type="button" class="primary full" onclick="addManagedAccountTransaction()">＋ Add transaction</button><button type="button" class="secondary full" onclick="openCashFlowTransfer(null,cfManagedAccountId)">⇄ Transfer</button>')+'<button type="button" class="secondary full" onclick="cfCompareManagedBalance()">Compare statement balance</button><button type="button" class="secondary full" onclick="viewManagedAccountHistory()">View account transactions ›</button></div><div class="cashflow-panel"><div class="section-heading"><h2>Manage account</h2></div><div class="account-action-stack"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button>'+(archived?'':'<button type="button" class="secondary" onclick="manageArchiveCashFlowAccount()">Archive account</button>')+'<button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div><p class="small" style="margin:12px 0 0">Archiving hides an inactive account from active balance totals and new entries. All linked transactions remain in your history.</p></div>';
 }
 function addManagedAccountTransaction(){
  const a=managedAccount();if(!a||a.archived)return;
@@ -3164,13 +3197,14 @@ async function editCashFlowAccount(id){
  if(!name)return lifeToast("Please enter an account name.");
  if(space.accounts.some(a=>String(a.id)!==String(id)&&(a.name||"").trim().toLowerCase()===name.toLowerCase()))return lifeToast("Another account already uses this name.");
  const oldName=account.name;account.name=name;account.type=type;
- if(oldName!==name)(space.transactions||[]).forEach(t=>{if(t.account===oldName)t.account=name});
+ if(oldName!==name)(space.transactions||[]).forEach(t=>{if(t.account===oldName)t.account=name;if(t.type==="transfer"&&t.toAccount===oldName)t.toAccount=name});
  if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account updated.")}
 }
 async function deleteCashFlowAccount(id){
  const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
  if(!account)return lifeToast("Account not found.");
  if(!account.archived&&space.accounts.filter(a=>!a.archived).length<=1)return lifeToast("Keep at least one active account. Restore or add another first.");
+ if(space.transactions.some(t=>t.type==="transfer"&&cfTransactionLinked(t,account.name)))return lifeToast("This account has linked transfers. Archive it instead to preserve both sides of each transfer.");
  const linked=(space.transactions||[]).filter(t=>t.account===account.name).length;
  const message=linked?"Delete "+account.name+"? "+linked+" linked transaction(s) will remain in your history but will no longer be linked to an account.":"Delete "+account.name+"? This cannot be undone.";
  if(!await lifeConfirm(message,"Delete account?"))return;
@@ -3188,7 +3222,7 @@ function renderCashFlowReports(){
 }
 async function exportCashFlowCSV(){
  const tx=cfSpace().transactions||[];if(!tx.length)return lifeToast("There are no transactions to export.");
- const rows=[["Date","Type","Description","Category","Account","Amount (RM)","Recurring","Notes"],...tx.map(t=>[t.date,t.type,t.title,t.category,t.account,t.amount,t.recurring?"Yes":"No",t.note||""])];
+ const rows=[["Date","Type","Description","Category","Account","Amount (RM)","Recurring","Notes","Transfer destination"],...tx.map(t=>[t.date,t.type,t.title,t.category,t.account,t.amount,t.recurring?"Yes":"No",t.note||"",t.type==="transfer"?t.toAccount:""])];
  const csv=rows.map(row=>row.map(v=>{let cell=String(v??"");if(typeof v!=="number"&&/^[\s]*[=+@-]/.test(cell))cell="'"+cell;return '"'+cell.replace(/"/g,'""')+'"'}).join(",")).join("\r\n");
  try{await lifeDownloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),"life-exp-"+cfScope+"-transactions.csv")}catch(error){lifeToast("Could not export transactions.")}
 }
@@ -3221,7 +3255,7 @@ function cfValidateBackup(payload){
   for(const k of ["transactions","accounts","budgets","debts"]){
    if(!s[k].every(r=>obj(r)&&id(r.id))||new Set(s[k].map(r=>String(r.id))).size!==s[k].length)fail();
   }
-  if(!s.transactions.every(t=>["expense","income"].includes(t.type)&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
+  if(!s.transactions.every(t=>(["expense","income"].includes(t.type)||(t.type==="transfer"&&cfTransferValid(t,s)))&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
   if(!s.accounts.every(a=>str(a.name)&&optionalStr(a.type)&&(a.archived===undefined||typeof a.archived==="boolean")&&(a.opening==null||(typeof a.opening==="number"&&Number.isFinite(a.opening)))))fail();
   if(!s.budgets.every(b=>num(b.amount)&&b.amount>0&&optionalStr(b.category)))fail();
   if(!s.debts.every(d=>{

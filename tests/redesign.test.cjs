@@ -30,3 +30,13 @@ test("workout plan validates date, time and completion",()=>{
  ctx.work.minutes=0;assert.ok(!run("healthWorkoutValid(work)"));
  ctx.work.minutes=20;ctx.work.date="2027-02-30";assert.ok(!run("healthWorkoutValid(work)"));
 });
+test("transfers are atomic and neither income nor expenses",()=>{
+ ctx.space={accounts:[{name:"Bank",opening:100},{name:"Cash",opening:0}],transactions:[{type:"transfer",account:"Bank",toAccount:"Cash",amount:42.25,date:"2027-01-01"}]};
+ assert.equal(run("cfTransferValid(space.transactions[0],space)"),true);
+ const o=run("cfAccountOverview(space)");
+ assert.equal(o.net,100);assert.equal(o.active[0].balance,57.75);assert.equal(o.active[1].balance,42.25);
+ assert.equal(o.active[0].monthExpense,0);assert.equal(o.active[1].monthIncome,0);
+ assert.equal(run('cfAccountStats(space,space.accounts[0],"2026-12-31").balance'),100);
+ ctx.space.transactions[0].toAccount="Bank";assert.equal(run("cfTransferValid(space.transactions[0],space)"),false);
+ ctx.space.transactions[0].toAccount="Missing";assert.equal(run("cfTransferValid(space.transactions[0],space)"),false);
+});

@@ -24,7 +24,7 @@ Finance → Financial Planner projects an available opening balance across 7, 30
 
 ## Finance
 
-Personal and Business are separate spaces. Cash Flow tracks transactions, accounts, budgets and reports. Account management groups accounts by type, shows active balances and linked records, and supports archiving without deleting transaction history. Account statistics are calculated from manual records, not connected banks. Debt supports installment loans and postpaid bills.
+Personal and Business are separate spaces. Cash Flow tracks transactions, accounts, budgets and reports. Account management groups accounts by type, shows active balances and linked records, and supports archiving without deleting transaction history. Account statistics are calculated from manual records, not connected banks. Record transfers between accounts in the same space: one record debits the source and credits the destination, with neither side counted as income or expense. Transfers appear in both account histories, the global history and CSV. Archive accounts with linked transfers rather than deleting them. Compare an actual statement balance with the ledger balance as of the statement date; the comparison never changes records. Save files containing transfers require build 192 or newer. Debt supports installment loans and postpaid bills.
 
 - An installment's overdue estimate is the monthly minimum times missed payments, less payments already applied to overdue.
 - A postpaid bill separates previous unpaid amounts, current billed amounts and unbilled usage. Monthly plan and included charges are informational and do not get counted again. Update the statement snapshot when unbilled charges appear on the next bill.
