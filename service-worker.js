@@ -1,4 +1,4 @@
-const CACHE_NAME = "life-exp-v18";
+const CACHE_NAME = "life-exp-v19";
 
 const FILES_TO_CACHE = [
   "./",
@@ -25,11 +25,22 @@ const FILES_TO_CACHE = [
   "./assets/ocr/eng.traineddata.gz"
 ];
 
+// Cache one complete release before it may become active. Bypass the HTTP
+// cache so a new release never inherits stale JavaScript/CSS from the old one.
 self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(FILES_TO_CACHE))
-  );
-  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE_NAME).then(cache =>
+    cache.addAll(FILES_TO_CACHE.map(path =>
+      new Request(new URL(path, self.registration.scope), { cache: "reload" })
+    ))
+  ));
+  // Keep the active release in use until its clients close or the user
+  // explicitly accepts an update. Do not replace an app mid-edit.
+});
+
+self.addEventListener("message", event => {
+  if (event.data?.type === "LIFE_EXP_ACTIVATE_UPDATE") {
+    event.waitUntil(self.skipWaiting());
+  }
 });
 
 self.addEventListener("activate", event => {
@@ -45,27 +56,19 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
-
+  const scope = new URL(self.registration.scope);
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin || !requestUrl.href.startsWith(self.registration.scope)) return;
+  if (requestUrl.origin !== scope.origin || !requestUrl.href.startsWith(scope.href)) return;
+  const index = new URL("./index.html", scope);
+  const appDocument = request.mode === "navigate" &&
+    (requestUrl.pathname === scope.pathname || requestUrl.pathname === index.pathname);
+  if (request.mode === "navigate" && !appDocument) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-
-    if (request.mode === "navigate") {
-      try {
-        const response = await fetch(request);
-        if (response.ok) await cache.put(request, response.clone());
-        return response;
-      } catch (error) {
-        const cachedPage = await cache.match(request);
-        const cachedIndex = await cache.match(
-          new URL("./index.html", self.registration.scope).href
-        );
-        return cachedPage || cachedIndex;
-      }
-    }
-
+    // An app navigation must use the index that belongs to these cached
+    // modules, not a freshly deployed page with a different build number.
+    if (appDocument) return (await cache.match(index.href)) || fetch(request);
     const cachedResponse = await cache.match(request);
     return cachedResponse || fetch(request);
   })());

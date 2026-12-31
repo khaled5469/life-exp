@@ -4,7 +4,7 @@ A personal, mobile-first life and finance tracker. The app is a static Progressi
 
 ## Run
 
-Open the [live app](https://khaled5469.github.io/life-exp/) in a browser. It can be installed from a supported browser's home-screen / install menu. After a successful online load and service worker installation, the app can reopen offline.
+Open the [live app](https://khaled5469.github.io/life-exp/) in a browser. It can be installed from a supported browser's home-screen / install menu. After a successful online load and service worker installation, the app can reopen offline. Starting with build 201, the installed web app keeps the current complete release together while a newer release downloads. In Settings, tap Check for update, then Update ready and confirm the reload when ready. Close other LIFE EXP tabs and save edits before applying. If upgrading from an older build without this button, close all LIFE EXP tabs and reopen online, then check the build number. APK updates remain separate and preserve compatible local data when installed over the same signed app.
 
 No account connections, paid API, backend or subscription are required by the app. Records live in the browser on the current device. Clearing site data, switching browsers or changing devices can remove access to those records.
 

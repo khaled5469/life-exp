@@ -66,6 +66,35 @@ function startApp(){
   }
 }
 startApp();
+let lifePwaRegistration=null,lifePwaApplying=false;
+function lifePwaUpdateLabel(){
+ const el=document.getElementById("lifePwaUpdate");
+ if(!el||!lifePwaRegistration)return;
+ el.classList.remove("hidden");
+ const ready=!!lifePwaRegistration.waiting;
+ document.getElementById("lifePwaUpdateTitle").textContent=ready?"Update ready":"Check for update";
+ document.getElementById("lifePwaUpdateStatus").textContent=ready?"A complete offline update is ready to apply.":"Keep your offline app current.";
+}
+function lifePwaWatchWorker(worker){
+ if(worker)worker.addEventListener("statechange",()=>{if(worker.state==="installed"||worker.state==="activated")lifePwaUpdateLabel()});
+}
+async function lifePwaCheckUpdate(){
+ const reg=lifePwaRegistration;
+ if(!reg||lifePwaApplying)return;
+ if(!reg.waiting){
+  try{await reg.update();lifePwaUpdateLabel();if(!reg.waiting)lifeToast(reg.installing?"Downloading the offline update…":"No new update is ready.")}
+  catch(error){lifeToast("Could not check for updates. Your offline app still works.")}
+  return;
+ }
+ if(!await lifeConfirm("Close other LIFE EXP tabs and finish any edits first. Apply the new update and reload now? Your saved records stay on this device.","Apply update?"))return;
+ if(!reg.waiting){location.reload();return;}
+ lifePwaApplying=true;
+ reg.waiting.postMessage({type:"LIFE_EXP_ACTIVATE_UPDATE"});
+}
 if(!window.LifeExpAndroid&&"serviceWorker" in navigator&&window.isSecureContext){
- navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("Offline setup unavailable:",error));
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(lifePwaApplying)location.reload();else lifePwaUpdateLabel()});
+ navigator.serviceWorker.register("./service-worker.js").then(reg=>{
+  lifePwaRegistration=reg;lifePwaUpdateLabel();lifePwaWatchWorker(reg.installing);
+  reg.addEventListener("updatefound",()=>lifePwaWatchWorker(reg.installing));
+ }).catch(error=>console.warn("Offline setup unavailable:",error));
 }
