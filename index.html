@@ -1160,6 +1160,11 @@ body:has(#profileScreen.active) .bottom-nav button.active{
   box-shadow:none!important;
   color:var(--accent);
 }
+.bottom-nav button.active::before,
+body:has(#profileScreen.active) .bottom-nav button.active::before{
+  background:transparent!important;
+  box-shadow:none!important;
+}
 </style>
 </head>
 
