@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const vm=require("node:vm");
 const fs=require("node:fs");
 const path=require("node:path");
-const app=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+const app=require("./source.cjs").readAppSource();
 const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
 const data={personal:{accounts:[],transactions:[],budgets:[],debts:[],categories:{income:[],expense:[]}},business:{accounts:[],transactions:[],budgets:[],debts:[],categories:{income:[],expense:[]}}};
 const values={};

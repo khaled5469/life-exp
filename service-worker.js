@@ -1,4 +1,4 @@
-const CACHE_NAME = "life-exp-v16";
+const CACHE_NAME = "life-exp-v17";
 
 const FILES_TO_CACHE = [
   "./",
@@ -8,6 +8,15 @@ const FILES_TO_CACHE = [
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/receipt.js",
+  "./assets/app.css",
+  "./assets/core.js",
+  "./assets/health.js",
+  "./assets/finance-state.js",
+  "./assets/calendar-eva.js",
+  "./assets/finance.js",
+  "./assets/data.js",
+  "./assets/profile.js",
+  "./assets/ui.js",
   "./assets/exercises.js",
   "./assets/ocr/tesseract.min.js",
   "./assets/ocr/worker.min.js",

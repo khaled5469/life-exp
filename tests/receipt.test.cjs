@@ -1,6 +1,6 @@
 const {test}=require("node:test");const assert=require("node:assert/strict");const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
 const ctx=vm.createContext({Blob});
-const app=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+const app=require("./source.cjs").readAppSource();
 vm.runInContext(app.slice(app.indexOf("function lifeValidDate(value)"),app.indexOf("function healthDiaryLoad(")),ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname,"..","assets","receipt.js"),"utf8"),ctx);
 const run=s=>vm.runInContext(s,ctx);

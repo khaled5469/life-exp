@@ -1,6 +1,6 @@
 const {test}=require("node:test");const assert=require("node:assert/strict");
 const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
-const app=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+const app=require("./source.cjs").readAppSource();
 const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
 class FixedDate extends Date {constructor(...args){super(...(args.length?args:["2027-01-01T11:00:00"]))}}
 const ctx=vm.createContext({Date:FixedDate});

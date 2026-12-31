@@ -39,7 +39,7 @@ Calendar shows manually saved events, open EVA tasks and debt due dates derived 
 
 ## Development
 
-`index.html` contains the interface, styles and app logic. `manifest.json` and `service-worker.js` support installation and offline access. The original app logic is in index.html; receipt handling and the exercise library are separated into assets/receipt.js and assets/exercises.js. The receipt OCR engine is pinned and bundled locally under assets/ocr, with licenses.
+`index.html` contains the interface, styles and app logic. `manifest.json` and `service-worker.js` support installation and offline access. The layout remains in index.html; styles are in assets/app.css and classic scripts are split by responsibility (core, health, finance state, calendar/EVA, finance, portable data, profile and UI/startup). Receipt handling and the exercise library remain in their own modules. Both PWA service worker and Android build package the exact same files. The receipt OCR engine is pinned and bundled locally under assets/ocr, with licenses.
 
 Run the regression tests with Node.js (no packages to install):
 

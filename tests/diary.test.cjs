@@ -2,7 +2,7 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const vm=require("node:vm");
 const fs=require("node:fs"),path=require("node:path");
-const app=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+const app=require("./source.cjs").readAppSource();
 const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
 let raw="{}";
 const data={personal:{debts:[{id:"bill",name:"Test postpaid",type:"postpaid",billPastDue:80,billCurrentDue:120,billUnbilled:30,dueDate:"2027-01-15"},{id:"paid",name:"Paid loan",outstanding:0,minimumPayment:100,dueDate:"2027-01-15"}]},business:{debts:[{id:"loan",name:"Test loan",outstanding:500,minimumPayment:50,dueDate:"2027-01-20"}]}};
