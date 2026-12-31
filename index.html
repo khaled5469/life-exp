@@ -1257,6 +1257,14 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
   line-height:1!important;
   margin:0!important;
 }
+
+/* Rounded top edge for the full-width bottom navigation */
+.bottom-nav{
+  border-radius:18px 18px 0 0!important;
+  overflow:hidden;
+  background:var(--panel);
+  clip-path:inset(0 round 18px 18px 0 0);
+}
 </style>
 </head>
 
