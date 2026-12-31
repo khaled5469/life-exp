@@ -1732,7 +1732,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026169</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026170</div>
   </div>
 </div>
 </section>
@@ -2266,9 +2266,53 @@ document.addEventListener("pointermove",event=>{
 });
 document.addEventListener("pointerup",event=>{if(event.pointerId===cfTransactionHoldPointer)cfCancelTransactionHold()});
 document.addEventListener("pointercancel",event=>{if(event.pointerId===cfTransactionHoldPointer)cfCancelTransactionHold()});
-function cfTransactionNameClick(id){
- if(cfSuppressNextTransactionClick){cfSuppressNextTransactionClick=false;if(cfTransactionSuppressTimer!==null)clearTimeout(cfTransactionSuppressTimer);cfTransactionSuppressTimer=null;return}
- editCashFlowTransaction(id)
+const cfTransactionInteractionHosts=new WeakSet();
+let cfTransactionPressTimer=null,cfTransactionPressRow=null,cfTransactionPressStart=null,cfTransactionLongPressed=false,cfTransactionSuppressClickUntil=0;
+function cfStopTransactionPress(){
+ if(cfTransactionPressTimer!==null)clearTimeout(cfTransactionPressTimer);
+ cfTransactionPressTimer=null;cfTransactionPressRow=null;cfTransactionPressStart=null;
+}
+function cfToggleTransactionSelection(id){
+ const key=String(id),index=cfSelectedTransactionIds.indexOf(key);
+ if(index>=0)cfSelectedTransactionIds.splice(index,1);else cfSelectedTransactionIds.push(key);
+ cfBulkSelectMode=true;cfUpdateBulkActions();renderCashFlowHistory();
+}
+function cfBindTransactionInteractions(){
+ const host=document.getElementById("cfAllTransactionList");
+ if(!host||cfTransactionInteractionHosts.has(host))return;
+ cfTransactionInteractionHosts.add(host);
+ host.addEventListener("pointerdown",event=>{
+  const row=event.target.closest&&event.target.closest(".cf-transaction-row");
+  if(!row||!host.contains(row)||event.isPrimary===false||(event.button!==undefined&&event.button!==0))return;
+  cfStopTransactionPress();cfTransactionLongPressed=false;cfTransactionPressRow=row;
+  cfTransactionPressStart={x:event.clientX,y:event.clientY,pointerId:event.pointerId};
+  const id=row.getAttribute("data-cf-transaction-id");
+  cfTransactionPressTimer=setTimeout(()=>{
+   cfTransactionPressTimer=null;if(!cfTransactionPressRow)return;
+   cfTransactionLongPressed=true;cfTransactionSuppressClickUntil=Date.now()+1000;
+   cfToggleTransactionSelection(id);
+  },600);
+ });
+ host.addEventListener("pointermove",event=>{
+  if(!cfTransactionPressStart||event.pointerId!==cfTransactionPressStart.pointerId)return;
+  if(Math.hypot(event.clientX-cfTransactionPressStart.x,event.clientY-cfTransactionPressStart.y)>12)cfStopTransactionPress();
+ });
+ const finishPress=event=>{if(cfTransactionPressStart&&event.pointerId===cfTransactionPressStart.pointerId)cfStopTransactionPress()};
+ document.addEventListener("pointerup",finishPress);document.addEventListener("pointercancel",finishPress);
+ host.addEventListener("click",event=>{
+  const row=event.target.closest&&event.target.closest(".cf-transaction-row");
+  if(!row||!host.contains(row))return;
+  if(Date.now()<cfTransactionSuppressClickUntil){event.preventDefault();event.stopPropagation();return}
+  const id=row.getAttribute("data-cf-transaction-id");
+  if(cfBulkSelectMode)cfToggleTransactionSelection(id);else editCashFlowTransaction(id);
+ });
+ host.addEventListener("keydown",event=>{
+  if(event.key!=="Enter"&&event.key!==" ")return;
+  const row=event.target.closest&&event.target.closest(".cf-transaction-row");
+  if(!row||!host.contains(row))return;
+  event.preventDefault();const id=row.getAttribute("data-cf-transaction-id");
+  if(cfBulkSelectMode)cfToggleTransactionSelection(id);else editCashFlowTransaction(id);
+ });
 }
 function cfDeleteSelectedTransactions(){
  if(!cfSelectedTransactionIds.length)return;
@@ -2279,9 +2323,8 @@ function cfDeleteSelectedTransactions(){
  if(cfSave(data)){cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlowTransactions();}
 }
 function cfTransactionRow(t){
- const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−",id=JSON.stringify(String(t.id)),selected=cfSelectedTransactionIds.includes(String(t.id));
- const role=cfBulkSelectMode?'role="checkbox" aria-checked="'+selected+'"':'role="button" tabindex="0"';
- return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" onclick="cfTransactionNameClick('+id+')" '+role+' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();cfTransactionNameClick('+id+') }"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−",selected=cfSelectedTransactionIds.includes(String(t.id));
+ return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'" tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
@@ -2300,7 +2343,9 @@ function renderCashFlowHistory(){
  if(cat){const selected=cat.value,categories=[...new Set(all.map(t=>t.category==null||t.category===""?"__uncategorized__":String(t.category)))].sort();cat.innerHTML='<option value="all">All categories</option>'+categories.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c==="__uncategorized__"?"Uncategorized":c)+'</option>').join("");cat.value=Array.from(cat.options).some(option=>option.value===selected)?selected:"all"}
  const filtered=all.filter(t=>(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account].join(" ").toLowerCase().includes(search));
  document.getElementById("cfAllTransactionCount").textContent=filtered.length+" records";
- document.getElementById("cfAllTransactionList").innerHTML=filtered.length?filtered.map(cfTransactionRow).join(""):cfEmpty("No matching transactions found.");
+ const list=document.getElementById("cfAllTransactionList");
+ list.innerHTML=filtered.length?filtered.map(cfTransactionRow).join(""):cfEmpty("No matching transactions found.");
+ cfBindTransactionInteractions();
 }
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="section-heading"><h2>'+title+'</h2><button class="icon-button" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
