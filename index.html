@@ -1243,13 +1243,15 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
       <h2 id="avatarActionsTitle">Profile Picture</h2>
       <p>Choose what you want to do with your avatar.</p>
       <div class="cover-actions-buttons">
-        <button type="button" class="primary" onclick="openAvatarImagePicker()">Upload Picture</button>
+        <button type="button" class="primary" onclick="openAvatarCamera()">Take Photo</button>
+        <button type="button" class="primary" onclick="openAvatarImagePicker()">Choose from Gallery</button>
         <button type="button" class="danger" id="deleteAvatarButton" onclick="deleteAvatarImage()">Delete Avatar</button>
       </div>
       <button type="button" class="popup-close-button cover-actions-close" onclick="closeAvatarActions()" aria-label="Close avatar options" title="Close">×</button>
     </div>
   </div>
-  <input class="profile-cover-file" id="profileAvatarInput" type="file" accept="image/*" onchange="handleAvatarImageChange(event)" aria-label="Upload profile avatar picture">
+  <input class="profile-cover-file" id="profileAvatarInput" type="file" accept="image/*" onchange="handleAvatarImageChange(event)" aria-label="Choose profile avatar picture">
+  <input class="profile-cover-file" id="profileCameraInput" type="file" accept="image/*" capture="user" onchange="handleAvatarImageChange(event)" aria-label="Take profile picture">
   <div class="cover-actions-overlay hidden" id="coverActionsOverlay" onclick="handleCoverActionsBackdrop(event)" role="presentation">
     <div class="cover-actions-dialog" role="dialog" aria-modal="true" aria-labelledby="coverActionsTitle">
       <h2 id="coverActionsTitle">Cover Photo</h2>
@@ -2345,6 +2347,11 @@ function closeAvatarActions(){
 }
 function handleAvatarActionsBackdrop(event){
   if(event.target.id==="avatarActionsOverlay")closeAvatarActions();
+}
+function openAvatarCamera(){
+  closeAvatarActions();
+  const camera=document.getElementById("profileCameraInput");
+  if(camera){camera.value="";camera.click();}
 }
 function openAvatarImagePicker(){
   const picker=document.getElementById("profileAvatarInput");
