@@ -443,11 +443,11 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 #cashFlowScreen .cashflow-scope{border:0;background:transparent;padding:0}
 #cashFlowScreen .cashflow-scope button{border:0;box-shadow:none}
 
-#cashFlowScreen .cf-mode-switch{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch{
   display:flex;align-items:center;justify-content:flex-end;gap:3px;
   padding:0;border:0;background:transparent;overflow:visible
 }
-#cashFlowScreen .cf-mode-switch button{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button{
   width:40px;min-width:40px;height:40px;flex:0 0 auto;
   display:inline-flex;align-items:center;justify-content:center;gap:0;
   padding:0 10px;border:0;border-radius:20px;background:transparent;
@@ -455,22 +455,22 @@ body:has(#profileScreen.active) .bottom-nav button.active{
   overflow:hidden;box-shadow:none;
   transition:width var(--motion-layout) var(--motion-ease),color var(--motion-ui) ease,transform var(--motion-fast) ease
 }
-#cashFlowScreen .cf-mode-switch button.active{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button.active{
   width:118px;justify-content:flex-start;gap:8px;
   color:var(--accent);background:transparent;box-shadow:none
 }
-#cashFlowScreen .cf-mode-switch button svg{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button svg{
   width:20px;height:20px;flex:0 0 20px;display:block;fill:none;
   stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round
 }
-#cashFlowScreen .cf-mode-switch .cf-mode-label{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch .cf-mode-label{
   display:block;max-width:0;opacity:0;overflow:hidden;
   transition:max-width var(--motion-layout) var(--motion-ease),opacity var(--motion-ui) ease
 }
-#cashFlowScreen .cf-mode-switch button.active .cf-mode-label{max-width:76px;opacity:1}
-#cashFlowScreen .cf-mode-switch button:active{transform:scale(.96)}
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button.active .cf-mode-label{max-width:76px;opacity:1}
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button:active{transform:scale(.96)}
 @media(prefers-reduced-motion:reduce){
-  #cashFlowScreen .cf-mode-switch button,#cashFlowScreen .cf-mode-switch .cf-mode-label{transition:none}
+  #cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button,#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch .cf-mode-label{transition:none}
 }
 .cashflow-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .cashflow-summary-card{min-width:0;padding:15px;background:var(--panel);border:1px solid var(--border);border-radius:15px;display:flex;flex-direction:column;gap:8px}
@@ -1526,7 +1526,14 @@ body{
       </button>
       <div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">Debt</h1></div>
     </div>
-    <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope"><button type="button" id="debtPersonalScope" class="active" onclick="setDebtScope('personal')">Personal</button><button type="button" id="debtBusinessScope" onclick="setDebtScope('business')">Business</button></div></div>
+    <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope cf-mode-switch" role="group" aria-label="Debt financial space">
+      <button type="button" id="debtPersonalScope" class="active" aria-label="Personal" aria-pressed="true" onclick="setDebtScope('personal')">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="cf-mode-label">Personal</span>
+      </button>
+      <button type="button" id="debtBusinessScope" aria-label="Business" aria-pressed="false" onclick="setDebtScope('business')">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg><span class="cf-mode-label">Business</span>
+      </button>
+    </div></div>
     <div class="debt-summary-card"><span>Total outstanding debt</span><strong id="debtTotalOutstanding">RM 0.00</strong><small id="debtCount">0 active debts</small></div>
     <div class="cashflow-panel">
       <div class="section-heading"><h2>Your debts</h2><button type="button" class="primary" onclick="openDebtForm()">＋ Add debt</button></div>
@@ -1791,7 +1798,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026180</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026181</div>
   </div>
 </div>
 </section>
@@ -2088,7 +2095,7 @@ async function deleteCalendarEvent(id){const a=calendarLoadEvents(),e=a.find(x=>
 /* DEBT TRACKER */
 let debtEditingId=null;
 function openDebtScreen(){showScreen("debtScreen");setDebtScope(cfScope)}
-function setDebtScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;document.getElementById("debtPersonalScope").classList.toggle("active",scope==="personal");document.getElementById("debtBusinessScope").classList.toggle("active",scope==="business");renderDebts()}
+function setDebtScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;const personal=scope==="personal";const personalButton=document.getElementById("debtPersonalScope"),businessButton=document.getElementById("debtBusinessScope");personalButton.classList.toggle("active",personal);businessButton.classList.toggle("active",!personal);personalButton.setAttribute("aria-pressed",String(personal));businessButton.setAttribute("aria-pressed",String(!personal));renderDebts()}
 function renderDebts(){
  const debts=cfSpace().debts||[],active=debts.filter(d=>Number(d.outstanding)>0),total=active.reduce((sum,d)=>sum+Number(d.outstanding||0),0);
  document.getElementById("debtTotalOutstanding").textContent=cfMoney(total);
