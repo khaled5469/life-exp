@@ -1732,7 +1732,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026167</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026168</div>
   </div>
 </div>
 </section>
@@ -2279,7 +2279,7 @@ function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&
 function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="section-heading"><h2>'+title+'</h2><button class="icon-button" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
 function cfCloseModal(){const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
 function openCashFlowTransactionForm(id,presetType){
- const space=cfSpace(),old=(space.transactions||[]).find(t=>t.id===id),accounts=space.accounts||[],type=old?.type||presetType||"expense";cfEditingId=id||null;
+ const space=cfSpace(),old=(space.transactions||[]).find(t=>String(t.id)===String(id)),accounts=space.accounts||[],type=old?.type||presetType||"expense";cfEditingId=id==null?null:String(id);
  const accountOptions=accounts.map(a=>'<option '+(old?.account===a.name?"selected":"")+'>'+cfEscape(a.name)+'</option>').join("");
  const actions=old?'<div class="cashflow-form-actions"><button type="submit" class="save-button">Save</button><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="button" class="danger" onclick="deleteCashFlowTransaction('+JSON.stringify(id)+')">Delete</button></div>':'<div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div>';
  cfShowModal(old?"Edit transaction":"Add transaction",'<form onsubmit="saveCashFlowTransaction(event)"><div class="cashflow-form-grid"><div class="field"><label>Type</label><select id="cfFormType" onchange="cfUpdateCategoryOptions()"><option value="expense" '+(type==="expense"?"selected":"")+'>Expense</option><option value="income" '+(type==="income"?"selected":"")+'>Income</option></select></div><div class="field"><label>Amount (RM)</label><input id="cfFormAmount" type="number" min="0.01" step="0.01" required value="'+(old?.amount||"")+'" placeholder="0.00"></div><div class="field full-width"><label>Description</label><input id="cfFormTitle" required maxlength="80" value="'+cfEscape(old?.title||"")+'" placeholder="e.g. Monthly salary"></div><div class="field"><label for="cfFormCategory">Category</label><select id="cfFormCategory"></select></div><div class="field"><label>Account</label><select id="cfFormAccount">'+accountOptions+'</select></div><div class="field"><label>Date</label><input id="cfFormDate" type="date" required value="'+(old?.date||cfToday())+'"></div><div class="field"><label>Repeat</label><select id="cfFormRecurring"><option value="no">One-time</option><option value="yes" '+(old?.recurring?"selected":"")+'>Recurring reminder</option></select></div><div class="field full-width"><label>Notes (optional)</label><input id="cfFormNote" maxlength="200" value="'+cfEscape(old?.note||"")+'" placeholder="Additional details"></div></div>'+actions+'</form>');
@@ -2302,7 +2302,7 @@ function saveCashFlowTransaction(event){
  event.preventDefault();const data=cfLoad(),space=data[cfScope],type=document.getElementById("cfFormType").value,amount=Number(document.getElementById("cfFormAmount").value),title=document.getElementById("cfFormTitle").value.trim();
  if(!title||!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a description and a valid amount.");
  const tx={id:cfEditingId||String(Date.now()),type,amount,title,category:document.getElementById("cfFormCategory").value,account:document.getElementById("cfFormAccount").value,date:document.getElementById("cfFormDate").value,recurring:document.getElementById("cfFormRecurring").value==="yes",note:document.getElementById("cfFormNote").value.trim()};
- if(cfEditingId){const i=space.transactions.findIndex(t=>t.id===cfEditingId);if(i>=0)space.transactions[i]=tx}else space.transactions.push(tx);
+ if(cfEditingId){const i=space.transactions.findIndex(t=>String(t.id)===String(cfEditingId));if(i>=0)space.transactions[i]=tx}else space.transactions.push(tx);
  if(cfSave(data)){cfCloseModal();renderCashFlow()}
 }
 function editCashFlowTransaction(id){openCashFlowTransactionForm(id)}
