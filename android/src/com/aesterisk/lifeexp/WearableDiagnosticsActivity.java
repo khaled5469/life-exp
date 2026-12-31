@@ -1,0 +1,258 @@
+package com.aesterisk.lifeexp;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattService;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.view.View;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Opt-in, foreground-only BLE service discovery. No characteristic values,
+ * notifications, device configuration, pairing changes or firmware operations.
+ * No addresses or diagnostic results are persisted or sent anywhere.
+ */
+public final class WearableDiagnosticsActivity extends Activity {
+    private static final int REQUEST_NEARBY = 6031;
+    private static final long SCAN_MS = 12000L, CONNECTION_MS = 18000L;
+    private static final int BG = Color.rgb(14,21,19), PANEL = Color.rgb(32,46,40);
+    private static final int FG = Color.rgb(237,246,241), MUTED = Color.rgb(178,195,186);
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Map<String, Candidate> candidates = new LinkedHashMap<>();
+    private BluetoothManager manager;
+    private BluetoothAdapter adapter;
+    private BluetoothLeScanner scanner;
+    private BluetoothGatt activeGatt;
+    private boolean scanning, foreground;
+    private CheckBox showOther;
+    private TextView status, report;
+    private LinearLayout results;
+    private Button scanButton, stopButton, copyButton;
+    private String selectedName = "", reportText = "";
+
+    private static final class Candidate {
+        final BluetoothDevice device; final String name; final String detail;
+        Candidate(BluetoothDevice device, String name, String detail) {this.device=device;this.name=name;this.detail=detail;}
+    }
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        manager = (BluetoothManager)getSystemService(Context.BLUETOOTH_SERVICE);
+        adapter = manager == null ? null : manager.getAdapter();
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16),dp(16),dp(16),dp(24));
+        scroll.addView(root);
+        Button back = button("‹ Back to LIFE EXP");back.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){finish();}});root.addView(back);
+        TextView title = label("Wearable lab",26,FG);root.addView(title);
+        root.addView(label("EXPERIMENTAL · READ-ONLY",12,MUTED));
+        root.addView(label("Identify Bluetooth services exposed by your own watch. This does not sync health data, change settings, update firmware, or remove the Aolon app. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
+        showOther = new CheckBox(this);showOther.setText("Show other named nearby devices");showOther.setTextColor(FG);showOther.setChecked(false);root.addView(showOther);
+        scanButton = button("Find Aolon / GT6 watch"); scanButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){requestAndScan();}});root.addView(scanButton);
+        stopButton = button("Stop check");stopButton.setEnabled(false);stopButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){cancelCheck("Check stopped.");}});root.addView(stopButton);
+        status = label("Ready. Bluetooth permission is requested only when you start a check.",14,MUTED);root.addView(status);
+        results = new LinearLayout(this);results.setOrientation(LinearLayout.VERTICAL);root.addView(results);
+        report = label("",13,FG);report.setTextIsSelectable(true);root.addView(report);
+        copyButton = button("Copy service report");copyButton.setEnabled(false);copyButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){copyReport();}});root.addView(copyButton);
+        setContentView(scroll);
+    }
+    private int dp(int value){return (int)(value*getResources().getDisplayMetrics().density+.5f);}
+    private TextView label(String value,int size,int color){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setPadding(dp(4),dp(8),dp(4),dp(8));return t;
+    }
+    private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextColor(FG);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PANEL));b.setMinHeight(dp(48));return b;}
+    @Override protected void onStart(){super.onStart();foreground=true;}
+    @Override protected void onStop(){foreground=false;cancelCheck("Check stopped when leaving the screen.");candidates.clear();results.removeAllViews();super.onStop();}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);stopScan();closeGatt();super.onDestroy();}
+    private boolean has(String permission){return checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED;}
+    private boolean hasNearby(){
+        return Build.VERSION.SDK_INT>=31 ? has(Manifest.permission.BLUETOOTH_SCAN)&&has(Manifest.permission.BLUETOOTH_CONNECT) : has(Manifest.permission.ACCESS_FINE_LOCATION);
+    }
+    private void requestAndScan(){
+        if(!foreground)return;
+        if(adapter==null||!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)){status.setText("This Android device does not support Bluetooth LE.");return;}
+        if(!hasNearby()){
+            if(Build.VERSION.SDK_INT>=31)requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},REQUEST_NEARBY);
+            else requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},REQUEST_NEARBY);
+            return;
+        }
+        startScan();
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grant){
+        super.onRequestPermissionsResult(request,permissions,grant);
+        if(request==REQUEST_NEARBY){
+            if(hasNearby()&&foreground)startScan();
+            else status.setText("Bluetooth permission was not granted. Nothing was changed.");
+        }
+    }
+    private boolean matching(String name){
+        String n=name.toLowerCase(Locale.ROOT);return n.contains("aolon")||n.contains("gt6")||n.contains("gt 6");
+    }
+    private void addCandidate(BluetoothDevice device,String advertisedName,String detail){
+        if(!foreground||device==null)return;
+        try{
+            String name=advertisedName;
+            if(name==null||name.trim().isEmpty())name=device.getName();
+            if(name==null||name.trim().isEmpty()||(!matching(name)&&!showOther.isChecked()))return;
+            name=name.trim();
+            String key=device.getAddress(); // in-memory deduplication only, never shown or copied
+            if(candidates.size()>=30&&!candidates.containsKey(key))return;
+            if(!candidates.containsKey(key)){
+                final Candidate candidate=new Candidate(device,name,detail);candidates.put(key,candidate);
+                Button row=button(candidate.name+" · "+candidate.detail);
+                row.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmDiscovery(candidate);}});results.addView(row);
+            }
+        }catch(SecurityException ignored){}
+    }
+    private final Runnable scanTimeout=new Runnable(){@Override public void run(){
+        stopScan();
+        status.setText(candidates.isEmpty()?"No matching watch found. Keep it nearby and try again; a connected watch may stop advertising.":"Scan finished. Select only your own watch to inspect its services.");
+        scanButton.setEnabled(true);stopButton.setEnabled(false);
+    }};
+    private final ScanCallback scanCallback=new ScanCallback(){
+        @Override public void onScanResult(int type,final ScanResult result){handler.post(new Runnable(){@Override public void run(){
+            if(!scanning||!foreground)return;
+            String name=result.getScanRecord()==null?null:result.getScanRecord().getDeviceName();
+            addCandidate(result.getDevice(),name,"Nearby BLE");
+        }});}
+        @Override public void onBatchScanResults(List<ScanResult> batch){for(ScanResult r:batch)onScanResult(0,r);}
+        @Override public void onScanFailed(final int error){handler.post(new Runnable(){@Override public void run(){if(!scanning)return;stopScan();status.setText("Bluetooth scan could not start ("+error+"). Known devices may still appear.");scanButton.setEnabled(true);stopButton.setEnabled(false);}});}
+    };
+    private void startScan(){
+        if(!foreground||!hasNearby())return;
+        cancelCheck("Preparing scan…");candidates.clear();results.removeAllViews();report.setText("");reportText="";copyButton.setEnabled(false);
+        try{
+            if(!adapter.isEnabled()){status.setText("Turn Bluetooth on in Android settings, then retry.");return;}
+            // Already-connected BLE devices and paired watch names can be listed
+            // without changing pairing, even if the watch is no longer advertising.
+            for(BluetoothDevice d:manager.getConnectedDevices(BluetoothProfile.GATT))addCandidate(d,null,"Connected LE");
+            for(BluetoothDevice d:adapter.getBondedDevices())addCandidate(d,null,"Known paired device");
+            scanner=adapter.getBluetoothLeScanner();
+            if(scanner==null){status.setText("BLE scanner unavailable. If the watch appears above, you can inspect it.");return;}
+            scanning=true;scanButton.setEnabled(false);stopButton.setEnabled(true);
+            status.setText("Scanning for 12 seconds. Select your own watch only.");
+            scanner.startScan(new ArrayList<>(),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build(),scanCallback);
+            handler.postDelayed(scanTimeout,SCAN_MS);
+        }catch(SecurityException|IllegalStateException e){stopScan();status.setText("Bluetooth scan unavailable. Check Android permissions or Bluetooth settings.");scanButton.setEnabled(true);stopButton.setEnabled(false);}
+    }
+    private void stopScan(){
+        handler.removeCallbacks(scanTimeout);
+        boolean wasScanning=scanning;scanning=false;
+        if(wasScanning&&scanner!=null)try{scanner.stopScan(scanCallback);}catch(SecurityException|IllegalStateException ignored){}
+        scanner=null;
+    }
+    private void confirmDiscovery(final Candidate c){
+        stopScan();scanButton.setEnabled(true);stopButton.setEnabled(false);
+        new AlertDialog.Builder(this).setTitle("Inspect "+c.name+"?")
+            .setMessage("This opens a short Bluetooth service discovery connection and lists service/characteristic UUIDs and capabilities. No characteristic data is read or changed. Cancel any unexpected pairing prompt. This does not replace the Aolon app yet.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Inspect services",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){connect(c);}}).show();
+    }
+    private final Runnable connectionTimeout=new Runnable(){@Override public void run(){if(activeGatt!=null){closeGatt();status.setText("Watch did not respond to service discovery. No settings were changed.");scanButton.setEnabled(true);stopButton.setEnabled(false);}}};
+    private void connect(Candidate c){
+        if(!foreground||!hasNearby())return;
+        closeGatt();selectedName=c.name;reportText="";report.setText("");copyButton.setEnabled(false);
+        status.setText("Discovering services on "+c.name+"…");scanButton.setEnabled(false);stopButton.setEnabled(true);
+        try{
+            activeGatt=c.device.connectGatt(this,false,gattCallback,BluetoothDevice.TRANSPORT_LE);
+            if(activeGatt==null)throw new IllegalStateException("No connection");
+            handler.postDelayed(connectionTimeout,CONNECTION_MS);
+        }catch(SecurityException|IllegalStateException e){closeGatt();status.setText("Unable to open a service discovery connection.");scanButton.setEnabled(true);stopButton.setEnabled(false);}
+    }
+    private final BluetoothGattCallback gattCallback=new BluetoothGattCallback(){
+        @Override public void onConnectionStateChange(final BluetoothGatt gatt,final int result,final int newState){
+            handler.post(new Runnable(){@Override public void run(){
+                if(!foreground||gatt!=activeGatt)return;
+                if(result==BluetoothGatt.GATT_SUCCESS&&newState==BluetoothProfile.STATE_CONNECTED){
+                    try{if(!gatt.discoverServices())failed("Could not start service discovery.");}
+                    catch(SecurityException e){failed("Bluetooth permission was lost.");}
+                }else if(result!=BluetoothGatt.GATT_SUCCESS||newState==BluetoothProfile.STATE_DISCONNECTED){
+                    failed("Watch connection ended (code "+result+"). Existing pairing was not changed.");
+                }
+            }});
+        }
+        @Override public void onServicesDiscovered(final BluetoothGatt gatt,final int result){
+            handler.post(new Runnable(){@Override public void run(){
+                if(!foreground||gatt!=activeGatt)return;
+                if(result!=BluetoothGatt.GATT_SUCCESS){failed("Service discovery failed ("+result+").");return;}
+                try{
+                    List<BluetoothGattService> services=gatt.getServices();
+                    StringBuilder out=new StringBuilder("LIFE EXP wearable lab\nDevice: ").append(selectedName).append("\nServices: ").append(services.size()).append("\n");
+                    for(BluetoothGattService service:services){
+                        String uuid=service.getUuid().toString();
+                        out.append("\nService ").append(uuid).append(standardLabel(uuid)).append("\n");
+                        for(BluetoothGattCharacteristic ch:service.getCharacteristics()){
+                            out.append("  ").append(ch.getUuid()).append(" [").append(capabilities(ch.getProperties())).append("]\n");
+                        }
+                    }
+                    out.append("\nDiscovery only. No data values were requested, no settings changed. No device address included.");
+                    reportText=out.toString();report.setText(reportText);copyButton.setEnabled(true);
+                    closeGatt();status.setText("Service discovery complete. Copy the report if you want to share it for analysis.");
+                    scanButton.setEnabled(true);stopButton.setEnabled(false);
+                }catch(SecurityException e){failed("Bluetooth permission was lost.");}
+            }});
+        }
+    };
+    private static String standardLabel(String uuid){
+        if(uuid.startsWith("0000180f-"))return " (Battery)";
+        if(uuid.startsWith("0000180d-"))return " (Heart Rate)";
+        if(uuid.startsWith("0000180a-"))return " (Device Information)";
+        if(uuid.startsWith("00001816-"))return " (Cycling Speed/Cadence)";
+        if(uuid.startsWith("00001814-"))return " (Running Speed/Cadence)";
+        if(uuid.startsWith("00001826-"))return " (Fitness Machine)";
+        return "";
+    }
+    private static String capabilities(int flags){
+        List<String> names=new ArrayList<>();
+        if((flags&BluetoothGattCharacteristic.PROPERTY_READ)!=0)names.add("read");
+        if((flags&BluetoothGattCharacteristic.PROPERTY_NOTIFY)!=0)names.add("notify");
+        if((flags&BluetoothGattCharacteristic.PROPERTY_INDICATE)!=0)names.add("indicate");
+        if((flags&BluetoothGattCharacteristic.PROPERTY_WRITE)!=0)names.add("write-capable");
+        if((flags&BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)!=0)names.add("write-no-response-capable");
+        return android.text.TextUtils.join(", ",names);
+    }
+    private void failed(String text){closeGatt();status.setText(text);scanButton.setEnabled(true);stopButton.setEnabled(false);}
+    private void closeGatt(){
+        handler.removeCallbacks(connectionTimeout);
+        BluetoothGatt old=activeGatt;activeGatt=null;
+        if(old!=null){try{old.disconnect();}catch(SecurityException ignored){}try{old.close();}catch(SecurityException ignored){}}
+    }
+    private void cancelCheck(String text){stopScan();closeGatt();if(status!=null)status.setText(text);if(scanButton!=null)scanButton.setEnabled(true);if(stopButton!=null)stopButton.setEnabled(false);}
+    private void copyReport(){
+        if(reportText.isEmpty())return;
+        ClipboardManager clipboard=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+        if(clipboard!=null){clipboard.setPrimaryClip(ClipData.newPlainText("Wearable service report",reportText));Toast.makeText(this,"Service report copied. Share it only if you choose.",Toast.LENGTH_SHORT).show();}
+    }
+}

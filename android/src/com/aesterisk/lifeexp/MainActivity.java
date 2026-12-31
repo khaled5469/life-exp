@@ -165,6 +165,9 @@ public final class MainActivity extends Activity {
         private String name, mime;
         private long bytes;
         private boolean picking;
+        @JavascriptInterface public void openWearableDiagnostics() {
+            runOnUiThread(new Runnable(){@Override public void run(){startActivity(new Intent(MainActivity.this,WearableDiagnosticsActivity.class));}});
+        }
         @JavascriptInterface public void setSystemBars(final boolean light) {
             runOnUiThread(new Runnable(){@Override public void run(){
                 int color=light?Color.rgb(245,247,244):Color.rgb(14,21,19);
