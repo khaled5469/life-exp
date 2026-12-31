@@ -12,7 +12,7 @@ No account connections, paid API, backend or subscription are required by the ap
 
 Settings → Save Data → Export save data downloads a single JSON file containing profile details, saved avatar and cover images, custom cards, both finance spaces, calendar, meal diary, meal and workout plans, EVA tasks, and appearance preferences. On a new device, create a local login and choose **Import existing save data** on the profile setup page, or use Settings → Save Data → Import save data. The app validates the file before asking you to replace existing save data.
 
-The file is not encrypted; keep it private. Your local PIN and login session are intentionally not included. Covers saved as GIF links remain links.
+The file includes private receipt photos when attached and is not encrypted; keep it private. A save or finance backup containing receipts requires build 196 or newer. Receipt images are compressed locally and stored in IndexedDB, not uploaded. Your local PIN and login session are intentionally not included. Covers saved as GIF links remain links.
 
 ## EVA local briefing
 
@@ -29,7 +29,7 @@ Personal and Business are separate spaces. Cash Flow tracks transactions, accoun
 - An installment's overdue estimate is the monthly minimum times missed payments, less payments already applied to overdue.
 - A postpaid bill separates previous unpaid amounts, current billed amounts and unbilled usage. Monthly plan and included charges are informational and do not get counted again. Update the statement snapshot when unbilled charges appear on the next bill.
 - Recording a payment updates the debt balance only. Log the cash movement separately if needed.
-- Settings → Finance Backup exports both finance spaces to a local JSON file. Restore replaces both finance spaces after confirmation; it does not change your account PIN, profile or photos. Keep backup files private.
+- Settings → Finance Backup exports both finance spaces and receipt images to a local JSON file. Restore replaces both finance spaces after confirmation; it does not change your account PIN, profile or photos. Keep backup files private.
 
 ## Health and calendar
 
@@ -39,7 +39,7 @@ Calendar shows manually saved events, open EVA tasks and debt due dates derived 
 
 ## Development
 
-`index.html` contains the interface, styles and app logic. `manifest.json` and `service-worker.js` support installation and offline access. No runtime libraries are required.
+`index.html` contains the interface, styles and app logic. `manifest.json` and `service-worker.js` support installation and offline access. The original app logic is in index.html; receipt handling is separated into assets/receipt.js. The receipt OCR engine is pinned and bundled locally under assets/ocr, with licenses.
 
 Run the regression tests with Node.js (no packages to install):
 
@@ -56,3 +56,8 @@ The Android source and reproducible free SDK build are in [android/README.md](an
 ### Synthetic demo data
 
 Generate a clearly fictional portable save for local test profiles: node tests/fixtures/demo-save.cjs 2027-01-01 > demo-save.json. It covers both finance spaces, transactions, transfer, debts, budgets, planner, calendar, meals, workouts, reported exercise energy, water, weight and EVA tasks. Import only into a separate test profile because full import replaces existing data. Never send or publish real user records in test fixtures.
+
+## Receipt snap
+In Finance → Cash Flow → Add transaction, choose Camera or Choose image. The on-device Tesseract OCR engine suggests merchant, amount and date using English/Malaysian receipt patterns. Always review the values before pressing Save. The photo is optional, compressed to JPEG locally, and stored only after saving the transaction. Open the transaction later and choose Show receipt snap; removal occurs only after saving the edit. Deleting a transaction also removes its attached photo. Full Save Data and Finance Backup include receipt images and validate all references. For web/PWA offline scanning, allow the service worker to finish caching the local OCR engine on the first online load; the APK bundles the same assets. OCR is best-effort and can fail on blur, handwriting or poor lighting; manual entry and attaching a photo are still possible.
+
+Local PINs use salted PBKDF2-SHA256 on new registration and automatically upgrade legacy PIN hashes on successful login. This protects the PIN better than an unsalted hash but is not full database encryption. Signing out blocks old app screens from reopening through Back. The save file remains plaintext for portability.

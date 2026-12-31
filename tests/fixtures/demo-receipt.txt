@@ -1,0 +1,11 @@
+DEMO MART
+TAX INVOICE
+01/01/2027 12:30
+Rice              12.00
+Chicken           10.50
+Subtotal          22.50
+Tax                1.35
+TOTAL RM          23.85
+CASH              30.00
+CHANGE             6.15
+THANK YOU

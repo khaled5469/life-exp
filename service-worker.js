@@ -1,4 +1,4 @@
-const CACHE_NAME = "life-exp-v13";
+const CACHE_NAME = "life-exp-v14";
 
 const FILES_TO_CACHE = [
   "./",
@@ -6,7 +6,13 @@ const FILES_TO_CACHE = [
   "./manifest.json",
   "./assets/icons/icon.svg",
   "./assets/icons/icon-192.png",
-  "./assets/icons/icon-512.png"
+  "./assets/icons/icon-512.png",
+  "./assets/receipt.js",
+  "./assets/ocr/tesseract.min.js",
+  "./assets/ocr/worker.min.js",
+  "./assets/ocr/tesseract-core-lstm.js",
+  "./assets/ocr/tesseract-core-lstm.wasm",
+  "./assets/ocr/eng.traineddata.gz"
 ];
 
 self.addEventListener("install", event => {

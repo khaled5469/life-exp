@@ -1450,6 +1450,13 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
 .weight-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
 @media(prefers-reduced-motion:no-preference){.debt-progress span{transition:width var(--motion-layout) var(--motion-ease)}}
 
+
+.receipt-form-card{margin:0 0 14px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--panel2)}
+.receipt-form-card p{margin:8px 0}.receipt-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.receipt-actions button{font-size:12px;min-width:0;padding:9px 5px;overflow-wrap:anywhere}
+.receipt-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;max-height:180px;overflow:auto;border:1px solid var(--border);padding:8px;border-radius:8px}
+.receipt-full-image{display:block;max-width:100%;height:auto;margin:12px auto;border-radius:10px;background:white}
+
 </style>
 </head>
 
@@ -1976,7 +1983,7 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027195</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027196</div>
   </div>
 </div>
 </section>
@@ -2005,6 +2012,7 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
   </button>
 </nav>
 
+<script src="./assets/receipt.js"></script>
 <script>
 /* STORAGE KEYS */
 const KEY_ACCOUNT="life_exp_account";
@@ -2069,6 +2077,7 @@ let activeScreenId=null;
 let screenHistoryInitialized=false;
 
 function showScreen(id,options={}){
+  if(id!=="loginScreen"&&storageGet(KEY_LOGIN)!=="true")id="loginScreen";
   const target=document.getElementById(id);
   if(!target){
     console.error("Screen not found:",id);
@@ -2101,6 +2110,7 @@ function showScreen(id,options={}){
   window.scrollTo(0,0);
 }
 
+window.addEventListener("storage",event=>{if(event.key===KEY_LOGIN&&storageGet(KEY_LOGIN)!=="true"){cfCloseModal();lifeCloseDialog(null);showLogin();showScreen("loginScreen")}});
 window.addEventListener("popstate",event=>{
   /* Keep Back on the dashboard from navigating into an older LIFE EXP screen.
      Android users can use the Home gesture/button to leave the installed app. */
@@ -3166,12 +3176,12 @@ async function cfDeleteSelectedTransactions(){
  const confirmed=await lifeConfirm("Delete "+count+" selected transaction"+(count===1?"":"s")+"? This action cannot be undone.","Delete transaction"+(count===1?"":"s")+"?");
  if(!confirmed)return;
  const data=cfLoad(),space=data[cfScope];
- space.transactions=(space.transactions||[]).filter(t=>!cfSelectedTransactionIds.includes(String(t.id)));
- if(cfSave(data)){cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlow();}
+ const removed=space.transactions.filter(t=>cfSelectedTransactionIds.includes(String(t.id)));space.transactions=(space.transactions||[]).filter(t=>!cfSelectedTransactionIds.includes(String(t.id)));
+ if(cfSave(data)){for(const t of removed)if(t.receiptId)await receiptDeleteBlob(t.receiptId);cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlow();}
 }
 function cfTransactionRow(t){
  const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense",sign=type==="transfer"?"⇄ ":type==="income"?"+":"−",selected=cfSelectedTransactionIds.includes(String(t.id));
- return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'" tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(type==="transfer"?'<small class="small" style="display:block">'+cfEscape(t.account)+' → '+cfEscape(t.toAccount)+'</small>':"")+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'" tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(t.receiptId?' <small class="small" aria-label="Receipt attached">📎</small>':"")+(type==="transfer"?'<small class="small" style="display:block">'+cfEscape(t.account)+' → '+cfEscape(t.toAccount)+'</small>':"")+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense";
@@ -3196,16 +3206,16 @@ function renderCashFlowHistory(){
  cfBindTransactionInteractions();
 }
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="life-dialog-head"><h2>'+title+'</h2><button type="button" class="popup-close-button life-dialog-close" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
-function cfCloseModal(){const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
+function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="life-dialog-head"><h2>'+cfEscape(title)+'</h2><button type="button" class="popup-close-button life-dialog-close" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
+function cfCloseModal(){receiptResetDraft();const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
 function openCashFlowTransactionForm(id,presetType,presetAccountId=null){
- const space=cfSpace(),old=(space.transactions||[]).find(t=>String(t.id)===String(id)),accounts=space.accounts||[],type=old?.type||presetType||"expense";cfEditingId=id==null?null:String(id);
+ const space=cfSpace(),old=(space.transactions||[]).find(t=>String(t.id)===String(id)),accounts=space.accounts||[],type=old?.type||presetType||"expense";cfEditingId=id==null?null:String(id);receiptBeginDraft(old?.receiptId);
  const options=accounts.filter(a=>!a.archived||old?.account===a.name);
  const selected=old?(options.some(a=>a.name===old.account)?old.account:""):(options.find(a=>String(a.id)===String(presetAccountId))?.name||options[0]?.name||"");
  const accountOptions='<option value="" '+(selected===""?"selected":"")+'>Unassigned</option>'+options.map(a=>'<option value="'+cfEscape(a.name)+'" '+(selected===a.name?"selected":"")+'>'+cfEscape(a.name)+(a.archived?" (archived)":"")+'</option>').join("");
  const actions=old?'<div class="cashflow-form-actions"><button type="submit" class="save-button">Save</button><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="button" class="danger" data-transaction-id="'+cfEscape(String(id))+'" onclick="deleteCashFlowTransaction(this.dataset.transactionId)">Delete</button></div>':'<div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div>';
- cfShowModal(old?"Edit transaction":"Add transaction",'<form onsubmit="saveCashFlowTransaction(event)"><div class="cashflow-form-grid"><div class="field"><label>Type</label><select id="cfFormType" onchange="cfUpdateCategoryOptions()"><option value="expense" '+(type==="expense"?"selected":"")+'>Expense</option><option value="income" '+(type==="income"?"selected":"")+'>Income</option></select></div><div class="field"><label>Amount (RM)</label><input id="cfFormAmount" type="number" min="0.01" step="0.01" required value="'+(old?.amount||"")+'" placeholder="0.00"></div><div class="field full-width"><label>Description</label><input id="cfFormTitle" required maxlength="80" value="'+cfEscape(old?.title||"")+'" placeholder="e.g. Monthly salary"></div><div class="field"><label for="cfFormCategory">Category</label><select id="cfFormCategory"></select></div><div class="field"><label>Account</label><select id="cfFormAccount">'+accountOptions+'</select></div><div class="field"><label>Date</label><input id="cfFormDate" type="date" required value="'+(old?.date||cfToday())+'"></div><div class="field"><label>Repeat</label><select id="cfFormRecurring"><option value="no">One-time</option><option value="yes" '+(old?.recurring?"selected":"")+'>Recurring reminder</option></select></div><div class="field full-width"><label>Notes (optional)</label><input id="cfFormNote" maxlength="200" value="'+cfEscape(old?.note||"")+'" placeholder="Additional details"></div></div>'+actions+'</form>');
- cfRenderCategorySelect(type,old?old.category:undefined);
+ cfShowModal(old?"Edit transaction":"Add transaction",'<form id="cfTransactionForm" onsubmit="saveCashFlowTransaction(event)">'+receiptFormMarkup()+'<div class="cashflow-form-grid"><div class="field"><label>Type</label><select id="cfFormType" onchange="cfUpdateCategoryOptions()"><option value="expense" '+(type==="expense"?"selected":"")+'>Expense</option><option value="income" '+(type==="income"?"selected":"")+'>Income</option></select></div><div class="field"><label>Amount (RM)</label><input id="cfFormAmount" type="number" min="0.01" step="0.01" required value="'+(old?.amount||"")+'" placeholder="0.00"></div><div class="field full-width"><label>Description</label><input id="cfFormTitle" required maxlength="80" value="'+cfEscape(old?.title||"")+'" placeholder="e.g. Monthly salary"></div><div class="field"><label for="cfFormCategory">Category</label><select id="cfFormCategory"></select></div><div class="field"><label>Account</label><select id="cfFormAccount">'+accountOptions+'</select></div><div class="field"><label>Date</label><input id="cfFormDate" type="date" required value="'+(old?.date||cfToday())+'"></div><div class="field"><label>Repeat</label><select id="cfFormRecurring"><option value="no">One-time</option><option value="yes" '+(old?.recurring?"selected":"")+'>Recurring reminder</option></select></div><div class="field full-width"><label>Notes (optional)</label><input id="cfFormNote" maxlength="200" value="'+cfEscape(old?.note||"")+'" placeholder="Additional details"></div></div>'+actions+'</form>');
+ cfRenderCategorySelect(type,old?old.category:undefined);receiptRefreshDraft();
 }
 function cfRenderCategorySelect(type,selected){const select=document.getElementById("cfFormCategory");if(!select)return;const cats=cfGetCategories(type);select.innerHTML='<option value="">Uncategorized</option>'+cats.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c)+'</option>').join("");select.value=selected===null||selected===""?"":cats.includes(selected)?selected:(cats[0]||"");select.dataset.lastCategory=select.value;if(select._lifeSelectButton)lifeSelectSync(select)}
 function cfUpdateCategoryOptions(){const type=document.getElementById("cfFormType").value,select=document.getElementById("cfFormCategory"),previous=select.dataset.lastCategory||select.value;cfRenderCategorySelect(type,cfGetCategories(type).includes(previous)?previous:null)}
@@ -3220,16 +3230,30 @@ function cfManageCategories(type="expense"){
 }
 async function cfEditCategory(type,oldName){const values=await lifeAskForm("Edit category",[{label:"Category name",required:true,value:oldName}],"Save");if(!values)return;const name=values[0].trim(),space=cfSpace();if(!name)return lifeToast("Please enter a category name.");if(cfGetCategories(type,space).some(x=>x.toLowerCase()===name.toLowerCase()&&x!==oldName)){lifeToast("This category already exists.");return}if(name===oldName){cfManageCategories(type);return}space.categories[type]=(space.categories[type]||[]).map(x=>x===oldName?name:x);(space.transactions||[]).forEach(t=>{if(t.type===type&&t.category===oldName)t.category=name});if(type==="expense")(space.budgets||[]).forEach(b=>{if(b.category===oldName)b.category=name});const data=cfLoad();data[cfScope]=space;if(cfSave(data)){renderCashFlow();cfManageCategories(type);lifeToast("Category updated.")}}
 async function cfDeleteCategory(type,name){if(!await lifeConfirm('Delete "'+name+'"? Existing transactions and budgets will be kept, but their category will be set to null.',"Delete category?"))return;const data=cfLoad(),space=data[cfScope];(space.transactions||[]).forEach(t=>{if(t.type===type&&t.category===name)t.category=null});if(type==="expense")(space.budgets||[]).forEach(b=>{if(b.category===name)b.category=null});space.categories[type]=(space.categories[type]||[]).filter(x=>x!==name);if(cfSave(data)){renderCashFlow();cfManageCategories(type);lifeToast("Category deleted. History was preserved.")}}
-function saveCashFlowTransaction(event){
- event.preventDefault();const data=cfLoad(),space=data[cfScope],type=document.getElementById("cfFormType").value,amount=Number(document.getElementById("cfFormAmount").value),title=document.getElementById("cfFormTitle").value.trim();
+let cfTransactionSaving=false;
+async function saveCashFlowTransaction(event){
+ event.preventDefault();if(cfTransactionSaving)return;const scope=cfScope,editing=cfEditingId,draft=receiptDraft,data=cfLoad(),space=data[scope],old=space.transactions.find(t=>String(t.id)===String(editing)),type=document.getElementById("cfFormType").value,amount=Number(document.getElementById("cfFormAmount").value),title=document.getElementById("cfFormTitle").value.trim();
  if(!title||!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a description and a valid amount.");
- const tx={id:cfEditingId||String(Date.now()),type,amount,title,category:document.getElementById("cfFormCategory").value,account:document.getElementById("cfFormAccount").value,date:document.getElementById("cfFormDate").dataset.lifeDateValue||document.getElementById("cfFormDate").value,recurring:document.getElementById("cfFormRecurring").value==="yes",note:document.getElementById("cfFormNote").value.trim()};
+ const tx={id:editing||"tx-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),type,amount,title,category:document.getElementById("cfFormCategory").value,account:document.getElementById("cfFormAccount").value,date:document.getElementById("cfFormDate").dataset.lifeDateValue||document.getElementById("cfFormDate").value,recurring:document.getElementById("cfFormRecurring").value==="yes",note:document.getElementById("cfFormNote").value.trim()};
  if(!lifeValidDate(tx.date)){lifeToast("Choose a valid transaction date.");return}
- if(cfEditingId){const i=space.transactions.findIndex(t=>String(t.id)===String(cfEditingId));if(i>=0)space.transactions[i]=tx}else space.transactions.push(tx);
- if(cfSave(data)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}
+ if(editing&&!old)return lifeToast("Transaction not found.");
+ if(draft?.busy&&!draft.blob)return lifeToast("Wait for the receipt image to finish loading.");
+ cfTransactionSaving=true;let newReceiptId=null;
+ try{
+  newReceiptId=await receiptCommitDraft(tx,old);
+  if(draft!==receiptDraft||storageGet(KEY_LOGIN)!=="true"){if(newReceiptId)await receiptDeleteBlob(newReceiptId);return}
+  const latest=cfLoad(),target=latest[scope];
+  if(editing){const i=target.transactions.findIndex(t=>String(t.id)===String(editing));if(i<0){if(newReceiptId)await receiptDeleteBlob(newReceiptId);return lifeToast("Transaction not found.")}target.transactions[i]=tx}else target.transactions.push(tx);
+  if(cfSave(latest)){
+   if(old?.receiptId&&old.receiptId!==tx.receiptId)await receiptDeleteBlob(old.receiptId);
+   cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()
+  }else if(newReceiptId)await receiptDeleteBlob(newReceiptId);
+ }catch(error){if(newReceiptId)await receiptDeleteBlob(newReceiptId);lifeToast("Could not save the receipt. No transaction was created. Check storage and try again.")}
+ finally{cfTransactionSaving=false}
+
 }
 function editCashFlowTransaction(id){const t=cfSpace().transactions.find(x=>String(x.id)===String(id));if(t?.type==="transfer")openCashFlowTransfer(id);else openCashFlowTransactionForm(id)}
-async function deleteCashFlowTransaction(id){if(!await lifeConfirm("Delete this transaction? This cannot be undone.","Delete transaction?"))return;const data=cfLoad();data[cfScope].transactions=data[cfScope].transactions.filter(t=>String(t.id)!==String(id));if(cfSave(data)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}}
+async function deleteCashFlowTransaction(id){if(!await lifeConfirm("Delete this transaction? This cannot be undone.","Delete transaction?"))return;const data=cfLoad(),old=data[cfScope].transactions.find(t=>String(t.id)===String(id));data[cfScope].transactions=data[cfScope].transactions.filter(t=>String(t.id)!==String(id));if(cfSave(data)){if(old?.receiptId)await receiptDeleteBlob(old.receiptId);cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}}
 /* ACCOUNT MANAGEMENT */
 let cfManagedAccountId=null,cfAccountAmountsHidden=false,cfHistoryReturn="cashflow";
 const CF_ACCOUNT_GROUPS=["Bank","Cash","E-wallet","Savings","Other"];
@@ -3378,11 +3402,10 @@ function cfBackupSnapshot(){
  return {format:"life-exp-finance",version:1,exportedAt:new Date().toISOString(),data:cfLoad()};
 }
 async function exportFinanceBackup(){
- const data=cfBackupSnapshot(),blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
- try{const mode=await lifeDownloadBlob(blob,"life-exp-finance-"+cfToday()+".json");if(mode==="browser")lifeToast("Finance backup downloaded. Keep it private.")}catch(error){lifeToast("Could not export the finance backup.")}
+ try{const data=cfBackupSnapshot();data.receipts=await receiptPackSet(data.data);const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});if(blob.size>LIFE_SAVE_MAX_BYTES)return lifeToast("Finance backup is too large.");const mode=await lifeDownloadBlob(blob,"life-exp-finance-"+cfToday()+".json");if(mode==="browser")lifeToast("Finance backup downloaded. Keep it private.")}catch(error){lifeToast("Could not export the finance backup.")}
 }
 function openFinanceBackup(){
- lifeOpenDialog("Finance backup",'<p class="small">Save a private JSON backup of both Personal and Business transactions, accounts, categories, budgets and debts. Nothing is uploaded. Your PIN, profile and photos are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportFinanceBackup()">Export backup</button><button type="button" class="secondary" onclick="document.getElementById(\'financeBackupFile\').click()">Restore backup</button></div><p class="small" style="margin-top:12px">A restore replaces both finance spaces, rather than merging transactions. Export a current backup first if you want to keep a copy.</p><input type="file" id="financeBackupFile" accept=".json,application/json" class="hidden" onchange="readFinanceBackup(event)">');
+ lifeOpenDialog("Finance backup",'<p class="small">Save a private JSON backup of both Personal and Business transactions, accounts, categories, budgets, debts and attached receipt images. Nothing is uploaded. Your PIN, profile and photos are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportFinanceBackup()">Export backup</button><button type="button" class="secondary" onclick="document.getElementById(\'financeBackupFile\').click()">Restore backup</button></div><p class="small" style="margin-top:12px">A restore replaces both finance spaces, rather than merging transactions. Export a current backup first if you want to keep a copy.</p><input type="file" id="financeBackupFile" accept=".json,application/json" class="hidden" onchange="readFinanceBackup(event)">');
 }
 function cfValidateBackup(payload){
  const fail=()=>{throw new Error("This is not a valid LIFE EXP finance backup.")};
@@ -3401,7 +3424,7 @@ function cfValidateBackup(payload){
   for(const k of ["transactions","accounts","budgets","debts"]){
    if(!s[k].every(r=>obj(r)&&id(r.id))||new Set(s[k].map(r=>String(r.id))).size!==s[k].length)fail();
   }
-  if(!s.transactions.every(t=>(["expense","income"].includes(t.type)||(t.type==="transfer"&&cfTransferValid(t,s)))&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
+  if(!s.transactions.every(t=>(["expense","income"].includes(t.type)||(t.type==="transfer"&&cfTransferValid(t,s)))&&(t.receiptId==null||(t.type!=="transfer"&&receiptIdValid(t.receiptId)))&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
   if(!s.accounts.every(a=>str(a.name)&&optionalStr(a.type)&&(a.archived===undefined||typeof a.archived==="boolean")&&(a.opening==null||(typeof a.opening==="number"&&Number.isFinite(a.opening)))))fail();
   if(!s.budgets.every(b=>num(b.amount)&&b.amount>0&&optionalStr(b.category)))fail();
   if(!s.debts.every(d=>{
@@ -3416,12 +3439,12 @@ function cfValidateBackup(payload){
 }
 async function readFinanceBackup(event){
  const file=event.target.files?.[0];event.target.value="";if(!file)return;
- if(file.size>20*1024*1024){lifeToast("This backup is too large.");return}
- let data;
- try{data=cfValidateBackup(JSON.parse(await file.text()))}catch(e){lifeToast("Could not read this LIFE EXP finance backup. No data changed.");return}
+ if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("This backup is too large.");return}
+ let data,receipts;
+ try{const payload=JSON.parse(await file.text());data=cfValidateBackup(payload);receipts=receiptUnpackSet(payload.receipts,data)}catch(e){lifeToast("Could not read this LIFE EXP finance backup. No data changed.");return}
  const info=["personal","business"].map(scope=>scope[0].toUpperCase()+scope.slice(1)+": "+data[scope].transactions.length+" transactions, "+data[scope].accounts.length+" accounts, "+data[scope].debts.length+" debts.").join(" ");
  if(!await lifeConfirm(info+" Restore will replace both existing finance spaces. Export your current backup first if you have not saved it.","Restore finance backup?"))return;
- if(cfSave(data)){lifeToast("Finance backup restored.");showScreen("settingsScreen")}
+ const previous=localStorage.getItem(CF_STORAGE_KEY);if(cfSave(data)){try{await receiptReplaceSet(receipts);lifeToast("Finance backup restored.");showScreen("settingsScreen")}catch(error){if(previous===null)localStorage.removeItem(CF_STORAGE_KEY);else localStorage.setItem(CF_STORAGE_KEY,previous);lifeToast("Restore failed. Previous finance records kept.")}}
 }
 
 /* FILE EXPORT (browser download or native Android save picker) */
@@ -3462,7 +3485,8 @@ function lifeReadMediaPair(){
 }
 function lifeWriteMediaPair(media){
  return openCoverDatabase().then(db=>new Promise((resolve,reject)=>{
-  const transaction=db.transaction(["avatar","cover"],"readwrite");
+  const transaction=db.transaction(["avatar","cover","receipts"],"readwrite");
+  receiptWriteSet(transaction.objectStore("receipts"),media.receipts||[]);
   for(const [store,key] of [["avatar","profile-avatar-image"],["cover","profile-cover-gif"]]){
    if(media[store]===null)transaction.objectStore(store).delete(key);else transaction.objectStore(store).put(media[store],key);
   }
@@ -3495,12 +3519,12 @@ function lifeUnpackMedia(value,allowLink=false){
 }
 async function lifeBuildSaveData(){
  // Use the explicit data allowlist only: account credentials and login state never leave the device.
- const media=await lifeReadMediaPair();
+ const media=await lifeReadMediaPair(),finances=cfLoad();
  const readJSON=key=>{const raw=localStorage.getItem(key);return raw===null?null:JSON.parse(raw)};
  return {format:"life-exp-save",version:LIFE_SAVE_VERSION,exportedAt:new Date().toISOString(),data:{
   profile:readJSON(KEY_PROFILE),cards:readJSON(KEY_CARDS),profileCards:readJSON(KEY_PROFILE_CARDS),financeCards:readJSON(KEY_FINANCE_CARDS),
-  finances:cfLoad(),calendar:readJSON(LIFE_CALENDAR_KEY),health:readJSON(HEALTH_DIARY_KEY),tasks:readJSON(EVA_TASK_KEY),theme:localStorage.getItem(KEY_THEME),cashFlowMode:localStorage.getItem("lifeExpCashFlowPanelMode")
- },media:{avatar:await lifePackMedia(media.avatar),cover:await lifePackMedia(media.cover)}};
+  finances,calendar:readJSON(LIFE_CALENDAR_KEY),health:readJSON(HEALTH_DIARY_KEY),tasks:readJSON(EVA_TASK_KEY),theme:localStorage.getItem(KEY_THEME),cashFlowMode:localStorage.getItem("lifeExpCashFlowPanelMode")
+ },media:{avatar:await lifePackMedia(media.avatar),cover:await lifePackMedia(media.cover),receipts:await receiptPackSet(finances)}};
 }
 function lifeValidateSaveData(payload){
  const fail=()=>{throw new Error("This is not a compatible LIFE EXP save-data file.")};
@@ -3540,7 +3564,7 @@ function lifeValidateSaveData(payload){
  };
  for(const key of Object.keys(local))if(local[key]!==null)local[key]=JSON.stringify(local[key]);
  local[KEY_THEME]=d.theme;local.lifeExpCashFlowPanelMode=d.cashFlowMode;
- return {local,media:{avatar:lifeUnpackMedia(payload.media.avatar),cover:lifeUnpackMedia(payload.media.cover,true)},preview:{name:d.profile?.name||"No profile",transactions:finances.personal.transactions.length+finances.business.transactions.length,debts:finances.personal.debts.length+finances.business.debts.length,events:d.calendar?.length||0,meals:d.health?.entries.length||0,tasks:d.tasks?.length||0}};
+ return {local,media:{avatar:lifeUnpackMedia(payload.media.avatar),cover:lifeUnpackMedia(payload.media.cover,true),receipts:receiptUnpackSet(payload.media.receipts,finances)},preview:{name:d.profile?.name||"No profile",transactions:finances.personal.transactions.length+finances.business.transactions.length,debts:finances.personal.debts.length+finances.business.debts.length,events:d.calendar?.length||0,meals:d.health?.entries.length||0,tasks:d.tasks?.length||0,receipts:receiptReferences(finances).length}};
 }
 function lifeReplaceSaveKeys(values){
  for(const key of LIFE_SAVE_KEYS)localStorage.removeItem(key);
@@ -3558,7 +3582,7 @@ async function lifeRestoreSaveData(save){
  }
 }
 function openLifeSaveData(){
- lifeOpenDialog("Save Data",'<p class="small">Move your entire LIFE EXP profile and offline records between devices. The file includes profile details and images, Personal and Business finance, calendar, meal and workout plans, tasks, cards and preferences. Your PIN and login session are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportLifeSaveData()">Export save data</button><button type="button" class="secondary" onclick="document.getElementById(\'lifeSaveFile\').click()">Import save data</button></div><p class="small" style="margin-top:12px">Your save file is private and not encrypted. Keep it somewhere safe. On a new device, create a local account first, then import here. Import replaces existing save data, not your login. External GIF covers remain links.</p><input id="lifeSaveFile" class="hidden" type="file" accept=".json,application/json" onchange="readLifeSaveData(event)">');
+ lifeOpenDialog("Save Data",'<p class="small">Move your entire LIFE EXP profile and offline records between devices. The file includes profile details and images, Personal and Business finance, calendar, meal and workout plans, tasks, receipt images, cards and preferences. Your PIN and login session are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportLifeSaveData()">Export save data</button><button type="button" class="secondary" onclick="document.getElementById(\'lifeSaveFile\').click()">Import save data</button></div><p class="small" style="margin-top:12px">Your save file is private and not encrypted. Keep it somewhere safe. On a new device, create a local account first, then import here. Import replaces existing save data, not your login. External GIF covers remain links.</p><input id="lifeSaveFile" class="hidden" type="file" accept=".json,application/json" onchange="readLifeSaveData(event)">');
 }
 async function exportLifeSaveData(){
  if(lifeSaveBusy)return;lifeSaveBusy=true;
@@ -3578,7 +3602,7 @@ async function readLifeSaveData(event){
   let save;
   try{save=lifeValidateSaveData(JSON.parse(await file.text()))}catch(error){lifeToast("Invalid or unsupported LIFE EXP save data. Nothing was changed.");return}
   const p=save.preview;
-  if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events, "+p.meals+" meals and "+p.tasks+" tasks. Import replaces existing save data and images on this device. Keep your current export first if needed. Your local login and PIN stay unchanged.","Import full save data?"))return;
+  if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events, "+p.meals+" meals and "+p.tasks+" tasks and "+p.receipts+" receipts. Import replaces existing save data and images on this device. Keep your current export first if needed. Your local login and PIN stay unchanged.","Import full save data?"))return;
   try{await lifeRestoreSaveData(save)}catch(error){console.warn("LIFE EXP save import failed",error);lifeToast("Import failed. "+(error.message?.includes("rollback")||error.message?.includes("recover")?error.message:"Your previous data was kept."));return}
   lifeToast("Save data imported. Reloading LIFE EXP…");setTimeout(()=>location.reload(),700);
  }finally{lifeSaveBusy=false}
@@ -3596,24 +3620,36 @@ function showLogin(){
   message("");
 }
 function message(text){document.getElementById("authMessage").textContent=text}
-async function hashPin(pin){
-  if(window.crypto&&crypto.subtle){
-    const data=new TextEncoder().encode(pin);
-    const hash=await crypto.subtle.digest("SHA-256",data);
-    return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,"0")).join("");
-  }
-  return "plain:"+pin;
+function pinHex(bytes){return Array.from(new Uint8Array(bytes)).map(b=>b.toString(16).padStart(2,"0")).join("")}
+function pinBytes(hex){return Uint8Array.from(hex.match(/../g).map(x=>parseInt(x,16)))}
+async function hashPin(pin,saltHex=null){
+ if(!window.crypto?.subtle)throw new Error("Secure local PIN hashing is unavailable.");
+ const salt=saltHex?pinBytes(saltHex):crypto.getRandomValues(new Uint8Array(16));
+ const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},material,256);
+ return "pbkdf2-v1:"+pinHex(salt)+":"+pinHex(bits);
 }
+async function verifyLocalPin(pin,saved){
+ if(typeof saved!=="string")return false;
+ if(/^pbkdf2-v1:[0-9a-f]{32}:[0-9a-f]{64}$/.test(saved))return (await hashPin(pin,saved.split(":")[1]))===saved;
+ if(saved.startsWith("plain:"))return saved==="plain:"+pin;
+ if(/^[0-9a-f]{64}$/.test(saved)&&window.crypto?.subtle){const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pin));return pinHex(digest)===saved}
+ return false;
+}
+let localAuthBusy=false;
 async function register(){
+  if(localAuthBusy)return;
   const username=document.getElementById("newUsername").value.trim();
   const pin=document.getElementById("newPin").value;
   const confirm=document.getElementById("confirmPin").value;
   if(!username||!/^\d{4,6}$/.test(pin))return message("Enter a username and a 4–6 digit PIN.");
   if(pin!==confirm)return message("PIN confirmation does not match.");
   if(storageGet(KEY_ACCOUNT))return message("An account already exists on this device.");
-  let pinHash;
+  let pinHash;localAuthBusy=true;
   try{pinHash=await hashPin(pin)}
-  catch(error){return message("Account security check failed. Please try again.")}
+  catch(error){return message("Secure account creation is unavailable. Open LIFE EXP in HTTPS or the Android app.")}
+  finally{localAuthBusy=false}
+  if(storageGet(KEY_ACCOUNT))return message("An account already exists on this device.")
   if(!storageSet(KEY_ACCOUNT,JSON.stringify({username,pinHash}))){
     return message("Your browser could not save account data. Check device storage settings and try again.");
   }
@@ -3623,22 +3659,28 @@ async function register(){
   showProfileSetup();
 }
 async function login(){
+  if(localAuthBusy)return;
   let account;
   try{account=JSON.parse(storageGet(KEY_ACCOUNT)||"null")}
   catch(e){return message("Account data could not be read.")}
   if(!account)return message("No account found. Please create an account.");
   const username=document.getElementById("loginUsername").value.trim();
   const pin=document.getElementById("loginPin").value;
-  let pinHash;
-  try{pinHash=await hashPin(pin)}
-  catch(error){return message("Login security check failed. Please try again.")}
-  if(username!==account.username||pinHash!==account.pinHash)return message("Incorrect username or PIN.");
+  if(username!==account.username)return message("Incorrect username or PIN.");
+  localAuthBusy=true;
+  try{
+    if(!await verifyLocalPin(pin,account.pinHash))return message("Incorrect username or PIN.");
+    if(!account.pinHash.startsWith("pbkdf2-v1:")&&window.crypto?.subtle){
+      try{const upgraded=await hashPin(pin);storageSet(KEY_ACCOUNT,JSON.stringify({...account,pinHash:upgraded}))}catch(error){console.warn("Legacy PIN upgrade deferred.")}
+    }
+  }catch(error){return message("Login security check failed. Please try again.")}
+  finally{localAuthBusy=false}
   if(!storageSet(KEY_LOGIN,"true"))return message("Your browser could not save the login session. Check device storage settings and try again.");
   if(!storageGet(KEY_PROFILE))showProfileSetup();
   else showDashboard();
 }
 function logout(){
-  storageRemove(KEY_LOGIN);
+  cfCloseModal();lifeCloseDialog(null);storageRemove(KEY_LOGIN);
   document.getElementById("loginUsername").value="";
   document.getElementById("loginPin").value="";
   showLogin();
@@ -3828,13 +3870,15 @@ async function useCoverGifLink(){
 function openCoverDatabase(){
   return new Promise((resolve,reject)=>{
     if(!window.indexedDB)return reject(new Error("This browser does not support persistent cover storage."));
-    const request=indexedDB.open("life_exp_media",2);
+    const request=indexedDB.open("life_exp_media",3);
     request.onupgradeneeded=()=>{
       const db=request.result;
       if(!db.objectStoreNames.contains("cover"))db.createObjectStore("cover");
       if(!db.objectStoreNames.contains("avatar"))db.createObjectStore("avatar");
+      if(!db.objectStoreNames.contains("receipts"))db.createObjectStore("receipts");
     };
-    request.onsuccess=()=>resolve(request.result);
+    request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db)};
+    request.onblocked=()=>reject(new Error("Close other LIFE EXP tabs and try again."));
     request.onerror=()=>reject(request.error||new Error("Could not open cover storage."));
   });
 }
@@ -4368,7 +4412,7 @@ function closeCustomizeTip(){
 let lifeDialogResolver=null,lifeCalendarInputId=null,lifeCalendarMonth=new Date();
 function lifeEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function lifeToast(message){let toast=document.getElementById("lifeToast");if(!toast){toast=document.createElement("div");toast.id="lifeToast";toast.className="life-toast";toast.setAttribute("role","status");toast.setAttribute("aria-live","polite");document.body.appendChild(toast)}toast.textContent=String(message||"");toast.classList.add("show");clearTimeout(toast._hideTimer);toast._hideTimer=setTimeout(()=>toast.classList.remove("show"),3200)}
-function lifeCloseDialog(value=null){const overlay=document.getElementById("lifeDialogOverlay");if(overlay)overlay.remove();document.body.style.overflow="";if(lifeDialogResolver){const resolve=lifeDialogResolver;lifeDialogResolver=null;resolve(value)}}
+function lifeCloseDialog(value=null){receiptCloseView();const overlay=document.getElementById("lifeDialogOverlay");if(overlay)overlay.remove();document.body.style.overflow=document.getElementById("cfModal")?"hidden":"";if(lifeDialogResolver){const resolve=lifeDialogResolver;lifeDialogResolver=null;resolve(value)}}
 function lifeOpenDialog(title,body,actionsHtml=""){lifeCloseDialog(null);const overlay=document.createElement("div");overlay.id="lifeDialogOverlay";overlay.className="life-dialog-overlay";overlay.innerHTML='<div class="life-dialog" role="dialog" aria-modal="true" aria-labelledby="lifeDialogTitle"><div class="life-dialog-head"><h2 id="lifeDialogTitle">'+lifeEscape(title)+'</h2><button type="button" class="popup-close-button life-dialog-close" aria-label="Close" onclick="lifeCloseDialog(null)">×</button></div><div class="life-dialog-body">'+body+'</div>'+actionsHtml+'</div>';overlay.addEventListener("click",e=>{if(e.target===overlay)lifeCloseDialog(null)});document.body.appendChild(overlay);document.body.style.overflow="hidden";const focus=overlay.querySelector("input,button,select,textarea");if(focus)setTimeout(()=>focus.focus(),30);return overlay}
 function lifeConfirm(message,title="Please confirm"){lifeOpenDialog(title,'<p style="margin:0">'+lifeEscape(message)+'</p>','<div class="life-dialog-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(false)">Cancel</button><button type="button" class="danger" onclick="lifeCloseDialog(true)">Confirm</button></div>');return new Promise(resolve=>{lifeDialogResolver=resolve})}
 function lifeAskForm(title,fields,submitLabel="Save"){const html=fields.map((f,i)=>{const id="lifeAskField"+i,label='<label for="'+id+'">'+lifeEscape(f.label)+'</label>';if(f.type==="select")return '<div class="life-dialog-field">'+label+'<select id="'+id+'">'+f.options.map(o=>'<option value="'+lifeEscape(o.value)+'" '+(String(o.value)===String(f.value)?"selected":"")+'>'+lifeEscape(o.label)+'</option>').join("")+'</select></div>';return '<div class="life-dialog-field">'+label+'<input id="'+id+'" type="'+(f.type||"text")+'" '+(f.min!==undefined?'min="'+f.min+'"':"")+' '+(f.step!==undefined?'step="'+f.step+'"':"")+' '+(f.required?"required":"")+' value="'+lifeEscape(f.value??"")+'" placeholder="'+lifeEscape(f.placeholder||"")+'"></div>'}).join("");const overlay=lifeOpenDialog(title,'<form id="lifeAskForm" novalidate>'+html+'<div class="life-dialog-actions"><button type="button" class="secondary" id="lifeAskCancel">Cancel</button><button type="submit" class="primary">'+lifeEscape(submitLabel)+'</button></div></form>');return new Promise(resolve=>{lifeDialogResolver=resolve;overlay.querySelector("#lifeAskCancel").addEventListener("click",()=>lifeCloseDialog(null));overlay.querySelector("#lifeAskForm").addEventListener("submit",e=>{e.preventDefault();const values=fields.map((f,i)=>overlay.querySelector("#lifeAskField"+i).value);lifeCloseDialog(values)})})}
