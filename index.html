@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#101820">
+<meta name="theme-color" content="#0e1513">
 <title>LIFE EXP</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
@@ -458,7 +458,7 @@ body:has(#profileScreen.active) .bottom-nav button.active{
   display:flex;align-items:center;justify-content:flex-end;gap:3px;
   padding:0;border:0;background:transparent;overflow:visible
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button,#plannerScreen .cf-mode-switch button{
+#cashFlowScreen .cf-mode-switch button,#debtScreen .cf-mode-switch button,#plannerScreen .cf-mode-switch button{
   width:40px;min-width:40px;height:40px;flex:0 0 auto;
   display:inline-flex;align-items:center;justify-content:center;gap:0;
   padding:0 10px;border:0;border-radius:20px;background:transparent;
@@ -466,22 +466,22 @@ body:has(#profileScreen.active) .bottom-nav button.active{
   overflow:hidden;box-shadow:none;
   transition:width var(--motion-layout) var(--motion-ease),color var(--motion-ui) ease,transform var(--motion-fast) ease
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button.active,#plannerScreen .cf-mode-switch button.active{
+#cashFlowScreen .cf-mode-switch button.active,#debtScreen .cf-mode-switch button.active,#plannerScreen .cf-mode-switch button.active{
   width:118px;justify-content:flex-start;gap:8px;
   color:var(--accent);background:transparent;box-shadow:none
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button svg,#plannerScreen .cf-mode-switch button svg{
+#cashFlowScreen .cf-mode-switch button svg,#debtScreen .cf-mode-switch button svg,#plannerScreen .cf-mode-switch button svg{
   width:20px;height:20px;flex:0 0 20px;display:block;fill:none;
   stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch .cf-mode-label,#plannerScreen .cf-mode-switch .cf-mode-label{
+#cashFlowScreen .cf-mode-switch .cf-mode-label,#debtScreen .cf-mode-switch .cf-mode-label,#plannerScreen .cf-mode-switch .cf-mode-label{
   display:block;max-width:0;opacity:0;overflow:hidden;
   transition:max-width var(--motion-layout) var(--motion-ease),opacity var(--motion-ui) ease
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button.active .cf-mode-label,#plannerScreen .cf-mode-switch button.active .cf-mode-label{max-width:76px;opacity:1}
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button:active,#plannerScreen .cf-mode-switch button:active{transform:scale(.96)}
+#cashFlowScreen .cf-mode-switch button.active .cf-mode-label,#debtScreen .cf-mode-switch button.active .cf-mode-label,#plannerScreen .cf-mode-switch button.active .cf-mode-label{max-width:76px;opacity:1}
+#cashFlowScreen .cf-mode-switch button:active,#debtScreen .cf-mode-switch button:active,#plannerScreen .cf-mode-switch button:active{transform:scale(.96)}
 @media(prefers-reduced-motion:reduce){
-  #cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button,#plannerScreen .cf-mode-switch button,#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch .cf-mode-label,#plannerScreen .cf-mode-switch .cf-mode-label{transition:none}
+  #cashFlowScreen .cf-mode-switch button,#debtScreen .cf-mode-switch button,#plannerScreen .cf-mode-switch button,#cashFlowScreen .cf-mode-switch .cf-mode-label,#debtScreen .cf-mode-switch .cf-mode-label,#plannerScreen .cf-mode-switch .cf-mode-label{transition:none}
 }
 .cashflow-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .cashflow-summary-card{min-width:0;padding:15px;background:var(--panel);border:1px solid var(--border);border-radius:15px;display:flex;flex-direction:column;gap:8px}
@@ -511,6 +511,23 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .planner-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
 .planner-row>div{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}.planner-row small{font-size:11px;color:var(--muted)}.planner-row>strong{white-space:nowrap}
 @media(max-width:380px){.planner-totals{grid-template-columns:1fr 1fr}.planner-totals>div:first-child{grid-column:1/-1}}
+.account-overview-card{display:grid;gap:13px;background:var(--panel2);border:1px solid var(--border);border-radius:16px;padding:16px;margin:0 0 15px}
+.account-overview-title,.account-manager-identity{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.account-overview-balance{font-size:clamp(25px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
+.account-overview-split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.account-overview-split>div{display:grid;gap:4px;background:var(--panel);border-radius:10px;padding:10px;min-width:0}
+.account-overview-split span{font-size:11px;color:var(--muted)}.account-overview-split strong{font-size:15px;overflow-wrap:anywhere}
+.account-privacy{background:none;border:0;color:var(--accent);font-size:12px;font-weight:650;padding:9px 0;white-space:nowrap}
+.account-group{border:1px solid var(--border);border-radius:13px;background:var(--panel);overflow:hidden}
+.account-group summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;cursor:pointer;list-style:none;font-size:13px;font-weight:700}
+.account-group summary::-webkit-details-marker{display:none}.account-group summary::before{content:"›";color:var(--muted);font-size:18px}.account-group[open] summary::before{transform:rotate(90deg)}
+.account-group summary>span{flex:1;min-width:0}.account-group summary small{font-weight:500;color:var(--muted);margin-left:3px}
+.account-group-rows{border-top:1px solid var(--border)}.account-row{background:none;color:var(--text);display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;padding:12px}
+.account-row+.account-row{border-top:1px solid var(--border)}.account-type-icon{width:39px;height:39px;min-width:39px;border-radius:12px;background:var(--panel2);color:var(--accent);display:grid;place-items:center}
+.account-type-icon svg{width:21px;height:21px}.account-type-icon.large{width:48px;height:48px;min-width:48px}.account-type-icon.large svg{width:26px;height:26px}
+.account-row-name{flex:1;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}.account-row-name small{font-size:11px;color:var(--muted)}.account-row-balance{font-size:14px;text-align:right;overflow-wrap:anywhere;max-width:40%}
+.account-chevron{font-size:20px;color:var(--muted)}.account-manager-identity>div{flex:1;min-width:0;overflow-wrap:anywhere}.account-manager-identity h2{margin:0;font-size:19px}.account-manager-identity p{margin:3px 0 0}
+.account-action-stack{display:grid;gap:8px;margin:0 0 14px}.account-action-stack button{width:100%}
 .debt-summary-card{display:flex;flex-direction:column;gap:8px;padding:20px;margin:0 0 13px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(135deg,var(--panel),var(--panel2))}
 .debt-summary-card span,.debt-summary-card small{font-size:12px;color:var(--muted)}
 .debt-summary-card strong{font-size:clamp(27px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
@@ -1226,7 +1243,7 @@ body:not(.light) .life-calendar-day.selected{
 
 
 /* Add Transaction date preview: smaller text only; preserve field dimensions. */
-#cfFormDate,#debtDue,#healthDiaryDate,#healthMealDate,#plannerStartDate,#plannerItemDate,#plannerItemEnd{font-size:11px!important}
+#cfFormDate,#debtDue,#healthDiaryDate,#healthMealDate,#plannerStartDate,#plannerItemDate,#plannerItemEnd,#healthPlanDate,#healthWorkoutDate{font-size:11px!important}
 
 /* DATE FIELD / CALENDAR BUTTON — prevent the date text being covered */
 .life-date-wrap{
@@ -1378,6 +1395,31 @@ body{
 /* Align the Cash Flow back button and title closer to the left edge. */
 /* Standard back-button header layout for every existing and future screen. */
 .screen .container>.cashflow-header{margin-left:-12px}
+/* LIFE EXP — unified, offline-first identity */
+:root{--bg:#0e1513;--panel:#18231f;--panel2:#202e28;--text:#edf6f1;--muted:#b2c3ba;--accent:#53c798;--action:#1a8059;--border:#304239;--danger:#f08c8c}
+body.light{--bg:#f5f7f4;--panel:#ffffff;--panel2:#e9f0eb;--text:#17251e;--muted:#51665b;--accent:#147a52;--action:#147a52;--border:#d5e0d8;--danger:#b13c47}
+body.light #profileScreen{--accent:var(--action);--text:#17251e;--muted:#51665b;--border:#d5e0d8}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+h1{font-weight:750;letter-spacing:-.025em}h2{font-weight:700;letter-spacing:-.015em}
+button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!important;color:#fff!important}
+.health-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}.health-topline h1{margin:2px 0 0}.health-eyebrow{letter-spacing:.08em;margin:0;font-weight:700}
+.health-date-caption{background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:8px 12px;font-size:12px;color:var(--muted)}
+.health-container .health-diary-date{margin:14px 0 10px}
+.health-week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:13px}
+.health-week-day{border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:10px;padding:7px 2px;display:grid;justify-items:center;gap:3px;font-size:11px;min-width:0}.health-week-day>span{color:var(--muted)}.health-week-day>strong{font-size:15px}.health-week-day>i{height:4px;width:4px;border-radius:50%;background:transparent}.health-week-day>i.has-activity{background:var(--accent)}
+.health-week-day.active{border-color:var(--accent);background:var(--panel2);color:var(--accent)}.health-week-day.active>span{color:var(--accent)}
+.health-tab-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;border:1px solid var(--border);padding:4px;border-radius:12px;background:var(--panel);margin:0 0 16px}
+.health-tab-strip button{background:none;color:var(--muted);border:0;border-radius:9px;padding:10px 4px;font-size:13px;font-weight:650}.health-tab-strip button.active{background:var(--panel2);color:var(--accent)}
+.health-focus-card{border-color:var(--border);display:grid;gap:10px}.health-focus-card .small{margin:0 0 4px}.health-focus-card h2{margin:0}
+.health-focus-stat,.health-focus-grid button{display:grid;gap:4px;text-align:left;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--panel2);color:var(--text);min-width:0}
+.health-focus-stat strong{font-size:28px;overflow-wrap:anywhere}.health-focus-stat span,.health-focus-grid span{color:var(--muted);font-size:11px}.health-focus-stat small,.health-focus-grid small{font-size:11px;color:var(--muted)}
+.health-focus-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.health-focus-grid strong{font-size:21px}
+.health-planner-card .section-heading{gap:10px}.health-planner-card .section-heading h2{margin:0}
+.health-plan-item{border:1px solid var(--border);background:var(--panel);border-radius:12px;padding:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.health-plan-copy{flex:1;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}.health-plan-copy small,.health-plan-label{font-size:11px;color:var(--muted)}.health-plan-label{font-weight:650;color:var(--accent)}
+.health-plan-actions{flex:0 0 auto;display:grid;gap:5px}.health-plan-actions button{font-size:12px;padding:9px 10px;min-height:36px}.health-workout-notes{font-size:12px;white-space:pre-wrap;margin:3px 0 0}
+@media(max-width:360px){.health-focus-grid button{padding:9px}.health-plan-actions button{padding:8px}.health-week-day>span{font-size:10px}}
+
 </style>
 </head>
 
@@ -1630,7 +1672,7 @@ body{
       </button>
     </div></div>
     <div class="cashflow-summary-grid">
-      <div class="cashflow-summary-card cashflow-balance"><span>Total balance</span><strong id="cfTotalBalance">RM 0.00</strong><small id="cfAccountCount">0 accounts</small></div>
+      <div class="cashflow-summary-card cashflow-balance"><span>Recorded balance</span><strong id="cfTotalBalance">RM 0.00</strong><small id="cfAccountCount">0 accounts</small></div>
       <div class="cashflow-quick-actions"><button type="button" class="cashflow-add-transaction" onclick="openCashFlowTransactionForm(null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add transaction</button><button type="button" class="cashflow-manage-categories" onclick="cfManageCategories('expense')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Manage categories</button></div>
       <div class="cashflow-summary-card"><span>Income this month</span><strong class="cf-positive" id="cfMonthIncome">RM 0.00</strong><small id="cfIncomeCount">0 transactions</small></div>
       <div class="cashflow-summary-card"><span>Expenses this month</span><strong class="cf-negative" id="cfMonthExpense">RM 0.00</strong><small id="cfExpenseCount">0 transactions</small></div>
@@ -1682,8 +1724,8 @@ body{
     </div>
     <div id="cfAccountsPanel" class="cashflow-panel cf-tab-panel hidden">
       <div class="section-heading"><h2>Accounts</h2><button class="secondary" onclick="addCashFlowAccount()">＋ Add account</button></div>
-      <p class="small">Track cash, bank accounts and e-wallets. Balances update from your transactions.</p>
-      <div id="cfAccountList" class="cashflow-list"></div>
+      <p class="small">Your manual account balances, grouped by type.</p>
+      <div id="cfAccountOverview" class="account-overview-card"></div><div id="cfAccountList" class="cashflow-list"></div>
     </div>
     <div id="cfBudgetsPanel" class="cashflow-panel cf-tab-panel hidden">
       <div class="section-heading"><h2>Monthly budgets</h2><button class="secondary" onclick="addCashFlowBudget()">＋ Set budget</button></div>
@@ -1723,14 +1765,20 @@ body{
       <select id="cfAllTypeFilter" onchange="renderCashFlowHistory()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select>
       <select id="cfAllCategoryFilter" onchange="renderCashFlowHistory()"><option value="all">All categories</option></select>
     </div>
+    <div class="cashflow-filter-row"><select id="cfAllAccountFilter" onchange="renderCashFlowHistory()" aria-label="Filter by account"><option value="all">All accounts</option></select></div>
     <div id="cfAllTransactionList" class="cashflow-list"></div>
   </div>
 </section>
 
 <!-- HEALTH SCREEN -->
 <section id="healthScreen" class="screen">
-  <div class="container" style="max-width:760px">
-    <h1>Health</h1>
+  <div class="container health-container" style="max-width:760px">
+    <div class="health-topline"><div><p class="small health-eyebrow">YOUR WELLBEING</p><h1>Health</h1></div><span id="healthDateCaption" class="health-date-caption">Today</span></div>
+      <div class="health-diary-date"><button type="button" class="secondary" onclick="healthDiaryShift(-1)" aria-label="Previous day">‹</button><input id="healthDiaryDate" type="date" aria-label="Diary date" onchange="healthDiaryChooseDate()"><button type="button" class="secondary" onclick="healthDiaryShift(1)" aria-label="Next day">›</button></div>
+    <div id="healthWeekStrip" class="health-week-strip" aria-label="Choose a date in this week"></div>
+    <div class="health-tab-strip" role="tablist" aria-label="Health sections"><button type="button" role="tab" aria-selected="true" data-health-tab="overview" class="active" onclick="setHealthTab('overview')">Overview</button><button type="button" role="tab" aria-selected="false" data-health-tab="nutrition" onclick="setHealthTab('nutrition')">Nutrition</button><button type="button" role="tab" aria-selected="false" data-health-tab="workouts" onclick="setHealthTab('workouts')">Workouts</button></div>
+    <div data-health-panel="overview">
+      <div class="panel health-focus-card"><div class="section-heading"><div><p class="small">DAILY SNAPSHOT</p><h2>Make progress, your way.</h2></div></div><button type="button" class="health-focus-stat" onclick="setHealthTab('nutrition')"><span>Calories logged</span><strong id="healthTodayKcal">0 kcal</strong><small id="healthTodayKcalNote">No daily target</small></button><div class="health-focus-grid"><button type="button" onclick="setHealthTab('nutrition')"><span>Meals logged / planned</span><strong id="healthTodayPlans">0 / 0</strong><small>Meal planner ›</small></button><button type="button" onclick="setHealthTab('workouts')"><span>Workouts completed</span><strong id="healthTodayWorkouts">0 / 0</strong><small>Workout planner ›</small></button></div></div>
     <div class="panel health-measurements-card">
       <div class="section-heading">
         <div><h2>My Body Measurements</h2></div>
@@ -1744,13 +1792,22 @@ body{
       <div class="section-heading"><div><h2>Body Mass Index (BMI)</h2><p class="small" style="margin:4px 0 0">Calculated from your profile measurements.</p></div><span aria-hidden="true" style="font-size:25px">📊</span></div>
       <div id="healthBmiContent"></div>
     </div>
+
+    </div>
+    <div data-health-panel="nutrition" class="hidden">
+      <div class="panel health-planner-card"><div class="section-heading"><div><h2>Meal planner</h2><p class="small" style="margin:4px 0 0">Plan your meals, then log what you ate.</p></div><button type="button" class="primary" onclick="openHealthPlanForm()">＋ Plan</button></div><div id="healthPlanList" class="cashflow-list"></div></div>
     <div class="panel health-diary-card">
       <div class="section-heading"><h2>Calorie Diary</h2><button type="button" class="primary" onclick="openHealthMealForm()">＋ Log meal</button></div>
       <p class="small">Record calories from your meals and drinks manually.</p>
-      <div class="health-diary-date"><button type="button" class="secondary" onclick="healthDiaryShift(-1)" aria-label="Previous day">‹</button><input id="healthDiaryDate" type="date" aria-label="Diary date" onchange="healthDiaryChooseDate()"><button type="button" class="secondary" onclick="healthDiaryShift(1)" aria-label="Next day">›</button></div>
       <div class="health-diary-summary"><span>Logged</span><strong id="healthDiaryTotal">0 kcal</strong><small id="healthDiaryTarget"></small><div id="healthDiaryProgress" class="debt-progress hidden"><span id="healthDiaryProgressFill"></span></div><small id="healthDiaryRemaining"></small></div>
       <div class="health-diary-actions"><button type="button" class="secondary" onclick="editHealthDiaryTarget()">Set target</button><button type="button" class="secondary" onclick="exportHealthDiary()">Export CSV</button></div>
       <div id="healthDiaryList" class="cashflow-list"></div>
+    </div>
+
+    </div>
+    <div data-health-panel="workouts" class="hidden">
+      <div class="panel health-planner-card"><div class="section-heading"><div><h2>Workout planner</h2><p id="healthWorkoutSummary" class="small" style="margin:4px 0 0"></p></div><button type="button" class="primary" onclick="openHealthWorkoutForm()">＋ Plan</button></div><p class="small">Create your own activities, record equipment and exercises, and mark sessions complete.</p><div id="healthWorkoutList" class="cashflow-list"></div></div>
+      <p class="cashflow-footer-note">Personal planning and logging only; no automatic workout or dietary prescriptions.</p>
     </div>
   </div>
 </section>
@@ -1882,7 +1939,7 @@ body{
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027190</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027191</div>
   </div>
 </div>
 </section>
@@ -2062,6 +2119,7 @@ function openHealthTab(){
   if(storageGet(KEY_LOGIN)!=="true")return;
   loadHealthMeasurements();
   renderHealthDiary();
+  setHealthTab(healthTab);
   showScreen("healthScreen");
 }
 function healthBmiPoint(value){
@@ -2143,9 +2201,9 @@ function lifeValidDate(value){
 }
 function healthDiaryLoad(){
  try{
-  const data=JSON.parse(storageGet(HEALTH_DIARY_KEY)||"{}"),entries=Array.isArray(data.entries)?data.entries:[];
-  return {target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0)};
- }catch(e){return {target:null,entries:[]}}
+  const raw=JSON.parse(storageGet(HEALTH_DIARY_KEY)||"{}"),data=raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{},entries=Array.isArray(data.entries)?data.entries:[];
+  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[]};
+ }catch(e){return {target:null,entries:[],plans:[],workouts:[]}}
 }
 function healthDiarySave(data){
  if(!storageSet(HEALTH_DIARY_KEY,JSON.stringify(data))){lifeToast("Could not save your diary. Check device storage.");return false}
@@ -2170,12 +2228,14 @@ function renderHealthDiary(){
  document.getElementById("healthDiaryProgressFill").style.width=(diary.target?Math.min(100,total/diary.target*100):0)+"%";
  document.getElementById("healthDiaryRemaining").textContent=diary.target?(total<=diary.target?kcal(diary.target-total)+" remaining":kcal(total-diary.target)+" above your target"):"";
  document.getElementById("healthDiaryList").innerHTML=items.length?items.map(e=>'<button type="button" class="health-diary-entry" data-entry-id="'+lifeEscape(e.id)+'" onclick="openHealthMealForm(this.dataset.entryId)"><span><strong>'+lifeEscape(e.food)+'</strong><small>'+lifeEscape(e.meal||"Other")+'</small></span><strong>'+kcal(e.kcal)+'</strong></button>').join(""):'<div class="calendar-empty">No meals recorded for this date.</div>';
+ renderHealthPlanning(diary);
 }
-function openHealthMealForm(id=null){
- const old=id?healthDiaryLoad().entries.find(e=>e.id===id):null;
- healthEditingId=old?.id||null;
+function openHealthMealForm(id=null,planId=null){
+ const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;
+ healthEditingId=old?.id||null;healthPlanSourceId=plan?.id||null;
+ const draft=old||plan;
  const meals=["Breakfast","Lunch","Dinner","Snack","Other"];
- const body='<form id="healthMealForm" onsubmit="saveHealthMeal(event)"><div class="field"><label for="healthMealFood">Food / drink</label><input id="healthMealFood" required maxlength="120" placeholder="e.g. Lunch" value="'+lifeEscape(old?.food||"")+'"></div><div class="debt-form-grid"><div class="field"><label for="healthMealType">Meal</label><select id="healthMealType">'+meals.map(m=>'<option '+(m===(old?.meal||"Other")?"selected":"")+'>'+m+'</option>').join("")+'</select></div><div class="field"><label for="healthMealKcal">Calories (kcal)</label><input id="healthMealKcal" type="number" min="0" max="100000" step="1" required placeholder="0" value="'+lifeEscape(old?.kcal??"")+'"></div><div class="field full-width"><label for="healthMealDate">Date</label><input id="healthMealDate" type="date" value="'+lifeEscape(old?.date||healthDiaryDay)+'"></div></div><div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthMeal()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ const body='<form id="healthMealForm" onsubmit="saveHealthMeal(event)"><div class="field"><label for="healthMealFood">Food / drink</label><input id="healthMealFood" required maxlength="120" placeholder="e.g. Lunch" value="'+lifeEscape(draft?.food||"")+'"></div><div class="debt-form-grid"><div class="field"><label for="healthMealType">Meal</label><select id="healthMealType">'+meals.map(m=>'<option '+(m===(draft?.meal||"Other")?"selected":"")+'>'+m+'</option>').join("")+'</select></div><div class="field"><label for="healthMealKcal">Calories (kcal)</label><input id="healthMealKcal" type="number" min="0" max="100000" step="1" required placeholder="0" value="'+lifeEscape(draft?.kcal??"")+'"></div><div class="field full-width"><label for="healthMealDate">Date</label><input id="healthMealDate" type="date" value="'+lifeEscape(draft?.date||healthDiaryDay)+'"></div></div><div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthMeal()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
  cfShowModal(old?"Edit meal":"Log meal",body);
 }
 function saveHealthMeal(event){
@@ -2183,12 +2243,15 @@ function saveHealthMeal(event){
  const food=document.getElementById("healthMealFood").value.trim(),raw=document.getElementById("healthMealKcal").value,kcal=Number(raw),dateInput=document.getElementById("healthMealDate"),date=dateInput.dataset.lifeDateValue??dateInput.value;
  if(!food||raw===""||!Number.isInteger(kcal)||kcal<0||kcal>100000||!lifeValidDate(date)){lifeToast("Enter a food, valid date and calorie amount.");return}
  const diary=healthDiaryLoad(),entry={id:healthEditingId||("meal-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),food,meal:document.getElementById("healthMealType").value,kcal,date};
+ const plan=healthPlanSourceId?diary.plans.find(e=>e.id===healthPlanSourceId):null;
+ if(healthPlanSourceId&&(!plan||healthPlanIsLogged(plan,diary))){lifeToast("This planned meal is already logged or no longer available.");return}
  if(healthEditingId){const i=diary.entries.findIndex(e=>e.id===healthEditingId);if(i<0){lifeToast("Meal no longer exists.");return}diary.entries[i]=entry}else diary.entries.push(entry);
- if(healthDiarySave(diary)){healthDiaryDay=date;cfCloseModal();renderHealthDiary();lifeToast("Meal saved.")}
+ if(plan)plan.loggedEntryId=entry.id;
+ if(healthDiarySave(diary)){healthPlanSourceId=null;healthDiaryDay=date;cfCloseModal();renderHealthDiary();lifeToast("Meal saved.")}
 }
 async function deleteHealthMeal(){
  const id=healthEditingId;if(!id||!await lifeConfirm("Delete this meal from your diary?","Delete meal?"))return;
- const diary=healthDiaryLoad();diary.entries=diary.entries.filter(e=>e.id!==id);
+ const diary=healthDiaryLoad();diary.entries=diary.entries.filter(e=>e.id!==id);diary.plans.forEach(p=>{if(p.loggedEntryId===id)p.loggedEntryId=null});
  if(healthDiarySave(diary)){cfCloseModal();renderHealthDiary();lifeToast("Meal deleted.")}
 }
 async function editHealthDiaryTarget(){
@@ -2205,6 +2268,104 @@ async function exportHealthDiary(){
  const csv=rows.map(row=>row.map(v=>{let s=String(v??"");if(typeof v!=="number"&&/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(",")).join("\r\n");
  try{const mode=await lifeDownloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),"life-exp-meals-"+lifeDateToday()+".csv");if(mode==="browser")lifeToast("Meal diary exported. Keep it private.")}catch(error){lifeToast("Could not export your meal diary.")}
 
+}
+
+/* HEALTH PLANNING */
+let healthTab="overview",healthPlanEditingId=null,healthWorkoutEditingId=null,healthPlanSourceId=null;
+const HEALTH_MEALS=["Breakfast","Lunch","Dinner","Snack","Other"];
+const HEALTH_WORKOUT_TYPES=["Strength","Cardio","Mobility","Sport","Other"];
+const HEALTH_LEVELS=["Any level","Beginner","Intermediate","Advanced"];
+const HEALTH_EQUIPMENT=["None","Bodyweight","Dumbbells","Gym","Other"];
+function healthPlanValid(e){
+ return e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&e.food.trim()&&e.food.length<=120&&HEALTH_MEALS.includes(e.meal)&&(e.kcal===null||(Number.isInteger(e.kcal)&&e.kcal>=0&&e.kcal<=100000))&&(e.loggedEntryId==null||typeof e.loggedEntryId==="string");
+}
+function healthWorkoutValid(e){
+ return e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.title==="string"&&e.title.trim()&&e.title.length<=120&&HEALTH_WORKOUT_TYPES.includes(e.category)&&HEALTH_LEVELS.includes(e.difficulty)&&HEALTH_EQUIPMENT.includes(e.equipment)&&(e.minutes===null||(Number.isInteger(e.minutes)&&e.minutes>0&&e.minutes<=1440))&&typeof e.done==="boolean"&&typeof e.notes==="string"&&e.notes.length<=1000;
+}
+function setHealthTab(tab){
+ if(!["overview","nutrition","workouts"].includes(tab))return;
+ healthTab=tab;
+ document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
+ document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
+}
+function healthWeekDays(date){
+ const n=new Date(date+"T12:00:00Z").getUTCDay(),monday=plannerPlusDays(date,-((n+6)%7));
+ return Array.from({length:7},(_,i)=>plannerPlusDays(monday,i));
+}
+function healthSelectDay(value){if(lifeValidDate(value)){healthDiaryDay=value;renderHealthDiary()}}
+function healthPlanIsLogged(plan,diary){return !!plan.loggedEntryId&&diary.entries.some(e=>e.id===plan.loggedEntryId)}
+function healthDailySummary(diary,date){
+ const entries=diary.entries.filter(e=>e.date===date),plans=diary.plans.filter(e=>e.date===date),workouts=diary.workouts.filter(e=>e.date===date);
+ return {calories:entries.reduce((n,e)=>n+e.kcal,0),loggedMeals:entries.length,plans,plannedDone:plans.filter(p=>healthPlanIsLogged(p,diary)).length,workouts,workoutDone:workouts.filter(w=>w.done).length,minutes:workouts.filter(w=>w.done).reduce((n,w)=>n+(w.minutes||0),0)};
+}
+function renderHealthPlanning(diary=healthDiaryLoad()){
+ const host=document.getElementById("healthWeekStrip");if(!host)return;
+ const summary=healthDailySummary(diary,healthDiaryDay),week=healthWeekDays(healthDiaryDay),fmt=n=>Math.round(n).toLocaleString("en-MY");
+ host.innerHTML=week.map(day=>{
+  const d=new Date(day+"T12:00:00Z"),label=d.toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"}),activity=diary.plans.some(e=>e.date===day)||diary.workouts.some(e=>e.date===day)||diary.entries.some(e=>e.date===day);
+  return '<button type="button" class="health-week-day '+(day===healthDiaryDay?"active":"")+'" aria-pressed="'+(day===healthDiaryDay)+'" data-day="'+day+'" onclick="healthSelectDay(this.dataset.day)" aria-label="'+plannerDateText(day)+'"><span>'+label+'</span><strong>'+d.getUTCDate()+'</strong><i class="'+(activity?"has-activity":"")+'"></i></button>';
+ }).join("");
+ document.getElementById("healthDateCaption").textContent=healthDiaryDay===lifeDateToday()?"Today":plannerDateText(healthDiaryDay);
+ document.getElementById("healthTodayKcal").textContent=fmt(summary.calories)+" kcal";
+ document.getElementById("healthTodayKcalNote").textContent=diary.target?"of "+fmt(diary.target)+" kcal chosen target":"No target set";
+ document.getElementById("healthTodayPlans").textContent=summary.plannedDone+" / "+summary.plans.length;
+ document.getElementById("healthTodayWorkouts").textContent=summary.workoutDone+" / "+summary.workouts.length;
+ const plans=summary.plans.slice().sort((a,b)=>HEALTH_MEALS.indexOf(a.meal)-HEALTH_MEALS.indexOf(b.meal));
+ document.getElementById("healthPlanList").innerHTML=plans.length?plans.map(plan=>{
+  const logged=healthPlanIsLogged(plan,diary);
+  return '<div class="health-plan-item"><div class="health-plan-copy"><span class="health-plan-label">'+lifeEscape(plan.meal)+'</span><strong>'+lifeEscape(plan.food)+'</strong><small>'+(plan.kcal===null?"Calories not estimated":fmt(plan.kcal)+" kcal planned")+'</small></div><div class="health-plan-actions"><button type="button" class="'+(logged?"secondary":"primary")+'" data-plan-id="'+lifeEscape(plan.id)+'" onclick="logHealthPlan(this.dataset.planId)">'+(logged?"✓ Logged":"Log meal")+'</button><button type="button" class="secondary" data-plan-id="'+lifeEscape(plan.id)+'" onclick="openHealthPlanForm(this.dataset.planId)">Edit</button></div></div>';
+ }).join(""):'<div class="calendar-empty">No meals planned. Add your own breakfast, lunch, dinner or snacks.</div>';
+ document.getElementById("healthWorkoutSummary").textContent=summary.workoutDone+" of "+summary.workouts.length+" completed"+(summary.minutes?" · "+summary.minutes+" min logged":"");
+ document.getElementById("healthWorkoutList").innerHTML=summary.workouts.length?summary.workouts.map(w=>'<div class="health-plan-item"><div class="health-plan-copy"><span class="health-plan-label">'+lifeEscape(w.category)+" · "+lifeEscape(w.difficulty)+'</span><strong>'+lifeEscape(w.title)+'</strong><small>'+lifeEscape(w.equipment)+(w.minutes!==null?" · "+w.minutes+" min":"")+'</small>'+(w.notes?'<p class="health-workout-notes">'+lifeEscape(w.notes)+'</p>':"")+'</div><div class="health-plan-actions"><button type="button" class="'+(w.done?"secondary":"primary")+'" data-workout-id="'+lifeEscape(w.id)+'" onclick="toggleHealthWorkout(this.dataset.workoutId)">'+(w.done?"✓ Done":"Complete")+'</button><button type="button" class="secondary" data-workout-id="'+lifeEscape(w.id)+'" onclick="openHealthWorkoutForm(this.dataset.workoutId)">Edit</button></div></div>').join(""):'<div class="calendar-empty">No workout planned for this date. Add your own session or activity.</div>';
+}
+function healthDateInputValue(id){const el=document.getElementById(id);return el.dataset.lifeDateValue??el.value}
+function healthOptions(options,selected){return options.map(v=>'<option '+(v===selected?"selected":"")+'>'+lifeEscape(v)+'</option>').join("")}
+function openHealthPlanForm(id=null){
+ const old=id?healthDiaryLoad().plans.find(e=>e.id===String(id)):null;healthPlanEditingId=old?.id||null;
+ const body='<form id="healthPlanForm" onsubmit="saveHealthPlan(event)"><div class="field"><label for="healthPlanFood">Planned meal / drink</label><input id="healthPlanFood" required maxlength="120" value="'+lifeEscape(old?.food||"")+'" placeholder="e.g. Breakfast"></div><div class="debt-form-grid"><div class="field"><label for="healthPlanType">Meal</label><select id="healthPlanType">'+healthOptions(HEALTH_MEALS,old?.meal||"Breakfast")+'</select></div><div class="field"><label for="healthPlanKcal">Estimated calories (optional)</label><input id="healthPlanKcal" type="number" min="0" max="100000" step="1" value="'+lifeEscape(old?.kcal??"")+'" placeholder="Unknown"></div><div class="field full-width"><label for="healthPlanDate">Planned date</label><input id="healthPlanDate" type="date" value="'+lifeEscape(old?.date||healthDiaryDay)+'"></div></div><p class="small">A planned meal is not counted in your calorie diary until you log it.</p><div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthPlan()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ cfShowModal(old?"Edit planned meal":"Plan a meal",body);
+}
+function saveHealthPlan(event){
+ event.preventDefault();if(!event.currentTarget.reportValidity())return;
+ const diary=healthDiaryLoad(),old=diary.plans.find(e=>e.id===healthPlanEditingId),raw=document.getElementById("healthPlanKcal").value;
+ if(healthPlanEditingId&&!old)return lifeToast("This plan is no longer available.");
+ const plan={id:old?.id||("meal-plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),food:document.getElementById("healthPlanFood").value.trim(),meal:document.getElementById("healthPlanType").value,date:healthDateInputValue("healthPlanDate"),kcal:raw===""?null:Number(raw),loggedEntryId:old?.loggedEntryId||null};
+ if(!healthPlanValid(plan)){lifeToast("Check the meal name, date and optional calorie amount.");return}
+ if(old)diary.plans[diary.plans.findIndex(e=>e.id===old.id)]=plan;else diary.plans.push(plan);
+ if(healthDiarySave(diary)){healthDiaryDay=plan.date;cfCloseModal();renderHealthDiary();lifeToast("Meal plan saved.")}
+}
+async function deleteHealthPlan(){
+ const id=healthPlanEditingId;if(!id||!await lifeConfirm("Delete this planned meal? Any logged diary entry will remain.","Delete planned meal?"))return;
+ const diary=healthDiaryLoad();diary.plans=diary.plans.filter(e=>e.id!==id);
+ if(healthDiarySave(diary)){cfCloseModal();renderHealthDiary();lifeToast("Meal plan deleted.")}
+}
+function logHealthPlan(id){
+ const diary=healthDiaryLoad(),plan=diary.plans.find(e=>e.id===String(id));if(!plan)return;
+ if(healthPlanIsLogged(plan,diary))openHealthMealForm(plan.loggedEntryId);
+ else openHealthMealForm(null,plan.id);
+}
+function openHealthWorkoutForm(id=null){
+ const old=id?healthDiaryLoad().workouts.find(e=>e.id===String(id)):null;healthWorkoutEditingId=old?.id||null;
+ const body='<form id="healthWorkoutForm" onsubmit="saveHealthWorkout(event)"><div class="field"><label for="healthWorkoutTitle">Workout / activity</label><input id="healthWorkoutTitle" required maxlength="120" value="'+lifeEscape(old?.title||"")+'" placeholder="e.g. Walking or strength session"></div><div class="debt-form-grid"><div class="field"><label for="healthWorkoutType">Type</label><select id="healthWorkoutType">'+healthOptions(HEALTH_WORKOUT_TYPES,old?.category||"Cardio")+'</select></div><div class="field"><label for="healthWorkoutDifficulty">Difficulty</label><select id="healthWorkoutDifficulty">'+healthOptions(HEALTH_LEVELS,old?.difficulty||"Any level")+'</select></div><div class="field"><label for="healthWorkoutEquipment">Equipment</label><select id="healthWorkoutEquipment">'+healthOptions(HEALTH_EQUIPMENT,old?.equipment||"None")+'</select></div><div class="field"><label for="healthWorkoutMinutes">Minutes (optional)</label><input id="healthWorkoutMinutes" type="number" min="1" max="1440" step="1" value="'+lifeEscape(old?.minutes??"")+'" placeholder="Unknown"></div><div class="field full-width"><label for="healthWorkoutDate">Planned date</label><input id="healthWorkoutDate" type="date" value="'+lifeEscape(old?.date||healthDiaryDay)+'"></div></div><div class="field"><label for="healthWorkoutNotes">Exercise list / notes</label><textarea id="healthWorkoutNotes" maxlength="1000" rows="3" placeholder="Your chosen exercises, sets, repetitions or pace">'+lifeEscape(old?.notes||"")+'</textarea></div><div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthWorkout()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ cfShowModal(old?"Edit workout":"Plan a workout",body);
+}
+function saveHealthWorkout(event){
+ event.preventDefault();if(!event.currentTarget.reportValidity())return;
+ const diary=healthDiaryLoad(),old=diary.workouts.find(e=>e.id===healthWorkoutEditingId),raw=document.getElementById("healthWorkoutMinutes").value;
+ if(healthWorkoutEditingId&&!old)return lifeToast("This workout is no longer available.");
+ const workout={id:old?.id||("workout-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),title:document.getElementById("healthWorkoutTitle").value.trim(),category:document.getElementById("healthWorkoutType").value,difficulty:document.getElementById("healthWorkoutDifficulty").value,equipment:document.getElementById("healthWorkoutEquipment").value,minutes:raw===""?null:Number(raw),date:healthDateInputValue("healthWorkoutDate"),notes:document.getElementById("healthWorkoutNotes").value.trim(),done:old?.done||false};
+ if(!healthWorkoutValid(workout)){lifeToast("Check the activity name, date and optional minutes.");return}
+ if(old)diary.workouts[diary.workouts.findIndex(e=>e.id===old.id)]=workout;else diary.workouts.push(workout);
+ if(healthDiarySave(diary)){healthDiaryDay=workout.date;cfCloseModal();renderHealthDiary();lifeToast("Workout plan saved.")}
+}
+function toggleHealthWorkout(id){
+ const diary=healthDiaryLoad(),w=diary.workouts.find(e=>e.id===String(id));if(!w)return;
+ w.done=!w.done;if(healthDiarySave(diary)){renderHealthDiary();lifeToast(w.done?"Workout completed.":"Marked as planned.")}
+}
+async function deleteHealthWorkout(){
+ const id=healthWorkoutEditingId;if(!id||!await lifeConfirm("Delete this workout from your plan and history?","Delete workout?"))return;
+ const diary=healthDiaryLoad();diary.workouts=diary.workouts.filter(e=>e.id!==id);
+ if(healthDiarySave(diary)){cfCloseModal();renderHealthDiary();lifeToast("Workout deleted.")}
 }
 
 /* CASH FLOW SYSTEM */
@@ -2733,8 +2894,8 @@ function renderCashFlow(){
  const income=sum(month,"income"),expense=sum(month,"expense");
  const balance=(space.accounts||[]).reduce((a,x)=>a+Number(x.opening||0),0)+sum(tx,"income")-sum(tx,"expense");
  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
- set("cfTotalBalance",cfMoney(balance));
- set("cfAccountCount",(space.accounts||[]).length+" accounts");
+ set("cfTotalBalance",cfDisplayAccountMoney(balance));
+ set("cfAccountCount",(space.accounts||[]).filter(a=>!a.archived).length+" active · recorded history incl. archived/unassigned");
  set("cfMonthIncome",cfMoney(income));
  set("cfMonthExpense",cfMoney(expense));
  set("cfIncomeCount",month.filter(t=>t.type==="income").length+" transactions");
@@ -2758,8 +2919,15 @@ function renderCashFlow(){
  renderCashFlowReports();
 }
 function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'}
-function openCashFlowHistory(){renderCashFlowHistory();showScreen("cashFlowHistoryScreen")}
-function closeCashFlowHistory(){cfExitBulkSelectMode();showScreen("cashFlowScreen")}
+function cfRefreshHistoryAccountOptions(selected){
+ const select=document.getElementById("cfAllAccountFilter");if(!select)return;
+ const previous=selected??select.value??"all",accounts=cfSpace().accounts||[];
+ select.innerHTML='<option value="all">All accounts</option><option value="__unassigned__">Unassigned</option>'+accounts.map(a=>'<option value="account:'+cfEscape(a.id)+'">'+cfEscape(a.name)+(a.archived?" (archived)":"")+'</option>').join("");
+ select.value=Array.from(select.options).some(o=>o.value===previous)?previous:"all";
+ if(select._lifeSelectButton)lifeSelectSync(select);
+}
+function openCashFlowHistory(accountId=null,returnTo="cashflow"){cfHistoryReturn=returnTo;cfRefreshHistoryAccountOptions(accountId===null?"all":"account:"+String(accountId));renderCashFlowHistory();showScreen("cashFlowHistoryScreen")}
+function closeCashFlowHistory(){cfExitBulkSelectMode();const route=cfHistoryReturn;cfHistoryReturn="cashflow";if(route==="account"&&managedAccount()){renderCashFlowAccountManager();showScreen("cashFlowAccountManagerScreen")}else showScreen("cashFlowScreen")}
 function cfSortedTransactions(){return [...(cfSpace().transactions||[])].sort((a,b)=>b.date.localeCompare(a.date))}
 let cfBulkSelectMode=false,cfSelectedTransactionIds=[];
 function cfToggleBulkSelectMode(){if(cfBulkSelectMode){cfExitBulkSelectMode();return}cfBulkSelectMode=true;cfSelectedTransactionIds=[];cfUpdateBulkActions();renderCashFlowHistory()}
@@ -2874,7 +3042,8 @@ function renderCashFlowHistory(){
  const search=(document.getElementById("cfAllSearch")?.value||"").toLowerCase(),type=document.getElementById("cfAllTypeFilter")?.value||"all",category=document.getElementById("cfAllCategoryFilter")?.value||"all";
  const all=cfSortedTransactions(),cat=document.getElementById("cfAllCategoryFilter");
  if(cat){const selected=cat.value,categories=[...new Set(all.map(t=>t.category==null||t.category===""?"__uncategorized__":String(t.category)))].sort();cat.innerHTML='<option value="all">All categories</option>'+categories.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c==="__uncategorized__"?"Uncategorized":c)+'</option>').join("");cat.value=Array.from(cat.options).some(option=>option.value===selected)?selected:"all"}
- const filtered=all.filter(t=>(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account].join(" ").toLowerCase().includes(search));
+ cfRefreshHistoryAccountOptions();const accountFilter=document.getElementById("cfAllAccountFilter")?.value||"all",accounts=cfSpace().accounts||[],selectedAccount=accounts.find(a=>"account:"+String(a.id)===accountFilter);
+ const filtered=all.filter(t=>(accountFilter==="all"||(accountFilter==="__unassigned__"?!accounts.some(a=>a.name===t.account):selectedAccount?.name===t.account))&&(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account].join(" ").toLowerCase().includes(search));
  document.getElementById("cfAllTransactionCount").textContent=filtered.length+" records";
  const list=document.getElementById("cfAllTransactionList");
  list.innerHTML=filtered.length?filtered.map(cfTransactionRow).join(""):cfEmpty("No matching transactions found.");
@@ -2883,10 +3052,12 @@ function renderCashFlowHistory(){
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="life-dialog-head"><h2>'+title+'</h2><button type="button" class="popup-close-button life-dialog-close" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
 function cfCloseModal(){const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
-function openCashFlowTransactionForm(id,presetType){
+function openCashFlowTransactionForm(id,presetType,presetAccountId=null){
  const space=cfSpace(),old=(space.transactions||[]).find(t=>String(t.id)===String(id)),accounts=space.accounts||[],type=old?.type||presetType||"expense";cfEditingId=id==null?null:String(id);
- const accountOptions=accounts.map(a=>'<option '+(old?.account===a.name?"selected":"")+'>'+cfEscape(a.name)+'</option>').join("");
- const actions=old?'<div class="cashflow-form-actions"><button type="submit" class="save-button">Save</button><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="button" class="danger" onclick="deleteCashFlowTransaction('+JSON.stringify(id)+')">Delete</button></div>':'<div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div>';
+ const options=accounts.filter(a=>!a.archived||old?.account===a.name);
+ const selected=old?(options.some(a=>a.name===old.account)?old.account:""):(options.find(a=>String(a.id)===String(presetAccountId))?.name||options[0]?.name||"");
+ const accountOptions='<option value="" '+(selected===""?"selected":"")+'>Unassigned</option>'+options.map(a=>'<option value="'+cfEscape(a.name)+'" '+(selected===a.name?"selected":"")+'>'+cfEscape(a.name)+(a.archived?" (archived)":"")+'</option>').join("");
+ const actions=old?'<div class="cashflow-form-actions"><button type="submit" class="save-button">Save</button><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="button" class="danger" data-transaction-id="'+cfEscape(String(id))+'" onclick="deleteCashFlowTransaction(this.dataset.transactionId)">Delete</button></div>':'<div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div>';
  cfShowModal(old?"Edit transaction":"Add transaction",'<form onsubmit="saveCashFlowTransaction(event)"><div class="cashflow-form-grid"><div class="field"><label>Type</label><select id="cfFormType" onchange="cfUpdateCategoryOptions()"><option value="expense" '+(type==="expense"?"selected":"")+'>Expense</option><option value="income" '+(type==="income"?"selected":"")+'>Income</option></select></div><div class="field"><label>Amount (RM)</label><input id="cfFormAmount" type="number" min="0.01" step="0.01" required value="'+(old?.amount||"")+'" placeholder="0.00"></div><div class="field full-width"><label>Description</label><input id="cfFormTitle" required maxlength="80" value="'+cfEscape(old?.title||"")+'" placeholder="e.g. Monthly salary"></div><div class="field"><label for="cfFormCategory">Category</label><select id="cfFormCategory"></select></div><div class="field"><label>Account</label><select id="cfFormAccount">'+accountOptions+'</select></div><div class="field"><label>Date</label><input id="cfFormDate" type="date" required value="'+(old?.date||cfToday())+'"></div><div class="field"><label>Repeat</label><select id="cfFormRecurring"><option value="no">One-time</option><option value="yes" '+(old?.recurring?"selected":"")+'>Recurring reminder</option></select></div><div class="field full-width"><label>Notes (optional)</label><input id="cfFormNote" maxlength="200" value="'+cfEscape(old?.note||"")+'" placeholder="Additional details"></div></div>'+actions+'</form>');
  cfRenderCategorySelect(type,old?old.category:undefined);
 }
@@ -2907,29 +3078,70 @@ function saveCashFlowTransaction(event){
  event.preventDefault();const data=cfLoad(),space=data[cfScope],type=document.getElementById("cfFormType").value,amount=Number(document.getElementById("cfFormAmount").value),title=document.getElementById("cfFormTitle").value.trim();
  if(!title||!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a description and a valid amount.");
  const tx={id:cfEditingId||String(Date.now()),type,amount,title,category:document.getElementById("cfFormCategory").value,account:document.getElementById("cfFormAccount").value,date:document.getElementById("cfFormDate").dataset.lifeDateValue||document.getElementById("cfFormDate").value,recurring:document.getElementById("cfFormRecurring").value==="yes",note:document.getElementById("cfFormNote").value.trim()};
+ if(!lifeValidDate(tx.date)){lifeToast("Choose a valid transaction date.");return}
  if(cfEditingId){const i=space.transactions.findIndex(t=>String(t.id)===String(cfEditingId));if(i>=0)space.transactions[i]=tx}else space.transactions.push(tx);
- if(cfSave(data)){cfCloseModal();renderCashFlow()}
+ if(cfSave(data)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}
 }
 function editCashFlowTransaction(id){openCashFlowTransactionForm(id)}
 async function deleteCashFlowTransaction(id){if(!await lifeConfirm("Delete this transaction? This cannot be undone.","Delete transaction?"))return;const data=cfLoad();data[cfScope].transactions=data[cfScope].transactions.filter(t=>String(t.id)!==String(id));if(cfSave(data)){cfCloseModal();renderCashFlow()}}
-function renderCashFlowAccounts(){
- const list=cfSpace().accounts||[],tx=cfSpace().transactions||[];
- document.getElementById("cfAccountList").innerHTML=list.length?list.map(a=>{
-  const balance=Number(a.opening||0)
-   +tx.filter(t=>t.account===a.name&&t.type==="income").reduce((v,t)=>v+t.amount,0)
-   -tx.filter(t=>t.account===a.name&&t.type==="expense").reduce((v,t)=>v+t.amount,0);
-  return '<button type="button" class="cashflow-item cf-account-open" style="width:100%;text-align:left;cursor:pointer" onclick="openCashFlowAccountManager(\''+a.id+'\')"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+'</small></div><strong>'+cfMoney(balance)+'</strong><span aria-hidden="true" style="color:var(--muted);font-size:20px;margin-left:8px">›</span></button>';
- }).join(""):cfEmpty("Add an account to start tracking balances.");
+/* ACCOUNT MANAGEMENT */
+let cfManagedAccountId=null,cfAccountAmountsHidden=false,cfHistoryReturn="cashflow";
+const CF_ACCOUNT_GROUPS=["Bank","Cash","E-wallet","Savings","Other"];
+function cfAccountType(a){return CF_ACCOUNT_GROUPS.includes(a.type)?a.type:"Other"}
+function cfAccountIcon(type){
+ const paths={Bank:'<path d="M3 9l9-5 9 5M4 10v10m16-10v10M8 11v7m8-7v7M3 20h18"/>',Cash:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9h1m10 6h1"/>',"E-wallet":'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 17h4M10 7h4"/>',Savings:'<circle cx="12" cy="12" r="8"/><path d="M12 7v10m-3-8h5a2 2 0 0 1 0 4h-4a2 2 0 0 0 0 4h5"/>',Other:'<rect x="4" y="6" width="16" height="12" rx="3"/><path d="M4 10h16m-13 4h4"/>'};
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[type]||paths.Other)+'</svg>';
 }
-let cfManagedAccountId=null;
+function cfAccountStats(space,a){
+ const transactions=(space.transactions||[]).filter(t=>t.account===a.name),month=cfToday().slice(0,7);
+ let income=0,expense=0,monthIncome=0,monthExpense=0;
+ for(const t of transactions){const amount=Math.round(Number(t.amount||0)*100);if(!Number.isFinite(amount))continue;if(t.type==="income"){income+=amount;if(t.date?.slice(0,7)===month)monthIncome+=amount}else if(t.type==="expense"){expense+=amount;if(t.date?.slice(0,7)===month)monthExpense+=amount}}
+ return {balance:(Math.round(Number(a.opening||0)*100)+income-expense)/100,monthIncome:monthIncome/100,monthExpense:monthExpense/100,count:transactions.length};
+}
+function cfAccountOverview(space){
+ const all=(space.accounts||[]).map(a=>({...a,...cfAccountStats(space,a)})),active=all.filter(a=>!a.archived),archived=all.filter(a=>a.archived);
+ return {active,archived,net:active.reduce((s,a)=>s+Math.round(a.balance*100),0)/100,positive:active.filter(a=>a.balance>=0).reduce((s,a)=>s+Math.round(a.balance*100),0)/100,negative:active.filter(a=>a.balance<0).reduce((s,a)=>s+Math.round(-a.balance*100),0)/100};
+}
+function cfDisplayAccountMoney(value){return cfAccountAmountsHidden?"••••":cfMoney(value)}
+function cfToggleAccountAmounts(){cfAccountAmountsHidden=!cfAccountAmountsHidden;renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}
+function cfAccountRow(a){
+ return '<button type="button" class="account-row" data-account-id="'+cfEscape(a.id)+'" onclick="openCashFlowAccountManager(this.dataset.accountId)"><span class="account-type-icon">'+cfAccountIcon(cfAccountType(a))+'</span><span class="account-row-name"><strong>'+cfEscape(a.name)+'</strong><small>'+a.count+' linked '+(a.count===1?"record":"records")+'</small></span><strong class="account-row-balance '+(a.balance<0?"cf-negative":"")+'">'+cfDisplayAccountMoney(a.balance)+'</strong><span aria-hidden="true" class="account-chevron">›</span></button>';
+}
+function renderCashFlowAccounts(){
+ const overview=cfAccountOverview(cfSpace()),target=document.getElementById("cfAccountList");
+ if(!target)return;
+ const summary=document.getElementById("cfAccountOverview");
+ summary.innerHTML='<div class="account-overview-title"><span class="small">Active account balance</span><button type="button" class="account-privacy" onclick="cfToggleAccountAmounts()" aria-pressed="'+cfAccountAmountsHidden+'">'+(cfAccountAmountsHidden?"Show balances":"Hide balances")+'</button></div><strong class="account-overview-balance '+(overview.net<0?"cf-negative":"")+'">'+cfDisplayAccountMoney(overview.net)+'</strong><div class="account-overview-split"><div><span>Positive balances</span><strong>'+cfDisplayAccountMoney(overview.positive)+'</strong></div><div><span>Negative balances</span><strong class="cf-negative">'+cfDisplayAccountMoney(overview.negative)+'</strong></div></div><small class="small">'+overview.active.length+' active account(s) · Archived and unassigned records excluded from this balance, not from history.</small>';
+ const groups=CF_ACCOUNT_GROUPS.map(type=>{
+  const members=overview.active.filter(a=>cfAccountType(a)===type);if(!members.length)return "";
+  const total=members.reduce((sum,a)=>sum+Math.round(a.balance*100),0)/100;
+  return '<details class="account-group" open><summary><span>'+cfEscape(type)+' <small>'+members.length+'</small></span><strong>'+cfDisplayAccountMoney(total)+'</strong></summary><div class="account-group-rows">'+members.map(cfAccountRow).join("")+'</div></details>';
+ }).join("");
+ target.innerHTML=(groups||cfEmpty("Add an account to start tracking balances."))+(overview.archived.length?'<details class="account-group"><summary><span>Archived <small>'+overview.archived.length+'</small></span><strong>View</strong></summary><div class="account-group-rows">'+overview.archived.map(cfAccountRow).join("")+'</div></details>':"");
+}
 function openCashFlowAccountManager(id){cfManagedAccountId=String(id);renderCashFlowAccountManager();showScreen("cashFlowAccountManagerScreen")}
 function closeCashFlowAccountManager(){cfManagedAccountId=null;showScreen("cashFlowScreen");setCashFlowTab("accounts")}
+function managedAccount(){return (cfSpace().accounts||[]).find(a=>String(a.id)===String(cfManagedAccountId))}
 function renderCashFlowAccountManager(){
- const space=cfSpace(),account=(space.accounts||[]).find(a=>String(a.id)===String(cfManagedAccountId));
+ const space=cfSpace(),account=managedAccount();
  if(!account){closeCashFlowAccountManager();return}
- const tx=(space.transactions||[]).filter(t=>t.account===account.name).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
- const balance=Number(account.opening||0)+tx.filter(t=>t.type==="income").reduce((v,t)=>v+Number(t.amount||0),0)-tx.filter(t=>t.type==="expense").reduce((v,t)=>v+Number(t.amount||0),0);
- document.getElementById("cfAccountManagerDetails").innerHTML='<div class="cashflow-summary-card cashflow-balance"><span>'+cfEscape(account.name)+'</span><strong>'+cfMoney(balance)+'</strong><small>'+cfEscape(account.type||"Account")+'</small></div><div class="cashflow-form-actions" style="margin-top:16px"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button><button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div>';
+ const stats=cfAccountStats(space,account),archived=!!account.archived;
+ document.getElementById("cfAccountManagerDetails").innerHTML='<div class="account-overview-card"><div class="account-manager-identity"><span class="account-type-icon large">'+cfAccountIcon(cfAccountType(account))+'</span><div><h2>'+cfEscape(account.name)+'</h2><p class="small">'+cfEscape(account.type||"Account")+(archived?" · Archived":" · Active")+'</p></div><button type="button" class="account-privacy" onclick="cfToggleAccountAmounts()">'+(cfAccountAmountsHidden?"Show":"Hide")+'</button></div><span class="small">Current tracked balance</span><strong class="account-overview-balance '+(stats.balance<0?"cf-negative":"")+'">'+cfDisplayAccountMoney(stats.balance)+'</strong><div class="account-overview-split"><div><span>Income this month</span><strong class="planner-positive">'+cfDisplayAccountMoney(stats.monthIncome)+'</strong></div><div><span>Expenses this month</span><strong class="cf-negative">'+cfDisplayAccountMoney(stats.monthExpense)+'</strong></div></div><p class="small" style="margin:0">'+stats.count+' linked record(s) · Manual ledger, not a connected bank balance.</p></div><div class="account-action-stack">'+(archived?'<button type="button" class="primary full" onclick="manageArchiveCashFlowAccount()">Restore account</button>':'<button type="button" class="primary full" onclick="addManagedAccountTransaction()">＋ Add transaction</button>')+'<button type="button" class="secondary full" onclick="viewManagedAccountHistory()">View account transactions ›</button></div><div class="cashflow-panel"><div class="section-heading"><h2>Manage account</h2></div><div class="account-action-stack"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button>'+(archived?'':'<button type="button" class="secondary" onclick="manageArchiveCashFlowAccount()">Archive account</button>')+'<button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div><p class="small" style="margin:12px 0 0">Archiving hides an inactive account from active balance totals and new entries. All linked transactions remain in your history.</p></div>';
+}
+function addManagedAccountTransaction(){
+ const a=managedAccount();if(!a||a.archived)return;
+ openCashFlowTransactionForm(null,undefined,a.id);
+}
+function viewManagedAccountHistory(){
+ const a=managedAccount();if(a)openCashFlowHistory(a.id,"account");
+}
+async function manageArchiveCashFlowAccount(){
+ const scope=cfScope,id=cfManagedAccountId,data=cfLoad(),space=data[scope],a=space.accounts.find(x=>String(x.id)===String(id));if(!a)return;
+ if(!a.archived&&space.accounts.filter(x=>!x.archived).length<=1){lifeToast("Keep at least one active account.");return}
+ if(!a.archived&&!await lifeConfirm("Archive "+a.name+"? Its transaction history is preserved, but the balance is removed from active account totals.","Archive account?"))return;
+ const latest=cfLoad(),current=latest[scope].accounts.find(x=>String(x.id)===String(id));if(!current)return;
+ current.archived=!a.archived;
+ if(cfSave(latest)){renderCashFlowAccounts();renderCashFlowAccountManager();lifeToast(current.archived?"Account archived. History kept.":"Account restored.")}
 }
 async function manageEditCashFlowAccount(){const id=cfManagedAccountId;await editCashFlowAccount(id);if(document.getElementById("cashFlowAccountManagerScreen")?.classList.contains("active"))renderCashFlowAccountManager()}
 async function manageDeleteCashFlowAccount(){const id=cfManagedAccountId;await deleteCashFlowAccount(id);const exists=(cfSpace().accounts||[]).some(a=>String(a.id)===String(id));if(!exists){cfManagedAccountId=null;showScreen("cashFlowScreen");setCashFlowTab("accounts")}else renderCashFlowAccountManager()}
@@ -2951,14 +3163,14 @@ async function editCashFlowAccount(id){
  const name=values[0].trim(),type=values[1]||"Bank",opening=0;
  if(!name)return lifeToast("Please enter an account name.");
  if(space.accounts.some(a=>String(a.id)!==String(id)&&(a.name||"").trim().toLowerCase()===name.toLowerCase()))return lifeToast("Another account already uses this name.");
- const oldName=account.name;account.name=name;account.type=type;account.opening=opening;
+ const oldName=account.name;account.name=name;account.type=type;
  if(oldName!==name)(space.transactions||[]).forEach(t=>{if(t.account===oldName)t.account=name});
  if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account updated.")}
 }
 async function deleteCashFlowAccount(id){
  const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
  if(!account)return lifeToast("Account not found.");
- if(space.accounts.length<=1)return lifeToast("Keep at least one account. Add another account before deleting this one.");
+ if(!account.archived&&space.accounts.filter(a=>!a.archived).length<=1)return lifeToast("Keep at least one active account. Restore or add another first.");
  const linked=(space.transactions||[]).filter(t=>t.account===account.name).length;
  const message=linked?"Delete "+account.name+"? "+linked+" linked transaction(s) will remain in your history but will no longer be linked to an account.":"Delete "+account.name+"? This cannot be undone.";
  if(!await lifeConfirm(message,"Delete account?"))return;
@@ -3010,7 +3222,7 @@ function cfValidateBackup(payload){
    if(!s[k].every(r=>obj(r)&&id(r.id))||new Set(s[k].map(r=>String(r.id))).size!==s[k].length)fail();
   }
   if(!s.transactions.every(t=>["expense","income"].includes(t.type)&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
-  if(!s.accounts.every(a=>str(a.name)&&optionalStr(a.type)&&(a.opening==null||(typeof a.opening==="number"&&Number.isFinite(a.opening)))))fail();
+  if(!s.accounts.every(a=>str(a.name)&&optionalStr(a.type)&&(a.archived===undefined||typeof a.archived==="boolean")&&(a.opening==null||(typeof a.opening==="number"&&Number.isFinite(a.opening)))))fail();
   if(!s.budgets.every(b=>num(b.amount)&&b.amount>0&&optionalStr(b.category)))fail();
   if(!s.debts.every(d=>{
    if(!str(d.name)||!optionalStr(d.lender)||!optionalStr(d.note)||!optionalNum(d.lateCharges)||!(d.dueDate==null||d.dueDate===""||date(d.dueDate)))return false;
@@ -3133,6 +3345,8 @@ function lifeValidateSaveData(payload){
  const finances=cfValidateBackup({format:"life-exp-finance",version:1,data:d.finances});
  if(d.calendar!==null&&(!Array.isArray(d.calendar)||!d.calendar.every(e=>obj(e)&&text(e.id)&&lifeValidDate(e.date)&&text(e.title)&&(e.time==null||text(e.time))&&(e.notes==null||text(e.notes)))||!unique(d.calendar)))fail();
  if(d.health!==null){
+  if(d.health.plans!==undefined&&(!Array.isArray(d.health.plans)||!d.health.plans.every(healthPlanValid)||!unique(d.health.plans)))fail();
+  if(d.health.workouts!==undefined&&(!Array.isArray(d.health.workouts)||!d.health.workouts.every(healthWorkoutValid)||!unique(d.health.workouts)))fail();
   if(!obj(d.health)||!Array.isArray(d.health.entries)||!(d.health.target==null||(Number.isFinite(d.health.target)&&d.health.target>0))||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal)))||!unique(d.health.entries))fail();
  }
  if(![null,"light","dark","system"].includes(d.theme)||![null,"small","big"].includes(d.cashFlowMode))fail();
@@ -3669,7 +3883,8 @@ function updateThemeIcon(){
 function updateThemeColor(){
   const light=document.body.classList.contains("light");
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute("content",light?"#f4f6f4":"#101713");
+  if(meta)meta.setAttribute("content",light?"#f5f7f4":"#0e1513");
+  try{if(window.LifeExpAndroid&&typeof window.LifeExpAndroid.setSystemBars==="function")window.LifeExpAndroid.setSystemBars(light)}catch(error){console.warn("Android theme update unavailable",error)}
 }
 function applyThemeAppearance(light){
   document.body.classList.toggle("light",light);
@@ -3975,14 +4190,14 @@ function lifeConfirm(message,title="Please confirm"){lifeOpenDialog(title,'<p st
 function lifeAskForm(title,fields,submitLabel="Save"){const html=fields.map((f,i)=>{const id="lifeAskField"+i,label='<label for="'+id+'">'+lifeEscape(f.label)+'</label>';if(f.type==="select")return '<div class="life-dialog-field">'+label+'<select id="'+id+'">'+f.options.map(o=>'<option value="'+lifeEscape(o.value)+'" '+(String(o.value)===String(f.value)?"selected":"")+'>'+lifeEscape(o.label)+'</option>').join("")+'</select></div>';return '<div class="life-dialog-field">'+label+'<input id="'+id+'" type="'+(f.type||"text")+'" '+(f.min!==undefined?'min="'+f.min+'"':"")+' '+(f.step!==undefined?'step="'+f.step+'"':"")+' '+(f.required?"required":"")+' value="'+lifeEscape(f.value??"")+'" placeholder="'+lifeEscape(f.placeholder||"")+'"></div>'}).join("");const overlay=lifeOpenDialog(title,'<form id="lifeAskForm" novalidate>'+html+'<div class="life-dialog-actions"><button type="button" class="secondary" id="lifeAskCancel">Cancel</button><button type="submit" class="primary">'+lifeEscape(submitLabel)+'</button></div></form>');return new Promise(resolve=>{lifeDialogResolver=resolve;overlay.querySelector("#lifeAskCancel").addEventListener("click",()=>lifeCloseDialog(null));overlay.querySelector("#lifeAskForm").addEventListener("submit",e=>{e.preventDefault();const values=fields.map((f,i)=>overlay.querySelector("#lifeAskField"+i).value);lifeCloseDialog(values)})})}
 function lifeSelectSync(select){if(!select||!select._lifeSelectButton)return;const option=select.options[select.selectedIndex];select._lifeSelectButton.textContent=option?option.textContent:"Choose";const menu=select._lifeSelectMenu;if(menu){menu.replaceChildren();Array.from(select.options).forEach((opt,index)=>{const item=document.createElement("button");item.type="button";item.className="life-select-option";item.textContent=opt.textContent;item.setAttribute("aria-selected",String(index===select.selectedIndex));item.addEventListener("click",()=>{select.selectedIndex=index;select.dispatchEvent(new Event("change",{bubbles:true}));lifeSelectSync(select);menu.classList.add("hidden");select._lifeSelectButton.setAttribute("aria-expanded","false")});menu.appendChild(item)})}}
 function lifeUpgradeSelect(select){if(!select||select.dataset.lifeSelectReady==="true")return;select.dataset.lifeSelectReady="true";select.classList.add("life-native-select");select.tabIndex=-1;select.setAttribute("aria-hidden","true");const wrap=document.createElement("div");wrap.className="life-select-wrap";select.parentNode.insertBefore(wrap,select);wrap.appendChild(select);const button=document.createElement("button");button.type="button";button.className="life-select-button";button.setAttribute("aria-haspopup","listbox");button.setAttribute("aria-expanded","false");const menu=document.createElement("div");menu.className="life-select-menu hidden";menu.setAttribute("role","listbox");wrap.append(button,menu);select._lifeSelectButton=button;select._lifeSelectMenu=menu;button.addEventListener("click",()=>{const open=!menu.classList.contains("hidden");document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"));if(!open){lifeSelectSync(select);menu.classList.remove("hidden");button.setAttribute("aria-expanded","true")}});select.addEventListener("change",()=>lifeSelectSync(select));lifeSelectSync(select);if(window.MutationObserver){const observer=new MutationObserver(()=>lifeSelectSync(select));observer.observe(select,{childList:true,subtree:true,characterData:true});select._lifeSelectObserver=observer}}
-function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd"].includes(input.id))){input.dataset.lifeDateValue=input.value||"";input.value=input.dataset.lifeDateValue?input.dataset.lifeDateValue.split("-").reverse().join("/"):"";}input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
+function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd","healthPlanDate","healthWorkoutDate"].includes(input.id))){input.dataset.lifeDateValue=input.value||"";input.value=input.dataset.lifeDateValue?input.dataset.lifeDateValue.split("-").reverse().join("/"):"";}input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
 function lifeUpgradeControls(root=document){root.querySelectorAll("select").forEach(lifeUpgradeSelect);root.querySelectorAll('input[type="date"]').forEach(lifeUpgradeDate)}
 function lifeDateToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const rawDate=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value;const base=rawDate?new Date(rawDate+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
+function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const rawDate=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd","healthPlanDate","healthWorkoutDate"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value;const base=rawDate?new Date(rawDate+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
 
 function lifeRenderCalendar(){
  const input=document.getElementById(lifeCalendarInputId);if(!input)return;
- const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value,today=lifeDateToday();
+ const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd","healthPlanDate","healthWorkoutDate"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value,today=lifeDateToday();
  const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="life-calendar-weekday">'+d+'</div>').join("");let cells="";
  for(let i=0;i<first;i++)cells+='<div class="life-calendar-day empty" aria-hidden="true"></div>';
  for(let d=1;d<=days;d++){const v=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),isToday=v===today;cells+='<button type="button" class="life-calendar-day '+(v===selected?"selected ":"")+(isToday?"today":"")+'" aria-pressed="'+(v===selected)+'" onclick="lifeChooseCalendarDate(\''+v+'\')">'+d+'</button>'}
@@ -3991,7 +4206,7 @@ function lifeRenderCalendar(){
 }
 function lifeShiftCalendar(amount){lifeCalendarMonth.setMonth(lifeCalendarMonth.getMonth()+amount);lifeRenderCalendar()}
 function lifeShiftCalendarYear(amount){lifeCalendarMonth.setFullYear(lifeCalendarMonth.getFullYear()+amount);lifeRenderCalendar()}
-function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd"].includes(input.id))){input.dataset.lifeDateValue=value;input.value=value.split("-").reverse().join("/")}else input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
+function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd","healthPlanDate","healthWorkoutDate"].includes(input.id))){input.dataset.lifeDateValue=value;input.value=value.split("-").reverse().join("/")}else input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
 document.addEventListener("click",e=>{if(!e.target.closest(".life-select-wrap"))document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded",String(!b.nextElementSibling?.classList.contains("hidden"))))});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const dialog=document.getElementById("lifeDialogOverlay");if(dialog){lifeCloseDialog(null);return}document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"))}});
 if(window.MutationObserver){const lifeControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)lifeUpgradeControls(node)})));lifeControlObserver.observe(document.body,{childList:true,subtree:true})}

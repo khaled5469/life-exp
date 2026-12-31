@@ -10,7 +10,7 @@ No account connections, paid API, backend or subscription are required by the ap
 
 ## Move your save to another device
 
-Settings → Save Data → Export save data downloads a single JSON file containing profile details, saved avatar and cover images, custom cards, both finance spaces, calendar, meal diary and appearance preferences. On a new device, create a local login and choose **Import existing save data** on the profile setup page, or use Settings → Save Data → Import save data. The app validates the file before asking you to replace existing save data.
+Settings → Save Data → Export save data downloads a single JSON file containing profile details, saved avatar and cover images, custom cards, both finance spaces, calendar, meal diary, meal and workout plans, and appearance preferences. On a new device, create a local login and choose **Import existing save data** on the profile setup page, or use Settings → Save Data → Import save data. The app validates the file before asking you to replace existing save data.
 
 The file is not encrypted; keep it private. Your local PIN and login session are intentionally not included. Covers saved as GIF links remain links.
 
@@ -24,7 +24,7 @@ Finance → Financial Planner projects an available opening balance across 7, 30
 
 ## Finance
 
-Personal and Business are separate spaces. Cash Flow tracks transactions, accounts, budgets and reports. Debt supports installment loans and postpaid bills.
+Personal and Business are separate spaces. Cash Flow tracks transactions, accounts, budgets and reports. Account management groups accounts by type, shows active balances and linked records, and supports archiving without deleting transaction history. Account statistics are calculated from manual records, not connected banks. Debt supports installment loans and postpaid bills.
 
 - An installment's overdue estimate is the monthly minimum times missed payments, less payments already applied to overdue.
 - A postpaid bill separates previous unpaid amounts, current billed amounts and unbilled usage. Monthly plan and included charges are informational and do not get counted again. Update the statement snapshot when unbilled charges appear on the next bill.
@@ -33,7 +33,7 @@ Personal and Business are separate spaces. Cash Flow tracks transactions, accoun
 
 ## Health and calendar
 
-Health includes the profile-based measurement and BMI cards, plus a manual calorie diary with a user-chosen optional target, daily history and CSV export. No food database or medical recommendation is built in. Meal records are also local to the device.
+Health includes an overview, nutrition and workout tabs with a shared week/date navigator, profile-based measurement and BMI cards, plus a manual calorie diary with a user-chosen optional target, daily history and CSV export. Plan meals separately from logged calories, then log a planned meal once; removing the logged entry makes the plan available again. Plan and complete custom workouts with duration, category, difficulty, equipment and notes. No food database, exercise calorie estimate or medical recommendation is built in. All records are local to the device. See [design benchmarks](docs/design-benchmarks.md) for the account and health UX research.
 
 Calendar shows manually saved events and debt due dates derived from the current Personal and Business balances. The due dates are read-only shortcuts to Debt, not duplicate events or notifications.
 
@@ -41,7 +41,7 @@ Calendar shows manually saved events and debt due dates derived from the current
 
 `index.html` contains the interface, styles and app logic. `manifest.json` and `service-worker.js` support installation and offline access. No runtime libraries are required.
 
-Run the finance regression tests with Node.js (no packages to install):
+Run the regression tests with Node.js (no packages to install):
 
 ```sh
 node --test tests/*.test.cjs

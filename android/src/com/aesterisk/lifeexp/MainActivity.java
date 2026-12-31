@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.webkit.JavascriptInterface;
+import android.view.View;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -38,10 +39,10 @@ public final class MainActivity extends Activity {
         super.onCreate(savedState);
         File[] staleExports=getCacheDir().listFiles();
         if(staleExports!=null)for(File f:staleExports)if(f.isFile()&&f.getName().startsWith("life-exp-export-")&&f.getName().endsWith(".tmp"))f.delete();
-        getWindow().setStatusBarColor(Color.rgb(16,23,19));
-        getWindow().setNavigationBarColor(Color.rgb(16,23,19));
+        getWindow().setStatusBarColor(Color.rgb(14,21,19));
+        getWindow().setNavigationBarColor(Color.rgb(14,21,19));
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(16,23,19));
+        web.setBackgroundColor(Color.rgb(14,21,19));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -162,6 +163,16 @@ public final class MainActivity extends Activity {
         private String name, mime;
         private long bytes;
         private boolean picking;
+        @JavascriptInterface public void setSystemBars(final boolean light) {
+            runOnUiThread(new Runnable(){@Override public void run(){
+                int color=light?Color.rgb(245,247,244):Color.rgb(14,21,19);
+                getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+                View decor=getWindow().getDecorView();
+                int flags=decor.getSystemUiVisibility();
+                int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                decor.setSystemUiVisibility(light?(flags|mask):(flags&~mask));
+            }});
+        }
         @JavascriptInterface public synchronized boolean beginExport(String requestedName, String requestedMime) {
             if (file != null || picking || requestedName == null || !requestedName.matches("life-exp-[a-zA-Z0-9_-]{1,100}\\.(json|csv)")) return false;
             if (!(requestedName.endsWith(".json") && "application/json".equals(requestedMime)) &&
