@@ -1806,8 +1806,13 @@ body{
       </button>
     </div>
   </section>
+  <button type="button" class="settings-list-item" onclick="openFinanceBackup()">
+    <span class="settings-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></span>
+    <span class="settings-list-copy"><strong>Finance Backup</strong><small>Export or restore private local records.</small></span>
+    <span class="settings-chevron" aria-hidden="true">›</span>
+  </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027186</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027187</div>
   </div>
 </div>
 </section>
@@ -1954,7 +1959,7 @@ function updateBottomNavigation(screenId){
   nav.classList.toggle("hidden",!show);
   const profileActive=screenId==="profileScreen";
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
-  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen"||screenId==="debtScreen";
+  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen"||screenId==="cashFlowAccountManagerScreen"||screenId==="debtScreen";
   const healthActive=screenId==="healthScreen";
   const dashboard=document.getElementById("navDashboard");
   const finance=document.getElementById("navFinance");
@@ -2590,7 +2595,7 @@ async function cfAddCategory(type,returnTo=""){const values=await lifeAskForm("A
 function cfManageCategories(type="expense"){
  const t=type==="income"?"income":"expense",space=cfSpace(),custom=space.categories[t]||[];
  const defaults=CF_CATEGORIES[t].map(n=>`<div class="cf-category-manage-row cf-category-default"><span>${cfEscape(n)}</span><small>Default</small></div>`).join("");
- const rows=custom.length?custom.map(n=>{const code=encodeURIComponent(n);return `<div class="cf-category-manage-row"><span>${cfEscape(n)}</span><div><button type="button" class="secondary" onclick="cfEditCategory('${t}',decodeURIComponent('${code}'))">Edit</button><button type="button" class="danger" onclick="cfDeleteCategory('${t}',decodeURIComponent('${code}'))">Delete</button></div></div>`}).join(""):'<p class="small">No custom categories yet.</p>';
+ const rows=custom.length?custom.map(n=>{const code=cfEscape(n);return `<div class="cf-category-manage-row"><span>${cfEscape(n)}</span><div><button type="button" class="secondary" data-category="${code}" onclick="cfEditCategory('${t}',this.dataset.category)">Edit</button><button type="button" class="danger" data-category="${code}" onclick="cfDeleteCategory('${t}',this.dataset.category)">Delete</button></div></div>`}).join(""):'<p class="small">No custom categories yet.</p>';
  const body=`<div class="cf-category-type-tabs"><button type="button" class="${t==="income"?"active":""}" onclick="cfManageCategories('income')">Income</button><button type="button" class="${t==="expense"?"active":""}" onclick="cfManageCategories('expense')">Expense</button></div><p class="small">Default categories cannot be edited or deleted. Deleting a custom category keeps history and sets its category to null.</p><div class="cf-category-manage-list">${defaults}${rows}</div><button type="button" class="primary full" style="margin-top:14px" onclick="cfAddCategory('${t}').then(()=>cfManageCategories('${t}'))">＋ Add category</button>`;
  lifeOpenDialog("Manage categories",body);
 }
@@ -2659,15 +2664,68 @@ async function deleteCashFlowAccount(id){
  if(linked)(space.transactions||[]).forEach(t=>{if(t.account===account.name)t.account=""});
  if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account deleted.")}
 }
-function renderCashFlowBudgets(){const space=cfSpace(),budgets=space.budgets||[],month=(space.transactions||[]).filter(t=>t.type==="expense"&&t.date.slice(0,7)===cfToday());document.getElementById("cfBudgetList").innerHTML=budgets.length?budgets.map(b=>{const spent=month.filter(t=>t.category===b.category).reduce((v,t)=>v+t.amount,0),pct=Math.min(100,spent/b.amount*100);return '<div class="cashflow-item" style="display:block"><div class="section-heading"><strong>'+cfEscape(cfCategoryLabel(b.category))+'</strong><b>'+cfMoney(spent)+' / '+cfMoney(b.amount)+'</b></div><div class="cashflow-progress"><span style="width:'+pct+'%;background:'+(spent>b.amount?"#e87979":"var(--accent)")+'"></span></div><small class="small">'+Math.round(pct)+'% used · '+cfMoney(Math.max(0,b.amount-spent))+' remaining</small></div>'}).join(""):cfEmpty("No budgets set. Add a monthly limit for a category.")}
+function renderCashFlowBudgets(){const space=cfSpace(),budgets=space.budgets||[],month=(space.transactions||[]).filter(t=>t.type==="expense"&&t.date.slice(0,7)===cfToday().slice(0,7));document.getElementById("cfBudgetList").innerHTML=budgets.length?budgets.map(b=>{const spent=month.filter(t=>t.category===b.category).reduce((v,t)=>v+t.amount,0),pct=Math.min(100,spent/b.amount*100);return '<div class="cashflow-item" style="display:block"><div class="section-heading"><strong>'+cfEscape(cfCategoryLabel(b.category))+'</strong><b>'+cfMoney(spent)+' / '+cfMoney(b.amount)+'</b></div><div class="cashflow-progress"><span style="width:'+pct+'%;background:'+(spent>b.amount?"#e87979":"var(--accent)")+'"></span></div><small class="small">'+Math.round(pct)+'% used · '+cfMoney(Math.max(0,b.amount-spent))+' remaining</small></div>'}).join(""):cfEmpty("No budgets set. Add a monthly limit for a category.")}
 async function addCashFlowBudget(){const values=await lifeAskForm("Set monthly budget",[{label:"Budget category",placeholder:"e.g. Food & dining",required:true},{label:"Monthly budget (RM)",type:"number",value:"500",min:"0.01",step:"0.01",required:true}],"Save budget");if(!values)return;const category=values[0].trim(),amount=Number(values[1]);if(!category)return lifeToast("Please enter a budget category.");if(!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a valid budget amount.");const data=cfLoad(),space=data[cfScope],existing=space.budgets.find(b=>(b.category||"").toLowerCase()===category.toLowerCase());if(existing)existing.amount=amount;else space.budgets.push({id:String(Date.now()),category,amount});if(cfSave(data))renderCashFlowBudgets()}
 function renderCashFlowReports(){
  const space=cfSpace(),tx=space.transactions||[],month=tx.filter(t=>t.date.slice(0,7)===cfToday().slice(0,7)),income=month.filter(t=>t.type==="income").reduce((a,t)=>a+t.amount,0),expense=month.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amount,0);
  document.getElementById("cfReportSummary").innerHTML=[["Monthly income",cfMoney(income)],["Monthly expenses",cfMoney(expense)],["Net cash flow",cfMoney(income-expense)],["Transactions",String(month.length)]].map(x=>'<div class="cashflow-report-stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join("");
- const groups={};month.filter(t=>t.type==="expense").forEach(t=>{const c=cfCategoryLabel(t.category);groups[c]=(groups[c]||0)+t.amount});const top=Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const groups=Object.create(null);month.filter(t=>t.type==="expense").forEach(t=>{const c=cfCategoryLabel(t.category);groups[c]=(groups[c]||0)+t.amount});const top=Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5);
  document.getElementById("cfCategoryReport").innerHTML=top.length?top.map(([c,v])=>'<div class="cashflow-item"><div class="cashflow-item-copy"><strong>'+cfEscape(c)+'</strong></div><b>'+cfMoney(v)+'</b></div>').join(""):cfEmpty("No expense data for this month yet.");
 }
 function exportCashFlowCSV(){const tx=cfSpace().transactions||[];if(!tx.length)return lifeToast("There are no transactions to export.");const rows=[["Date","Type","Description","Category","Account","Amount (RM)","Recurring","Notes"],...tx.map(t=>[t.date,t.type,t.title,t.category,t.account,t.amount,t.recurring?"Yes":"No",t.note||""])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="life-exp-"+cfScope+"-transactions.csv";a.click();URL.revokeObjectURL(url)}
+
+/* LOCAL FINANCE BACKUP */
+function cfBackupSnapshot(){
+ return {format:"life-exp-finance",version:1,exportedAt:new Date().toISOString(),data:cfLoad()};
+}
+function exportFinanceBackup(){
+ const data=cfBackupSnapshot(),blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="life-exp-finance-"+cfToday()+".json";
+ document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ lifeToast("Finance backup downloaded. Keep it private.");
+}
+function openFinanceBackup(){
+ lifeOpenDialog("Finance backup",'<p class="small">Save a private JSON backup of both Personal and Business transactions, accounts, categories, budgets and debts. Nothing is uploaded. Your PIN, profile and photos are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportFinanceBackup()">Export backup</button><button type="button" class="secondary" onclick="document.getElementById(\'financeBackupFile\').click()">Restore backup</button></div><p class="small" style="margin-top:12px">A restore replaces both finance spaces, rather than merging transactions. Export a current backup first if you want to keep a copy.</p><input type="file" id="financeBackupFile" accept=".json,application/json" class="hidden" onchange="readFinanceBackup(event)">');
+}
+function cfValidateBackup(payload){
+ const fail=()=>{throw new Error("This is not a valid LIFE EXP finance backup.")};
+ const obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
+ const str=v=>typeof v==="string";
+ const id=v=>(str(v)||Number.isSafeInteger(v))&&/^[a-zA-Z0-9_-]{1,100}$/.test(String(v));
+ const num=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER/100;
+ const date=v=>str(v)&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+"T12:00:00"))&&new Date(v+"T12:00:00Z").toISOString().slice(0,10)===v;
+ const optionalStr=v=>v===undefined||v===null||str(v);
+ const optionalNum=v=>v===undefined||v===null||num(v);
+ if(!obj(payload)||payload.format!=="life-exp-finance"||payload.version!==1||!obj(payload.data))fail();
+ const validated={};
+ for(const scope of ["personal","business"]){
+  const s=payload.data[scope];
+  if(!obj(s)||!["transactions","accounts","budgets","debts"].every(k=>Array.isArray(s[k]))||!obj(s.categories)||!["income","expense"].every(k=>Array.isArray(s.categories[k])&&s.categories[k].every(str)))fail();
+  for(const k of ["transactions","accounts","budgets","debts"]){
+   if(!s[k].every(r=>obj(r)&&id(r.id))||new Set(s[k].map(r=>String(r.id))).size!==s[k].length)fail();
+  }
+  if(!s.transactions.every(t=>["expense","income"].includes(t.type)&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
+  if(!s.accounts.every(a=>str(a.name)&&optionalStr(a.type)&&(a.opening==null||(typeof a.opening==="number"&&Number.isFinite(a.opening)))))fail();
+  if(!s.budgets.every(b=>num(b.amount)&&b.amount>0&&optionalStr(b.category)))fail();
+  if(!s.debts.every(d=>{
+   if(!str(d.name)||!optionalStr(d.lender)||!optionalStr(d.note)||!optionalNum(d.lateCharges)||!(d.dueDate==null||d.dueDate===""||date(d.dueDate)))return false;
+   if(d.type==="postpaid")return num(d.billPastDue)&&num(d.billCurrentDue)&&optionalNum(d.billPlan)&&optionalNum(d.billUnbilled)&&optionalNum(d.billDigital);
+   return (d.type===undefined||d.type==="instalment")&&num(d.original)&&d.original>0&&num(d.outstanding)&&optionalNum(d.minimumPayment)&&optionalNum(d.interestRate)&&optionalNum(d.overdueCredit)&&(d.missedPayments===undefined||(Number.isSafeInteger(d.missedPayments)&&d.missedPayments>=0));
+  }))fail();
+  validated[scope]=s;
+ }
+ return validated;
+}
+async function readFinanceBackup(event){
+ const file=event.target.files?.[0];event.target.value="";if(!file)return;
+ if(file.size>20*1024*1024){lifeToast("This backup is too large.");return}
+ let data;
+ try{data=cfValidateBackup(JSON.parse(await file.text()))}catch(e){lifeToast("Could not read this LIFE EXP finance backup. No data changed.");return}
+ const info=["personal","business"].map(scope=>scope[0].toUpperCase()+scope.slice(1)+": "+data[scope].transactions.length+" transactions, "+data[scope].accounts.length+" accounts, "+data[scope].debts.length+" debts.").join(" ");
+ if(!await lifeConfirm(info+" Restore will replace both existing finance spaces. Export your current backup first if you have not saved it.","Restore finance backup?"))return;
+ if(cfSave(data)){lifeToast("Finance backup restored.");showScreen("settingsScreen")}
+}
 
 /* LOGIN AND REGISTRATION */
 function showRegister(){
@@ -3492,6 +3550,9 @@ function startApp(){
   }
 }
 startApp();
+if("serviceWorker" in navigator&&window.isSecureContext){
+ navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("Offline setup unavailable:",error));
+}
 </script>
 
 </body>

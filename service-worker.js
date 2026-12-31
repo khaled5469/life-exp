@@ -1,4 +1,4 @@
-const CACHE_NAME = "life-exp-v4";
+const CACHE_NAME = "life-exp-v5";
 
 const FILES_TO_CACHE = [
   "./",
@@ -20,7 +20,7 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
+        keys.filter(key => key.startsWith("life-exp-") && key !== CACHE_NAME).map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
   );
@@ -31,7 +31,7 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET") return;
 
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin) return;
+  if (requestUrl.origin !== self.location.origin || !requestUrl.href.startsWith(self.registration.scope)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);

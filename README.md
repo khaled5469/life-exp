@@ -1,0 +1,30 @@
+# LIFE EXP
+
+A personal, mobile-first life and finance tracker. The app is a static Progressive Web App hosted on GitHub Pages.
+
+## Run
+
+Open the [live app](https://khaled5469.github.io/life-exp/) in a browser. It can be installed from a supported browser's home-screen / install menu. After a successful online load and service worker installation, the app can reopen offline.
+
+No account connections, paid API, backend or subscription are required by the app. Records live in the browser on the current device. Clearing site data, switching browsers or changing devices can remove access to those records.
+
+## Finance
+
+Personal and Business are separate spaces. Cash Flow tracks transactions, accounts, budgets and reports. Debt supports installment loans and postpaid bills.
+
+- An installment's overdue estimate is the monthly minimum times missed payments, less payments already applied to overdue.
+- A postpaid bill separates previous unpaid amounts, current billed amounts and unbilled usage. Monthly plan and included charges are informational and do not get counted again. Update the statement snapshot when unbilled charges appear on the next bill.
+- Recording a payment updates the debt balance only. Log the cash movement separately if needed.
+- Settings → Finance Backup exports both finance spaces to a local JSON file. Restore replaces both finance spaces after confirmation; it does not change your account PIN, profile or photos. Keep backup files private.
+
+## Development
+
+`index.html` contains the interface, styles and app logic. `manifest.json` and `service-worker.js` support installation and offline access. No runtime libraries are required.
+
+Run the finance regression tests with Node.js (no packages to install):
+
+```sh
+node --test tests/finance.test.cjs
+```
+
+Test UI changes at mobile screen sizes and verify existing local records remain readable. Increment the Settings build sequence only for committed changes. When changing cached app assets, bump the service worker cache version.
