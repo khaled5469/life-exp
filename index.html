@@ -1837,7 +1837,19 @@ function stayInApp(){
 function confirmCloseApp(){
   stayInApp();
   allowDashboardExit=true;
-  history.go(-2);
+  /* Ask Android/Chrome to close the installed standalone app window. */
+  try{
+    history.replaceState({lifeExpScreen:"dashboardScreen",lifeExpCloseGuard:true},"",location.href);
+    window.close();
+  }catch(error){
+    console.warn("LIFE EXP could not request app close:",error);
+  }
+  /* Browsers may block scripted closing; never navigate back to an old app screen. */
+  setTimeout(()=>{
+    if(!document.hidden&&document.visibilityState==="visible"){
+      lifeToast("To exit LIFE EXP, use your phone's Home gesture or button.");
+    }
+  },350);
 }
 
 function updateBottomNavigation(screenId){
