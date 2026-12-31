@@ -2031,7 +2031,7 @@ function saveDebt(event){
 async function recordDebtPayment(id){
  const data=cfLoad(),space=data[cfScope],debt=(space.debts||[]).find(d=>String(d.id)===String(id));if(!debt)return;
  const amount=await lifeAskForm("Record debt payment",[{name:"amount",label:"Payment amount (RM)",type:"number",required:true,placeholder:"0.00"}]);
- if(!amount)return;const paid=Number(amount.amount);if(!Number.isFinite(paid)||paid<=0){lifeToast("Enter a valid payment amount.");return}
+ if(!amount)return;const paid=Number(amount[0]);if(!Number.isFinite(paid)||paid<=0||paid>Number(debt.outstanding||0)){lifeToast("Enter a payment amount up to the outstanding balance.");return}
  debt.outstanding=Math.max(0,Number(debt.outstanding||0)-paid);
  if(cfSave(data)){renderDebts();lifeToast("Payment recorded. Remaining: "+cfMoney(debt.outstanding))}
 }
