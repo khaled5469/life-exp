@@ -107,6 +107,16 @@ button.full{width:100%}
 .health-bmi-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
 .health-bmi-classification{display:grid;gap:11px;padding-top:14px}
 .health-bmi-classification[hidden]{display:none!important}
+.health-diary-card{margin-top:14px}
+.health-diary-date{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin:12px 0}
+.health-diary-date>div{min-width:0}.health-diary-date button{min-height:44px}
+.health-diary-summary{display:grid;gap:6px;background:var(--panel2);border-radius:12px;padding:15px;margin-bottom:12px}
+.health-diary-summary>strong{font-size:28px;font-weight:750}.health-diary-summary>span,.health-diary-summary>small{color:var(--muted);font-size:12px}
+.health-diary-actions{display:flex;gap:8px;margin-bottom:12px}.health-diary-actions button{flex:1}
+.health-diary-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px;text-align:left;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:12px}
+.health-diary-entry>span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.health-diary-entry small{font-size:12px;color:var(--muted)}
+.health-diary-entry>strong{white-space:nowrap}
+
 .health-bmi-class-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
 .health-bmi-class-name{display:flex;align-items:center;gap:8px}
 .health-bmi-class-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px}
@@ -1205,7 +1215,7 @@ body:not(.light) .life-calendar-day.selected{
 
 
 /* Add Transaction date preview: smaller text only; preserve field dimensions. */
-#cfFormDate,#debtDue{font-size:11px!important}
+#cfFormDate,#debtDue,#healthDiaryDate,#healthMealDate{font-size:11px!important}
 
 /* DATE FIELD / CALENDAR BUTTON — prevent the date text being covered */
 .life-date-wrap{
@@ -1687,6 +1697,14 @@ body{
       <div class="section-heading"><div><h2>Body Mass Index (BMI)</h2><p class="small" style="margin:4px 0 0">Calculated from your profile measurements.</p></div><span aria-hidden="true" style="font-size:25px">📊</span></div>
       <div id="healthBmiContent"></div>
     </div>
+    <div class="panel health-diary-card">
+      <div class="section-heading"><h2>Calorie Diary</h2><button type="button" class="primary" onclick="openHealthMealForm()">＋ Log meal</button></div>
+      <p class="small">Record calories from your meals and drinks manually.</p>
+      <div class="health-diary-date"><button type="button" class="secondary" onclick="healthDiaryShift(-1)" aria-label="Previous day">‹</button><input id="healthDiaryDate" type="date" aria-label="Diary date" onchange="healthDiaryChooseDate()"><button type="button" class="secondary" onclick="healthDiaryShift(1)" aria-label="Next day">›</button></div>
+      <div class="health-diary-summary"><span>Logged</span><strong id="healthDiaryTotal">0 kcal</strong><small id="healthDiaryTarget"></small><div id="healthDiaryProgress" class="debt-progress hidden"><span id="healthDiaryProgressFill"></span></div><small id="healthDiaryRemaining"></small></div>
+      <div class="health-diary-actions"><button type="button" class="secondary" onclick="editHealthDiaryTarget()">Set target</button><button type="button" class="secondary" onclick="exportHealthDiary()">Export CSV</button></div>
+      <div id="healthDiaryList" class="cashflow-list"></div>
+    </div>
   </div>
 </section>
 
@@ -1812,7 +1830,7 @@ body{
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027187</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027188</div>
   </div>
 </div>
 </section>
@@ -1991,6 +2009,7 @@ function openFinanceTab(){
 function openHealthTab(){
   if(storageGet(KEY_LOGIN)!=="true")return;
   loadHealthMeasurements();
+  renderHealthDiary();
   showScreen("healthScreen");
 }
 function healthBmiPoint(value){
@@ -2063,6 +2082,79 @@ function loadHealthMeasurements(){
 }
 
 
+/* HEALTH DIARY */
+const HEALTH_DIARY_KEY="life_exp_health_diary_v1";
+let healthDiaryDay=lifeDateToday();
+let healthEditingId=null;
+function lifeValidDate(value){
+ return typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T12:00:00Z"))&&new Date(value+"T12:00:00Z").toISOString().slice(0,10)===value;
+}
+function healthDiaryLoad(){
+ try{
+  const data=JSON.parse(storageGet(HEALTH_DIARY_KEY)||"{}"),entries=Array.isArray(data.entries)?data.entries:[];
+  return {target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0)};
+ }catch(e){return {target:null,entries:[]}}
+}
+function healthDiarySave(data){
+ if(!storageSet(HEALTH_DIARY_KEY,JSON.stringify(data))){lifeToast("Could not save your diary. Check device storage.");return false}
+ return true;
+}
+function healthDiaryChooseDate(){
+ const input=document.getElementById("healthDiaryDate"),date=input.dataset.lifeDateValue??input.value;
+ if(lifeValidDate(date)){healthDiaryDay=date;renderHealthDiary()}
+}
+function healthDiaryShift(days){
+ const d=new Date(healthDiaryDay+"T12:00:00");d.setDate(d.getDate()+days);
+ healthDiaryDay=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");renderHealthDiary();
+}
+function renderHealthDiary(){
+ const input=document.getElementById("healthDiaryDate");if(!input)return;
+ if(input.dataset.lifeDateReady==="true"){input.dataset.lifeDateValue=healthDiaryDay;input.value=healthDiaryDay.split("-").reverse().join("/")}else input.value=healthDiaryDay;
+ const diary=healthDiaryLoad(),items=diary.entries.filter(e=>e.date===healthDiaryDay),total=items.reduce((sum,e)=>sum+e.kcal,0);
+ const kcal=n=>Math.round(n).toLocaleString("en-MY")+" kcal";
+ document.getElementById("healthDiaryTotal").textContent=kcal(total);
+ document.getElementById("healthDiaryTarget").textContent=diary.target?kcal(diary.target)+" daily target":"No daily target set";
+ const bar=document.getElementById("healthDiaryProgress");bar.classList.toggle("hidden",!diary.target);
+ document.getElementById("healthDiaryProgressFill").style.width=(diary.target?Math.min(100,total/diary.target*100):0)+"%";
+ document.getElementById("healthDiaryRemaining").textContent=diary.target?(total<=diary.target?kcal(diary.target-total)+" remaining":kcal(total-diary.target)+" above your target"):"";
+ document.getElementById("healthDiaryList").innerHTML=items.length?items.map(e=>'<button type="button" class="health-diary-entry" data-entry-id="'+lifeEscape(e.id)+'" onclick="openHealthMealForm(this.dataset.entryId)"><span><strong>'+lifeEscape(e.food)+'</strong><small>'+lifeEscape(e.meal||"Other")+'</small></span><strong>'+kcal(e.kcal)+'</strong></button>').join(""):'<div class="calendar-empty">No meals recorded for this date.</div>';
+}
+function openHealthMealForm(id=null){
+ const old=id?healthDiaryLoad().entries.find(e=>e.id===id):null;
+ healthEditingId=old?.id||null;
+ const meals=["Breakfast","Lunch","Dinner","Snack","Other"];
+ const body='<form id="healthMealForm" onsubmit="saveHealthMeal(event)"><div class="field"><label for="healthMealFood">Food / drink</label><input id="healthMealFood" required maxlength="120" placeholder="e.g. Lunch" value="'+lifeEscape(old?.food||"")+'"></div><div class="debt-form-grid"><div class="field"><label for="healthMealType">Meal</label><select id="healthMealType">'+meals.map(m=>'<option '+(m===(old?.meal||"Other")?"selected":"")+'>'+m+'</option>').join("")+'</select></div><div class="field"><label for="healthMealKcal">Calories (kcal)</label><input id="healthMealKcal" type="number" min="0" max="100000" step="1" required placeholder="0" value="'+lifeEscape(old?.kcal??"")+'"></div><div class="field full-width"><label for="healthMealDate">Date</label><input id="healthMealDate" type="date" value="'+lifeEscape(old?.date||healthDiaryDay)+'"></div></div><div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthMeal()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ cfShowModal(old?"Edit meal":"Log meal",body);
+}
+function saveHealthMeal(event){
+ event.preventDefault();if(!event.currentTarget.reportValidity())return;
+ const food=document.getElementById("healthMealFood").value.trim(),raw=document.getElementById("healthMealKcal").value,kcal=Number(raw),dateInput=document.getElementById("healthMealDate"),date=dateInput.dataset.lifeDateValue??dateInput.value;
+ if(!food||raw===""||!Number.isInteger(kcal)||kcal<0||kcal>100000||!lifeValidDate(date)){lifeToast("Enter a food, valid date and calorie amount.");return}
+ const diary=healthDiaryLoad(),entry={id:healthEditingId||("meal-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),food,meal:document.getElementById("healthMealType").value,kcal,date};
+ if(healthEditingId){const i=diary.entries.findIndex(e=>e.id===healthEditingId);if(i<0){lifeToast("Meal no longer exists.");return}diary.entries[i]=entry}else diary.entries.push(entry);
+ if(healthDiarySave(diary)){healthDiaryDay=date;cfCloseModal();renderHealthDiary();lifeToast("Meal saved.")}
+}
+async function deleteHealthMeal(){
+ const id=healthEditingId;if(!id||!await lifeConfirm("Delete this meal from your diary?","Delete meal?"))return;
+ const diary=healthDiaryLoad();diary.entries=diary.entries.filter(e=>e.id!==id);
+ if(healthDiarySave(diary)){cfCloseModal();renderHealthDiary();lifeToast("Meal deleted.")}
+}
+async function editHealthDiaryTarget(){
+ const diary=healthDiaryLoad(),values=await lifeAskForm("Daily calorie target",[{label:"Your chosen daily target (kcal). Leave blank to clear.",type:"number",min:1,step:1,value:diary.target??""}]);
+ if(!values)return;
+ const value=values[0].trim(),target=Number(value);
+ if(value!==""&&(!Number.isInteger(target)||target<=0||target>100000)){lifeToast("Enter a valid positive calorie target or leave blank.");return}
+ diary.target=value===""?null:target;
+ if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Target updated.")}
+}
+function exportHealthDiary(){
+ const diary=healthDiaryLoad();
+ const rows=[["Date","Meal","Food","Calories (kcal)"],...diary.entries.map(e=>[e.date,e.meal,e.food,e.kcal])];
+ const csv=rows.map(row=>row.map(v=>{let s=String(v??"");if(typeof v!=="number"&&/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(",")).join("\r\n");
+ const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="life-exp-meals-"+lifeDateToday()+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ lifeToast("Meal diary exported. Keep it private.");
+}
+
 /* CASH FLOW SYSTEM */
 const CF_STORAGE_KEY="life_exp_cashflow_v1";
 let cfScope="personal",cfTab="transactions",cfEditingId=null;
@@ -2084,9 +2176,22 @@ function calendarSaveEvents(a){return storageSet(LIFE_CALENDAR_KEY,JSON.stringif
 function openCalendarTab(){if(storageGet(KEY_LOGIN)!=="true")return;const d=new Date(mainCalendarSelected+"T12:00:00");mainCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMainCalendar();showScreen("calendarScreen")}
 function shiftMainCalendar(n){mainCalendarMonth=new Date(mainCalendarMonth.getFullYear(),mainCalendarMonth.getMonth()+n,1);renderMainCalendar()}
 function selectMainCalendarDate(v){mainCalendarSelected=v;renderMainCalendar()}
+function calendarDebtEvents(){
+ const data=cfLoad(),events=[];
+ for(const scope of ["personal","business"]){
+  for(const debt of data[scope].debts){
+   if(!lifeValidDate(debt.dueDate)||debtOutstandingAmount(debt)<=0)continue;
+   const amount=debtIsBill(debt)?debtAmount(debt.billCurrentDue):Math.min(debtOutstandingAmount(debt),debtAmount(debt.minimumPayment));
+   if(debtIsBill(debt)&&!amount)continue;
+   events.push({id:"debt-"+scope+"-"+debt.id,date:debt.dueDate,title:debt.name+" due",scope,generated:true,notes:(scope==="personal"?"Personal":"Business")+" debt · "+(amount?cfMoney(amount):"Amount not set")});
+  }
+ }
+ return events;
+}
+function openCalendarDebt(scope){showScreen("debtScreen");setDebtScope(scope)}
 function renderMainCalendar(){
  const grid=document.getElementById("mainCalendarGrid");if(!grid)return;
- const y=mainCalendarMonth.getFullYear(),m=mainCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=lifeDateToday(),events=calendarLoadEvents();
+ const y=mainCalendarMonth.getFullYear(),m=mainCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=lifeDateToday(),events=[...calendarLoadEvents(),...calendarDebtEvents()];
  document.getElementById("mainCalendarMonth").textContent=mainCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"});
  const heads=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="calendar-weekday">'+d+'</div>').join("");let cells="";
  for(let i=0;i<first;i++)cells+='<div class="calendar-cell muted" aria-hidden="true"></div>';
@@ -2094,12 +2199,12 @@ function renderMainCalendar(){
  grid.innerHTML=heads+cells;
  const dt=new Date(mainCalendarSelected+"T12:00:00");document.getElementById("calendarSelectedLabel").textContent=dt.toLocaleDateString("en-MY",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const list=document.getElementById("calendarEventList"),items=events.filter(e=>e.date===mainCalendarSelected).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
- list.innerHTML=items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions"><button type="button" class="secondary" aria-label="Edit event" onclick="openCalendarEventForm(\''+e.id+'\')">✎</button><button type="button" class="secondary" aria-label="Delete event" onclick="deleteCalendarEvent(\''+e.id+'\')">×</button></div></article>').join(""):'<div class="calendar-empty">Nothing planned for this day yet.</div>';
+ list.innerHTML=items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions">'+(e.generated?'<button type="button" class="secondary" data-scope="'+lifeEscape(e.scope)+'" onclick="openCalendarDebt(this.dataset.scope)">View debt</button>':'<button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Edit event" onclick="openCalendarEventForm(this.dataset.eventId)">✎</button><button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Delete event" onclick="deleteCalendarEvent(this.dataset.eventId)">×</button>')+'</div></article>').join(""):'<div class="calendar-empty">Nothing planned for this day yet.</div>';
 }
 async function openCalendarEventForm(eventId=null){
  const old=eventId?calendarLoadEvents().find(e=>e.id===eventId):null;
  const v=await lifeAskForm(old?"Edit event":"New event",[{label:"Event title",value:old?.title||"",required:true,placeholder:"e.g. Appointment"},{label:"Date",type:"date",value:old?.date||mainCalendarSelected,required:true},{label:"Time (optional)",type:"time",value:old?.time||""},{label:"Notes (optional)",value:old?.notes||"",placeholder:"Add a note"}],old?"Save changes":"Add event");
- if(!v)return;const title=v[0].trim();if(!title){lifeToast("Please enter an event title.");return}
+ if(!v)return;const title=v[0].trim();if(!title||!lifeValidDate(v[1])){lifeToast("Please enter an event title and valid date.");return}
  const a=calendarLoadEvents();if(old){const i=a.findIndex(e=>e.id===old.id);if(i>=0)a[i]={...old,title,date:v[1],time:v[2],notes:v[3]}}else a.push({id:"evt_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7),title,date:v[1],time:v[2],notes:v[3]});
  if(!calendarSaveEvents(a)){lifeToast("Could not save this event.");return}mainCalendarSelected=v[1];const d=new Date(v[1]+"T12:00:00");mainCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMainCalendar();lifeToast(old?"Event updated":"Event added");
 }
@@ -3514,14 +3619,14 @@ function lifeConfirm(message,title="Please confirm"){lifeOpenDialog(title,'<p st
 function lifeAskForm(title,fields,submitLabel="Save"){const html=fields.map((f,i)=>{const id="lifeAskField"+i,label='<label for="'+id+'">'+lifeEscape(f.label)+'</label>';if(f.type==="select")return '<div class="life-dialog-field">'+label+'<select id="'+id+'">'+f.options.map(o=>'<option value="'+lifeEscape(o.value)+'" '+(String(o.value)===String(f.value)?"selected":"")+'>'+lifeEscape(o.label)+'</option>').join("")+'</select></div>';return '<div class="life-dialog-field">'+label+'<input id="'+id+'" type="'+(f.type||"text")+'" '+(f.min!==undefined?'min="'+f.min+'"':"")+' '+(f.step!==undefined?'step="'+f.step+'"':"")+' '+(f.required?"required":"")+' value="'+lifeEscape(f.value??"")+'" placeholder="'+lifeEscape(f.placeholder||"")+'"></div>'}).join("");const overlay=lifeOpenDialog(title,'<form id="lifeAskForm" novalidate>'+html+'<div class="life-dialog-actions"><button type="button" class="secondary" id="lifeAskCancel">Cancel</button><button type="submit" class="primary">'+lifeEscape(submitLabel)+'</button></div></form>');return new Promise(resolve=>{lifeDialogResolver=resolve;overlay.querySelector("#lifeAskCancel").addEventListener("click",()=>lifeCloseDialog(null));overlay.querySelector("#lifeAskForm").addEventListener("submit",e=>{e.preventDefault();const values=fields.map((f,i)=>overlay.querySelector("#lifeAskField"+i).value);lifeCloseDialog(values)})})}
 function lifeSelectSync(select){if(!select||!select._lifeSelectButton)return;const option=select.options[select.selectedIndex];select._lifeSelectButton.textContent=option?option.textContent:"Choose";const menu=select._lifeSelectMenu;if(menu){menu.replaceChildren();Array.from(select.options).forEach((opt,index)=>{const item=document.createElement("button");item.type="button";item.className="life-select-option";item.textContent=opt.textContent;item.setAttribute("aria-selected",String(index===select.selectedIndex));item.addEventListener("click",()=>{select.selectedIndex=index;select.dispatchEvent(new Event("change",{bubbles:true}));lifeSelectSync(select);menu.classList.add("hidden");select._lifeSelectButton.setAttribute("aria-expanded","false")});menu.appendChild(item)})}}
 function lifeUpgradeSelect(select){if(!select||select.dataset.lifeSelectReady==="true")return;select.dataset.lifeSelectReady="true";select.classList.add("life-native-select");select.tabIndex=-1;select.setAttribute("aria-hidden","true");const wrap=document.createElement("div");wrap.className="life-select-wrap";select.parentNode.insertBefore(wrap,select);wrap.appendChild(select);const button=document.createElement("button");button.type="button";button.className="life-select-button";button.setAttribute("aria-haspopup","listbox");button.setAttribute("aria-expanded","false");const menu=document.createElement("div");menu.className="life-select-menu hidden";menu.setAttribute("role","listbox");wrap.append(button,menu);select._lifeSelectButton=button;select._lifeSelectMenu=menu;button.addEventListener("click",()=>{const open=!menu.classList.contains("hidden");document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"));if(!open){lifeSelectSync(select);menu.classList.remove("hidden");button.setAttribute("aria-expanded","true")}});select.addEventListener("change",()=>lifeSelectSync(select));lifeSelectSync(select);if(window.MutationObserver){const observer=new MutationObserver(()=>lifeSelectSync(select));observer.observe(select,{childList:true,subtree:true,characterData:true});select._lifeSelectObserver=observer}}
-function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;if((input.id==="cfFormDate"||input.id==="debtDue")){input.dataset.lifeDateValue=input.value||"";input.value=input.dataset.lifeDateValue?input.dataset.lifeDateValue.split("-").reverse().join("/"):"";}input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
+function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate"].includes(input.id))){input.dataset.lifeDateValue=input.value||"";input.value=input.dataset.lifeDateValue?input.dataset.lifeDateValue.split("-").reverse().join("/"):"";}input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
 function lifeUpgradeControls(root=document){root.querySelectorAll("select").forEach(lifeUpgradeSelect);root.querySelectorAll('input[type="date"]').forEach(lifeUpgradeDate)}
 function lifeDateToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const rawDate=(input.id==="cfFormDate"||input.id==="debtDue")?(input.dataset.lifeDateValue||""):input.value;const base=rawDate?new Date(rawDate+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
+function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const rawDate=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value;const base=rawDate?new Date(rawDate+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
 
 function lifeRenderCalendar(){
  const input=document.getElementById(lifeCalendarInputId);if(!input)return;
- const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=(input.id==="cfFormDate"||input.id==="debtDue")?(input.dataset.lifeDateValue||""):input.value,today=lifeDateToday();
+ const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value,today=lifeDateToday();
  const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="life-calendar-weekday">'+d+'</div>').join("");let cells="";
  for(let i=0;i<first;i++)cells+='<div class="life-calendar-day empty" aria-hidden="true"></div>';
  for(let d=1;d<=days;d++){const v=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),isToday=v===today;cells+='<button type="button" class="life-calendar-day '+(v===selected?"selected ":"")+(isToday?"today":"")+'" aria-pressed="'+(v===selected)+'" onclick="lifeChooseCalendarDate(\''+v+'\')">'+d+'</button>'}
@@ -3530,7 +3635,7 @@ function lifeRenderCalendar(){
 }
 function lifeShiftCalendar(amount){lifeCalendarMonth.setMonth(lifeCalendarMonth.getMonth()+amount);lifeRenderCalendar()}
 function lifeShiftCalendarYear(amount){lifeCalendarMonth.setFullYear(lifeCalendarMonth.getFullYear()+amount);lifeRenderCalendar()}
-function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){if((input.id==="cfFormDate"||input.id==="debtDue")){input.dataset.lifeDateValue=value;input.value=value.split("-").reverse().join("/")}else input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
+function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate"].includes(input.id))){input.dataset.lifeDateValue=value;input.value=value.split("-").reverse().join("/")}else input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
 document.addEventListener("click",e=>{if(!e.target.closest(".life-select-wrap"))document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded",String(!b.nextElementSibling?.classList.contains("hidden"))))});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const dialog=document.getElementById("lifeDialogOverlay");if(dialog){lifeCloseDialog(null);return}document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"))}});
 if(window.MutationObserver){const lifeControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)lifeUpgradeControls(node)})));lifeControlObserver.observe(document.body,{childList:true,subtree:true})}

@@ -17,6 +17,12 @@ Personal and Business are separate spaces. Cash Flow tracks transactions, accoun
 - Recording a payment updates the debt balance only. Log the cash movement separately if needed.
 - Settings → Finance Backup exports both finance spaces to a local JSON file. Restore replaces both finance spaces after confirmation; it does not change your account PIN, profile or photos. Keep backup files private.
 
+## Health and calendar
+
+Health includes the profile-based measurement and BMI cards, plus a manual calorie diary with a user-chosen optional target, daily history and CSV export. No food database or medical recommendation is built in. Meal records are also local to the device.
+
+Calendar shows manually saved events and debt due dates derived from the current Personal and Business balances. The due dates are read-only shortcuts to Debt, not duplicate events or notifications.
+
 ## Development
 
 `index.html` contains the interface, styles and app logic. `manifest.json` and `service-worker.js` support installation and offline access. No runtime libraries are required.
@@ -24,7 +30,7 @@ Personal and Business are separate spaces. Cash Flow tracks transactions, accoun
 Run the finance regression tests with Node.js (no packages to install):
 
 ```sh
-node --test tests/finance.test.cjs
+node --test tests/*.test.cjs
 ```
 
 Test UI changes at mobile screen sizes and verify existing local records remain readable. Increment the Settings build sequence only for committed changes. When changing cached app assets, bump the service worker cache version.
