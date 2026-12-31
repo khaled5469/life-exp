@@ -917,6 +917,151 @@ button:focus-visible,a:focus-visible{
   transform:scale(.92);
 }
 #cashFlowHistoryScreen .cashflow-container{padding-bottom:35px}
+
+/* LIFE EXP — PROFESSIONAL MINIMAL DESIGN SYSTEM
+   Visual redesign layer. Existing component structure and app logic are preserved. */
+:root{
+  color-scheme:dark;
+  --bg:#101713;
+  --panel:#18231d;
+  --panel2:#202e26;
+  --text:#edf4ef;
+  --muted:#a0b0a5;
+  --accent:#42b883;
+  --border:#2d4034;
+  --danger:#e47777;
+  --motion-fast:120ms;
+  --motion-ui:180ms;
+  --motion-layout:240ms;
+  --theme-transition:220ms ease;
+}
+body.light{
+  color-scheme:light;
+  --bg:#f4f6f4;
+  --panel:#ffffff;
+  --panel2:#edf2ee;
+  --text:#17231c;
+  --muted:#68776e;
+  --accent:#16865b;
+  --border:#dce5de;
+  --danger:#c44747;
+}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:-.01em}
+.screen{background:var(--bg)}
+.container{width:min(100% - 32px,820px);padding-top:26px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+h1{font-size:clamp(24px,5vw,29px);font-weight:750;letter-spacing:-.035em}
+h2{font-size:19px;font-weight:700;letter-spacing:-.025em}
+h3{font-weight:680;letter-spacing:-.02em}
+p{line-height:1.55}
+.panel,.cashflow-panel,.cashflow-summary-card,.appearance-setting,.settings-list-item{
+  border-color:var(--border);background:var(--panel);border-radius:18px;
+  box-shadow:0 1px 2px rgba(0,0,0,.035)
+}
+.panel{padding:20px;margin-bottom:16px}
+input,textarea,select,.life-select-button,.life-date-button{
+  background:var(--bg);color:var(--text);border:1px solid var(--border);
+  border-radius:12px;min-height:46px
+}
+input:focus,textarea:focus,select:focus,.life-select-button:focus-visible{
+  outline:2px solid color-mix(in srgb,var(--accent) 55%,transparent);
+  outline-offset:1px;border-color:var(--accent)
+}
+.field label,.life-dialog-field label{font-weight:600;color:var(--muted)}
+button.primary,.save-button{
+  background:var(--accent);color:#071a11;border:1px solid transparent;
+  border-radius:12px;min-height:46px;font-weight:700;
+  box-shadow:0 2px 5px rgba(0,0,0,.08)
+}
+body.light button.primary,body.light .save-button{color:#fff}
+button.secondary,.theme-choice,.cashflow-scope button{
+  background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:12px
+}
+button.danger{border-radius:12px}
+button:focus-visible,.icon-button:focus-visible,.theme-toggle:focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px
+}
+button.primary:active,.save-button:active,button.secondary:active{transform:scale(.985)}
+.topbar{margin-bottom:24px}
+.section-heading{margin-bottom:16px}
+.card-grid{gap:13px}
+.dashboard-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:18px;
+  padding:18px;min-height:150px;box-shadow:0 2px 8px rgba(0,0,0,.035)
+}
+.dashboard-card .card-icon{font-size:27px;margin-bottom:17px}
+.dashboard-card h3{font-size:15px}
+.dashboard-card p{font-size:12px}
+.dashboard-card:active{border-color:var(--accent)}
+.dashboard-edit-dialog,.dashboard-delete-dialog,.settings-dialog,.cover-actions-dialog,
+.card-edit-dialog,.cf-modal-card,.life-dialog{
+  background:var(--panel);border:1px solid var(--border);border-radius:20px;
+  box-shadow:0 24px 70px rgba(0,0,0,.22)
+}
+.settings-list-item{padding:15px;border-radius:16px}
+.settings-list-icon{border-radius:13px;background:var(--panel2);color:var(--accent)}
+.theme-choice{font-weight:650}
+.theme-choice[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+.cashflow-summary-grid{gap:12px}
+.cashflow-summary-card{padding:17px;border-radius:17px;gap:9px}
+.cashflow-balance{background:linear-gradient(135deg,var(--panel),var(--panel2))}
+.cashflow-panel{padding:18px;border-radius:18px;margin-bottom:14px}
+.cashflow-item{border-color:var(--border)}
+.cashflow-item-description{font-weight:600}
+.cashflow-scope{background:var(--panel2);border-color:var(--border);border-radius:12px}
+.cashflow-scope button.active{background:var(--panel);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cf-history-icon-button{border-radius:12px}
+.bottom-nav{
+  background:color-mix(in srgb,var(--panel) 94%,transparent);
+  border-top:1px solid var(--border);
+  box-shadow:0 -6px 24px rgba(0,0,0,.045);
+  padding-bottom:env(safe-area-inset-bottom);
+  backdrop-filter:blur(16px)
+}
+.bottom-nav button{color:var(--muted);border-radius:13px}
+.bottom-nav button.active{color:var(--accent);background:var(--panel2)}
+body:has(#profileScreen.active) .bottom-nav{background:var(--panel);border-top-color:var(--border)}
+body:has(#profileScreen.active) .bottom-nav button{color:var(--muted)}
+body:has(#profileScreen.active) .bottom-nav button.active{background:var(--panel2);color:var(--accent)}
+#profileScreen{background:var(--bg);color:var(--text)}
+body.light #profileScreen{
+  --bg:#f4f6f4;--panel:#fff;--panel2:#edf2ee;--text:#17231c;
+  --muted:#68776e;--accent:#16865b;--border:#dce5de;--danger:#c44747
+}
+#profileScreen .profile-cover-photo{border-radius:0 0 26px 26px}
+#profileScreen .profile-floating-avatar{border-color:var(--panel);box-shadow:0 4px 18px rgba(0,0,0,.12)}
+#profileScreen .profile-cover-identity .profile-name-label strong{font-size:22px}
+.popup-close-button{color:var(--muted)}
+.life-dialog-overlay,.dashboard-edit-overlay,.dashboard-delete-overlay,.settings-panel,.cover-actions-overlay{
+  backdrop-filter:blur(5px)
+}
+.life-dialog{max-width:440px}
+.life-dialog-head{border-color:var(--border)}
+.life-dialog-field{margin-bottom:14px}
+.life-dialog-actions{gap:10px}
+.life-toast{border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text)}
+.avatar,.big-avatar,.avatar-choice{background:var(--panel2);border-color:var(--border)}
+.avatar-choice.selected{border-color:var(--accent)}
+.profile-button strong{font-weight:700}
+.small{color:var(--muted)}
+@media(min-width:760px){
+  .container{padding-top:32px}
+  .card-grid{gap:16px}
+  .dashboard-card{min-height:164px;padding:21px}
+}
+@media(max-width:520px){
+  .container{width:calc(100% - 28px);padding-top:20px;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+  .panel{padding:16px;border-radius:16px}
+  .dashboard-card{min-height:138px;padding:15px;border-radius:16px}
+  .cashflow-panel{padding:15px}
+  .cashflow-summary-card{padding:14px}
+  .theme-choices{gap:6px}
+  .theme-choice{padding:8px 5px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+/* End Professional Minimal design system */
+
 </style>
 </head>
 
@@ -2233,7 +2378,7 @@ function updateThemeIcon(){
 function updateThemeColor(){
   const light=document.body.classList.contains("light");
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute("content",light?"#F2F5F7":"#101820");
+  if(meta)meta.setAttribute("content",light?"#f4f6f4":"#101713");
 }
 function applyThemeAppearance(light){
   document.body.classList.toggle("light",light);
