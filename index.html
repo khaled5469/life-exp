@@ -1295,7 +1295,7 @@ body{
 }
 
 /* Align the Cash Flow back button and title closer to the left edge. */
-#cashFlowScreen .cashflow-header{margin-left:-12px}
+#cashFlowScreen .cashflow-header,#cashFlowHistoryScreen .cashflow-header{margin-left:-12px}
 
 /* Keep standalone back buttons aligned with the Cash Flow header. */
 .screen .container>.back-button{margin-left:-12px}
@@ -1580,8 +1580,11 @@ body{
 <!-- ALL TRANSACTIONS SCREEN -->
 <section id="cashFlowHistoryScreen" class="screen">
   <div class="container cashflow-container">
-    <button type="button" class="back-button cashflow-back-icon" onclick="closeCashFlowHistory()" aria-label="Back to Cash Flow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="section-heading"><div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">All Transactions</h1></div><span class="small" id="cfAllTransactionCount">0 records</span></div>
+    <div class="cashflow-header">
+      <button type="button" class="back-button cashflow-back-icon" onclick="closeCashFlowHistory()" aria-label="Back to Cash Flow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">All Transactions</h1></div>
+      <span class="small" id="cfAllTransactionCount" style="margin-left:auto">0 records</span>
+    </div>
     <input id="cfAllSearch" class="cashflow-search" placeholder="Search transactions..." oninput="renderCashFlowHistory()" aria-label="Search transactions">
     <div class="cashflow-filter-row">
       <select id="cfAllTypeFilter" onchange="renderCashFlowHistory()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select>
