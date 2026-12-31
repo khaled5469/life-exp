@@ -457,6 +457,23 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .cashflow-legend b{color:var(--text)}
 .cf-dot{width:8px;height:8px;border-radius:50%;display:inline-block}.cf-dot.income{background:#32bd8a}.cf-dot.expense{background:#e87979}
 
+.debt-summary-card{display:flex;flex-direction:column;gap:8px;padding:20px;margin:0 0 13px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(135deg,var(--panel),var(--panel2))}
+.debt-summary-card span,.debt-summary-card small{font-size:12px;color:var(--muted)}
+.debt-summary-card strong{font-size:clamp(27px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
+.debt-item{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--border);border-radius:14px;min-width:0}
+.debt-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.debt-item-title{font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.debt-item-balance{font-size:17px;font-weight:750;white-space:nowrap}
+.debt-item-meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-size:12px}
+.debt-progress{height:7px;overflow:hidden;border-radius:20px;background:var(--panel2)}
+.debt-progress span{display:block;height:100%;border-radius:20px;background:var(--accent)}
+.debt-actions{display:flex;gap:8px;flex-wrap:wrap}
+.debt-actions button{padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--panel2);color:var(--text);font-size:12px;font-weight:650}
+.debt-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.debt-form-grid .field{min-width:0}
+.debt-form-grid .field.full-width{grid-column:1/-1}
+.debt-form-grid input,.debt-form-grid select,.debt-form-grid textarea{width:100%;min-width:0;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);box-sizing:border-box}
+@media(max-width:380px){.debt-form-grid{grid-template-columns:1fr}}
 .cashflow-net-panel{width:100%;box-sizing:border-box;margin:0 0 13px;padding:20px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--surface-shadow)}
 .cashflow-net-panel .section-heading{align-items:center}
 .cashflow-net-panel #cfNetFlow{margin:7px 0 3px;font-size:clamp(27px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
@@ -1437,6 +1454,29 @@ body{
       <div class="card-icon">💸</div><h3>Cash Flow</h3>
       <p>Track income, expenses, accounts, budgets and financial reports.</p>
     </button>
+    <button type="button" class="dashboard-card finance-cashflow-card" onclick="openDebtScreen()" style="margin-top:12px">
+      <div class="card-icon">📉</div><h3>Debt</h3>
+      <p>Track outstanding debts, repayment progress and payment due dates.</p>
+    </button>
+  </div>
+</section>
+
+<section id="debtScreen" class="screen">
+  <div class="container cashflow-container">
+    <div class="cashflow-header">
+      <button type="button" class="back-button cashflow-back-icon" onclick="openFinanceTab()" aria-label="Back to Finance">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">Debt</h1></div>
+    </div>
+    <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope"><button type="button" id="debtPersonalScope" class="active" onclick="setDebtScope('personal')">Personal</button><button type="button" id="debtBusinessScope" onclick="setDebtScope('business')">Business</button></div></div>
+    <div class="debt-summary-card"><span>Total outstanding debt</span><strong id="debtTotalOutstanding">RM 0.00</strong><small id="debtCount">0 active debts</small></div>
+    <div class="cashflow-panel">
+      <div class="section-heading"><h2>Your debts</h2><button type="button" class="primary" onclick="openDebtForm()">＋ Add debt</button></div>
+      <p class="small">Keep track of loans, credit cards and money you owe.</p>
+      <div id="debtList" class="cashflow-list"></div>
+    </div>
+    <p class="cashflow-footer-note">Debt records are stored on this device and kept separate between Personal and Business.</p>
   </div>
 </section>
 
@@ -1921,7 +1961,7 @@ function loadHealthMeasurements(){
 const CF_STORAGE_KEY="life_exp_cashflow_v1";
 let cfScope="personal",cfTab="transactions",cfEditingId=null;
 const CF_CATEGORIES={income:["Salary","Business income","Freelance","Investment","Gift"],expense:["Food & dining","Transport","Housing","Bills & utilities","Shopping","Health","Education","Entertainment","Travel","Business costs"]};
-function cfNormalizeSpace(space){space=space&&typeof space==="object"?space:{};if(!Array.isArray(space.transactions))space.transactions=[];if(!Array.isArray(space.accounts))space.accounts=[];if(!Array.isArray(space.budgets))space.budgets=[];if(!space.categories||typeof space.categories!=="object")space.categories={};["income","expense"].forEach(type=>{if(!Array.isArray(space.categories[type]))space.categories[type]=[]});return space}
+function cfNormalizeSpace(space){space=space&&typeof space==="object"?space:{};if(!Array.isArray(space.transactions))space.transactions=[];if(!Array.isArray(space.accounts))space.accounts=[];if(!Array.isArray(space.budgets))space.budgets=[];if(!Array.isArray(space.debts))space.debts=[];if(!space.categories||typeof space.categories!=="object")space.categories={};["income","expense"].forEach(type=>{if(!Array.isArray(space.categories[type]))space.categories[type]=[]});return space}
 function cfLoad(){const defaults={personal:{transactions:[],accounts:[{id:"cash",name:"Cash",type:"Cash",opening:0}],budgets:[],categories:{income:[],expense:[]}},business:{transactions:[],accounts:[{id:"business-cash",name:"Business cash",type:"Cash",opening:0}],budgets:[],categories:{income:[],expense:[]}}};try{const data=JSON.parse(localStorage.getItem(CF_STORAGE_KEY)||"{}");return {personal:cfNormalizeSpace(data.personal||defaults.personal),business:cfNormalizeSpace(data.business||defaults.business)}}catch(e){return {personal:cfNormalizeSpace(defaults.personal),business:cfNormalizeSpace(defaults.business)}}}
 function cfSave(data){try{localStorage.setItem(CF_STORAGE_KEY,JSON.stringify(data));return true}catch(e){lifeToast("Could not save your finance records. Device storage may be full.");return false}}
 function cfSpace(){return cfLoad()[cfScope]}
@@ -1958,6 +1998,48 @@ async function openCalendarEventForm(eventId=null){
  if(!calendarSaveEvents(a)){lifeToast("Could not save this event.");return}mainCalendarSelected=v[1];const d=new Date(v[1]+"T12:00:00");mainCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMainCalendar();lifeToast(old?"Event updated":"Event added");
 }
 async function deleteCalendarEvent(id){const a=calendarLoadEvents(),e=a.find(x=>x.id===id);if(!e)return;const ok=await lifeConfirm('Delete "'+e.title+'"?',"Delete event");if(!ok)return;calendarSaveEvents(a.filter(x=>x.id!==id));renderMainCalendar();lifeToast("Event deleted")}
+
+
+/* DEBT TRACKER */
+let debtEditingId=null;
+function openDebtScreen(){showScreen("debtScreen");setDebtScope(cfScope)}
+function setDebtScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;document.getElementById("debtPersonalScope").classList.toggle("active",scope==="personal");document.getElementById("debtBusinessScope").classList.toggle("active",scope==="business");renderDebts()}
+function renderDebts(){
+ const debts=cfSpace().debts||[],active=debts.filter(d=>Number(d.outstanding)>0),total=active.reduce((sum,d)=>sum+Number(d.outstanding||0),0);
+ document.getElementById("debtTotalOutstanding").textContent=cfMoney(total);
+ document.getElementById("debtCount").textContent=active.length+" active "+(active.length===1?"debt":"debts");
+ const list=document.getElementById("debtList");
+ list.innerHTML=debts.length?debts.slice().sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).map(d=>{
+  const original=Math.max(0,Number(d.original||0)),outstanding=Math.max(0,Number(d.outstanding||0)),paid=Math.max(0,original-outstanding),pct=original>0?Math.min(100,paid/original*100):0;
+  const due=d.dueDate?"Due "+cfEscape(d.dueDate):"No due date set";
+  return '<div class="debt-item"><div class="debt-item-top"><div style="min-width:0"><div class="debt-item-title">'+cfEscape(d.name)+'</div><div class="debt-item-meta"><span>'+cfEscape(d.lender||"Lender not specified")+'</span><span>'+due+'</span></div></div><div class="debt-item-balance">'+cfMoney(outstanding)+'</div></div><div class="debt-progress"><span style="width:'+pct+'%"></span></div><div class="debt-item-meta"><span>Original '+cfMoney(original)+'</span><span>'+Math.round(pct)+'% repaid</span>'+(Number(d.minimumPayment)>0?'<span>Min. payment '+cfMoney(d.minimumPayment)+'</span>':'')+'</div><div class="debt-actions"><button type="button" onclick="recordDebtPayment('+JSON.stringify(String(d.id))+')">Record payment</button><button type="button" onclick="openDebtForm('+JSON.stringify(String(d.id))+')">Edit</button><button type="button" onclick="deleteDebt('+JSON.stringify(String(d.id))+')">Delete</button></div></div>';
+ }).join(""):cfEmpty("No debts added yet. Add a debt to start tracking your repayments.");
+}
+function openDebtForm(id){
+ const space=cfSpace(),old=(space.debts||[]).find(d=>String(d.id)===String(id));debtEditingId=old?String(id):null;
+ const body='<form onsubmit="saveDebt(event)"><div class="debt-form-grid"><div class="field full-width"><label for="debtName">Debt name</label><input id="debtName" maxlength="80" required value="'+cfEscape(old?.name||"")+'" placeholder="e.g. Car loan"></div><div class="field"><label for="debtLender">Lender</label><input id="debtLender" maxlength="80" value="'+cfEscape(old?.lender||"")+'" placeholder="e.g. Maybank"></div><div class="field"><label for="debtOriginal">Original amount (RM)</label><input id="debtOriginal" type="number" min="0.01" step="0.01" required value="'+(old?.original??"")+'" placeholder="0.00"></div><div class="field"><label for="debtOutstanding">Outstanding (RM)</label><input id="debtOutstanding" type="number" min="0" step="0.01" required value="'+(old?.outstanding??"")+'" placeholder="0.00"></div><div class="field"><label for="debtMinimum">Monthly payment (RM)</label><input id="debtMinimum" type="number" min="0" step="0.01" value="'+(old?.minimumPayment??"")+'" placeholder="Optional"></div><div class="field"><label for="debtRate">Interest rate (%)</label><input id="debtRate" type="number" min="0" step="0.01" value="'+(old?.interestRate??"")+'" placeholder="Optional"></div><div class="field"><label for="debtDue">Next due date</label><input id="debtDue" type="date" value="'+cfEscape(old?.dueDate||"")+'"></div><div class="field full-width"><label for="debtNote">Notes</label><textarea id="debtNote" rows="2" maxlength="500" placeholder="Optional notes">'+cfEscape(old?.note||"")+'</textarea></div></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ cfShowModal(old?"Edit debt":"Add debt",body);
+}
+function saveDebt(event){
+ event.preventDefault();const original=Number(document.getElementById("debtOriginal").value),outstanding=Number(document.getElementById("debtOutstanding").value);
+ if(!Number.isFinite(original)||original<=0||!Number.isFinite(outstanding)||outstanding<0||outstanding>original){lifeToast("Outstanding amount must be between RM 0 and the original amount.");return}
+ const data=cfLoad(),space=data[cfScope],old=(space.debts||[]).find(d=>String(d.id)===String(debtEditingId));
+ const debt={id:old?.id||("debt-"+Date.now()),name:document.getElementById("debtName").value.trim(),lender:document.getElementById("debtLender").value.trim(),original,outstanding,minimumPayment:Number(document.getElementById("debtMinimum").value)||0,interestRate:Number(document.getElementById("debtRate").value)||0,dueDate:document.getElementById("debtDue").value,note:document.getElementById("debtNote").value.trim()};
+ if(old){const i=space.debts.findIndex(d=>String(d.id)===String(old.id));space.debts[i]=debt}else space.debts.push(debt);
+ if(cfSave(data)){cfCloseModal();renderDebts();lifeToast(old?"Debt updated":"Debt added")}
+}
+async function recordDebtPayment(id){
+ const data=cfLoad(),space=data[cfScope],debt=(space.debts||[]).find(d=>String(d.id)===String(id));if(!debt)return;
+ const amount=await lifeAskForm("Record debt payment",[{name:"amount",label:"Payment amount (RM)",type:"number",required:true,placeholder:"0.00"}]);
+ if(!amount)return;const paid=Number(amount.amount);if(!Number.isFinite(paid)||paid<=0){lifeToast("Enter a valid payment amount.");return}
+ debt.outstanding=Math.max(0,Number(debt.outstanding||0)-paid);
+ if(cfSave(data)){renderDebts();lifeToast("Payment recorded. Remaining: "+cfMoney(debt.outstanding))}
+}
+async function deleteDebt(id){
+ if(!await lifeConfirm("Delete this debt record? This cannot be undone.","Delete debt?"))return;
+ const data=cfLoad();data[cfScope].debts=(data[cfScope].debts||[]).filter(d=>String(d.id)!==String(id));
+ if(cfSave(data)){renderDebts();lifeToast("Debt deleted")}
+}
 
 function cfToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 function openCashFlow(){cfTab="transactions";showScreen("cashFlowScreen");renderCashFlow()}
