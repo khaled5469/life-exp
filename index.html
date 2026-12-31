@@ -877,6 +877,19 @@ button:focus-visible,a:focus-visible{
   color:var(--accent);
 }
 .bottom-nav button span{font-weight:650;letter-spacing:-.01em}
+/* Full-width bottom navigation with a continuous safe-area background */
+.bottom-nav{
+  left:0!important;right:0!important;bottom:0!important;
+  width:100%!important;max-width:none!important;transform:none!important;
+  margin:0!important;
+  padding:10px max(12px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-right))!important;
+  border-left:0!important;border-right:0!important;border-bottom:0!important;
+  border-radius:0!important;
+  background:var(--panel)!important;
+  box-shadow:0 -5px 20px #0002!important;
+  backdrop-filter:none!important;
+}
+
 @media(min-width:700px){
   .bottom-nav{left:50%;right:auto;transform:translateX(-50%);padding:7px}
 }
