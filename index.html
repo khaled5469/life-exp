@@ -1156,6 +1156,12 @@ body:not(.light) .life-calendar-day.selected{
 .life-date-wrap>.life-date-button:active{
   transform:translateY(-50%) scale(.94);
 }
+.life-date-wrap>.life-date-button{
+  border:0!important;background:transparent!important;box-shadow:none!important;
+  border-radius:0!important;outline-offset:3px;
+}
+.life-date-wrap>.life-date-button:focus-visible{outline:2px solid var(--accent)}
+.life-calendar-head .life-calendar-year-button{width:34px;min-width:34px;height:38px;font-size:15px}
 
 
 /* BOTTOM NAV — keep the active grey highlight centred on its tab */
@@ -2996,10 +3002,11 @@ function lifeRenderCalendar(){
  const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="life-calendar-weekday">'+d+'</div>').join("");let cells="";
  for(let i=0;i<first;i++)cells+='<div class="life-calendar-day empty" aria-hidden="true"></div>';
  for(let d=1;d<=days;d++){const v=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),isToday=v===today;cells+='<button type="button" class="life-calendar-day '+(v===selected?"selected ":"")+(isToday?"today":"")+'" aria-pressed="'+(v===selected)+'" onclick="lifeChooseCalendarDate(\''+v+'\')">'+d+'</button>'}
- const body='<div class="life-calendar-head"><button type="button" class="secondary" onclick="lifeShiftCalendar(-1)" aria-label="Previous month">‹</button><strong>'+lifeCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"})+'</strong><button type="button" class="secondary" onclick="lifeShiftCalendar(1)" aria-label="Next month">›</button></div><div class="life-calendar-grid">'+weekdays+cells+'</div><div class="life-calendar-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Cancel</button><div style="display:flex;gap:7px"><button type="button" class="secondary" onclick="lifeChooseCalendarDate(\''+today+'\')">Today</button><button type="button" class="primary" onclick="lifeChooseCalendarDate(\''+(selected||today)+'\')">Select</button></div></div>';
+ const body='<div class="life-calendar-head"><button type="button" class="secondary life-calendar-year-button" onclick="lifeShiftCalendarYear(-1)" aria-label="Previous year">«</button><button type="button" class="secondary" onclick="lifeShiftCalendar(-1)" aria-label="Previous month">‹</button><strong>'+lifeCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"})+'</strong><button type="button" class="secondary" onclick="lifeShiftCalendar(1)" aria-label="Next month">›</button><button type="button" class="secondary life-calendar-year-button" onclick="lifeShiftCalendarYear(1)" aria-label="Next year">»</button></div><div class="life-calendar-grid">'+weekdays+cells+'</div><div class="life-calendar-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Cancel</button><div style="display:flex;gap:7px"><button type="button" class="secondary" onclick="lifeChooseCalendarDate(\''+today+'\')">Today</button><button type="button" class="primary" onclick="lifeChooseCalendarDate(\''+(selected||today)+'\')">Select</button></div></div>';
  const existing=document.getElementById("lifeDialogOverlay");if(existing){const content=existing.querySelector(".life-dialog-body");if(content)content.innerHTML=body}else lifeOpenDialog("Choose date",body);
 }
 function lifeShiftCalendar(amount){lifeCalendarMonth.setMonth(lifeCalendarMonth.getMonth()+amount);lifeRenderCalendar()}
+function lifeShiftCalendarYear(amount){lifeCalendarMonth.setFullYear(lifeCalendarMonth.getFullYear()+amount);lifeRenderCalendar()}
 function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
 document.addEventListener("click",e=>{if(!e.target.closest(".life-select-wrap"))document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded",String(!b.nextElementSibling?.classList.contains("hidden"))))});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const dialog=document.getElementById("lifeDialogOverlay");if(dialog){lifeCloseDialog(null);return}document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"))}});
