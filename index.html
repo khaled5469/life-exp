@@ -89,8 +89,29 @@ button.full{width:100%}
 .cashflow-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .cashflow-header .cashflow-back-icon{margin:0;flex:0 0 48px}
 
-.health-measurements-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.health-measurements-grid .field{min-width:0}
-@media(max-width:380px){.health-measurements-grid{grid-template-columns:1fr}}
+.health-measurements-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.health-measurement-value{min-width:0;padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--panel2);display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:5px}
+.health-measurement-value span{grid-column:1/-1;color:var(--muted);font-size:10px;letter-spacing:.09em;font-weight:700}
+.health-measurement-value strong{font-size:27px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+.health-measurement-value small{color:var(--muted);font-size:12px}
+.health-readonly-note{margin:12px 0 0;color:var(--muted)}
+.health-bmi-card{margin-top:16px}
+.health-bmi-gauge{width:100%;max-width:360px;display:block;margin:8px auto 0;overflow:visible}
+.health-bmi-value{text-align:center;margin-top:-28px;position:relative}
+.health-bmi-value strong{display:block;font-size:36px;line-height:1.15;font-weight:750;font-variant-numeric:tabular-nums}
+.health-bmi-value span{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.health-bmi-status{text-align:center;margin:12px 0 4px;font-weight:700}
+.health-bmi-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:7px 12px;margin-top:14px}
+.health-bmi-legend span{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:10px}
+.health-bmi-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.health-bmi-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:13px 0 2px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--text);font-weight:700;text-align:left}
+.health-bmi-classification{display:grid;gap:11px;padding-top:14px}
+.health-bmi-class-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.health-bmi-class-name{display:flex;align-items:center;gap:8px}
+.health-bmi-class-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px}
+.health-bmi-class-range{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.health-bmi-empty{padding:24px 8px;text-align:center;color:var(--muted);font-size:14px}
+@media(max-width:380px){.health-measurements-grid{grid-template-columns:1fr}.health-measurement-value{padding:12px}}
 /* AVATARS */
 .avatar{
   width:54px;height:54px;flex-shrink:0;
@@ -1449,14 +1470,18 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
     <h1>Health</h1>
     <div class="panel health-measurements-card">
       <div class="section-heading">
-        <div><h2>My Body Measurements</h2><p class="small" style="margin:4px 0 0">Keep your height and weight up to date.</p></div>
+        <div><h2>My Body Measurements</h2><p class="small" style="margin:4px 0 0">Your latest measurements from Profile.</p></div>
         <span aria-hidden="true" style="font-size:26px">⚖️</span>
       </div>
       <div class="health-measurements-grid">
-        <div class="field"><label for="healthHeight">Height (cm)</label><input id="healthHeight" type="number" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 170"></div>
-        <div class="field"><label for="healthWeight">Weight (kg)</label><input id="healthWeight" type="number" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 65"></div>
+        <div class="health-measurement-value"><span>HEIGHT</span><strong id="healthHeight">—</strong><small>cm</small></div>
+        <div class="health-measurement-value"><span>WEIGHT</span><strong id="healthWeight">—</strong><small>kg</small></div>
       </div>
-      <button type="button" class="save-button full" onclick="saveHealthMeasurements()">Save</button>
+      <p class="small health-readonly-note">Read-only · Update these values in Profile.</p>
+    </div>
+    <div class="panel health-bmi-card">
+      <div class="section-heading"><div><h2>Body Mass Index (BMI)</h2><p class="small" style="margin:4px 0 0">Calculated from your profile measurements.</p></div><span aria-hidden="true" style="font-size:25px">📊</span></div>
+      <div id="healthBmiContent"></div>
     </div>
   </div>
 </section>
@@ -1655,6 +1680,7 @@ function getProfile(){
 }
 function saveProfileData(p){
   storageSet(KEY_PROFILE,JSON.stringify(p));
+  if(activeScreenId==="healthScreen")loadHealthMeasurements();
 }
 function getCards(scope="dashboard"){
   const key=scope==="profile"?KEY_PROFILE_CARDS:scope==="finance"?KEY_FINANCE_CARDS:KEY_CARDS;
@@ -1786,19 +1812,64 @@ function openHealthTab(){
   loadHealthMeasurements();
   showScreen("healthScreen");
 }
+function healthBmiPoint(value){
+  const angle=Math.PI-(Math.max(15,Math.min(45,value))-15)/30*Math.PI;
+  return {x:160+128*Math.cos(angle),y:150-128*Math.sin(angle)};
+}
+function healthBmiArc(start,end,color){
+  const a=healthBmiPoint(start),b=healthBmiPoint(end);
+  return '<path d="M '+a.x.toFixed(2)+' '+a.y.toFixed(2)+' A 128 128 0 0 1 '+b.x.toFixed(2)+' '+b.y.toFixed(2)+'" fill="none" stroke="'+color+'" stroke-width="20" stroke-linecap="butt"/>';
+}
+function healthBmiCategory(bmi){
+  if(bmi<16)return "Severe underweight";
+  if(bmi<17)return "Moderate underweight";
+  if(bmi<18.5)return "Mild underweight";
+  if(bmi<25)return "Normal";
+  if(bmi<30)return "Overweight";
+  if(bmi<35)return "Obesity Class I";
+  if(bmi<40)return "Obesity Class II";
+  return "Obesity Class III";
+}
+function renderHealthBmi(height,weight){
+  const host=document.getElementById("healthBmiContent");
+  if(!host)return;
+  if(!(height>0&&weight>0)){
+    host.innerHTML='<div class="health-bmi-empty">Add your height and weight in Profile to calculate your BMI.</div>';
+    return;
+  }
+  const bmi=weight/Math.pow(height/100,2);
+  if(!Number.isFinite(bmi)||bmi<=0){
+    host.innerHTML='<div class="health-bmi-empty">Your profile measurements are not valid yet.</div>';
+    return;
+  }
+  const colors={blue:"#3988E8",green:"#26A269",yellow:"#E5B52D",red:"#E05252",darkred:"#8E2525"};
+  const marker=healthBmiPoint(bmi),tip=healthBmiPoint(Math.max(15,Math.min(45,bmi)));
+  const categories=[
+    ["Severe underweight","Below 16.0",colors.blue],["Moderate underweight","16.0–16.9",colors.blue],
+    ["Mild underweight","17.0–18.4",colors.blue],["Normal","18.5–24.9",colors.green],
+    ["Overweight","25.0–29.9",colors.yellow],["Obesity Class I","30.0–34.9",colors.yellow],
+    ["Obesity Class II","35.0–39.9",colors.red],["Obesity Class III","40.0+",colors.darkred]
+  ];
+  const arcs=[healthBmiArc(15,18.5,colors.blue),healthBmiArc(18.5,25,colors.green),healthBmiArc(25,35,colors.yellow),healthBmiArc(35,40,colors.red),healthBmiArc(40,45,colors.darkred)].join("");
+  host.innerHTML='<svg class="health-bmi-gauge" viewBox="0 0 320 174" role="img" aria-label="Semi-circle BMI gauge, '+bmi.toFixed(1)+' BMI"><path d="M 32 150 A 128 128 0 0 1 288 150" fill="none" stroke="var(--border)" stroke-width="20"/>'+arcs+'<line x1="160" y1="150" x2="'+tip.x.toFixed(2)+'" y2="'+tip.y.toFixed(2)+'" stroke="var(--text)" stroke-width="3.5" stroke-linecap="round"/><circle cx="160" cy="150" r="7" fill="var(--text)"/><circle cx="'+tip.x.toFixed(2)+'" cy="'+tip.y.toFixed(2)+'" r="5" fill="var(--text)" stroke="var(--panel)" stroke-width="2"/><text x="25" y="172" fill="var(--muted)" font-size="10">15</text><text x="295" y="172" text-anchor="end" fill="var(--muted)" font-size="10">45+</text></svg><div class="health-bmi-value"><strong>'+bmi.toFixed(1)+'</strong><span>BMI</span></div><div class="health-bmi-status">'+healthBmiCategory(bmi)+'</div><div class="health-bmi-legend"><span><i style="background:'+colors.blue+'"></i>Underweight</span><span><i style="background:'+colors.green+'"></i>Normal</span><span><i style="background:'+colors.yellow+'"></i>Overweight / Class I</span><span><i style="background:'+colors.red+'"></i>Class II</span><span><i style="background:'+colors.darkred+'"></i>Class III</span></div><button type="button" class="health-bmi-toggle" aria-expanded="false" onclick="toggleHealthBmiClassification(this)"><span>View BMI Classification</span><span aria-hidden="true">⌄</span></button><div class="health-bmi-classification" hidden>'+categories.map(c=>'<div class="health-bmi-class-row"><span class="health-bmi-class-name"><i class="health-bmi-class-dot" style="background:'+c[2]+'"></i>'+c[0]+'</span><span class="health-bmi-class-range">'+c[1]+'</span></div>').join("")+'</div><p class="small" style="margin:14px 0 0;color:var(--muted)">Standard adult BMI ranges are a screening guide, not a diagnosis.</p>';
+}
+function toggleHealthBmiClassification(button){
+  const list=button.nextElementSibling;
+  const expanded=button.getAttribute("aria-expanded")==="true";
+  button.setAttribute("aria-expanded",String(!expanded));
+  list.hidden=expanded;
+  button.querySelector("span:last-child").textContent=expanded?"⌄":"⌃";
+  button.querySelector("span:first-child").textContent=expanded?"View BMI Classification":"Hide BMI Classification";
+}
 function loadHealthMeasurements(){
   const profile=getProfile();
-  const height=document.getElementById("healthHeight");
-  const weight=document.getElementById("healthWeight");
-  if(height)height.value=profile.height||"";
-  if(weight)weight.value=profile.weight||"";
-}
-function saveHealthMeasurements(){
-  const profile=getProfile();
-  profile.height=document.getElementById("healthHeight").value.trim();
-  profile.weight=document.getElementById("healthWeight").value.trim();
-  saveProfileData(profile);
-  loadHealthMeasurements();
+  const height=Number.parseFloat(profile.height);
+  const weight=Number.parseFloat(profile.weight);
+  const heightEl=document.getElementById("healthHeight");
+  const weightEl=document.getElementById("healthWeight");
+  if(heightEl)heightEl.textContent=height>0?String(profile.height):"—";
+  if(weightEl)weightEl.textContent=weight>0?String(profile.weight):"—";
+  renderHealthBmi(height,weight);
 }
 
 
