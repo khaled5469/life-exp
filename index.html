@@ -2438,7 +2438,7 @@ function renderCashFlowAccounts(){
   const balance=Number(a.opening||0)
    +tx.filter(t=>t.account===a.name&&t.type==="income").reduce((v,t)=>v+t.amount,0)
    -tx.filter(t=>t.account===a.name&&t.type==="expense").reduce((v,t)=>v+t.amount,0);
-  return '<button type="button" class="cashflow-item cf-account-open" style="width:100%;text-align:left;cursor:pointer" onclick="openCashFlowAccountManager(\''+a.id+'\')"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+' · Opening '+cfMoney(a.opening)+'</small></div><strong>'+cfMoney(balance)+'</strong><span aria-hidden="true" style="color:var(--muted);font-size:20px;margin-left:8px">›</span></button>';
+  return '<button type="button" class="cashflow-item cf-account-open" style="width:100%;text-align:left;cursor:pointer" onclick="openCashFlowAccountManager(\''+a.id+'\')"><div class="cashflow-item-icon">🏦</div><div class="cashflow-item-copy"><strong>'+cfEscape(a.name)+'</strong><small>'+cfEscape(a.type)+'</small></div><strong>'+cfMoney(balance)+'</strong><span aria-hidden="true" style="color:var(--muted);font-size:20px;margin-left:8px">›</span></button>';
  }).join(""):cfEmpty("Add an account to start tracking balances.");
 }
 let cfManagedAccountId=null;
