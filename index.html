@@ -454,11 +454,11 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 #cashFlowScreen .cashflow-scope{border:0;background:transparent;padding:0}
 #cashFlowScreen .cashflow-scope button{border:0;box-shadow:none}
 
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch,#plannerScreen .cf-mode-switch{
   display:flex;align-items:center;justify-content:flex-end;gap:3px;
   padding:0;border:0;background:transparent;overflow:visible
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button,#plannerScreen .cf-mode-switch button{
   width:40px;min-width:40px;height:40px;flex:0 0 auto;
   display:inline-flex;align-items:center;justify-content:center;gap:0;
   padding:0 10px;border:0;border-radius:20px;background:transparent;
@@ -466,22 +466,22 @@ body:has(#profileScreen.active) .bottom-nav button.active{
   overflow:hidden;box-shadow:none;
   transition:width var(--motion-layout) var(--motion-ease),color var(--motion-ui) ease,transform var(--motion-fast) ease
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button.active{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button.active,#plannerScreen .cf-mode-switch button.active{
   width:118px;justify-content:flex-start;gap:8px;
   color:var(--accent);background:transparent;box-shadow:none
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button svg{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button svg,#plannerScreen .cf-mode-switch button svg{
   width:20px;height:20px;flex:0 0 20px;display:block;fill:none;
   stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch .cf-mode-label{
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch .cf-mode-label,#plannerScreen .cf-mode-switch .cf-mode-label{
   display:block;max-width:0;opacity:0;overflow:hidden;
   transition:max-width var(--motion-layout) var(--motion-ease),opacity var(--motion-ui) ease
 }
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button.active .cf-mode-label{max-width:76px;opacity:1}
-#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button:active{transform:scale(.96)}
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button.active .cf-mode-label,#plannerScreen .cf-mode-switch button.active .cf-mode-label{max-width:76px;opacity:1}
+#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button:active,#plannerScreen .cf-mode-switch button:active{transform:scale(.96)}
 @media(prefers-reduced-motion:reduce){
-  #cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button,#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch .cf-mode-label{transition:none}
+  #cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch button,#plannerScreen .cf-mode-switch button,#cashFlowScreen .cf-mode-switch,#debtScreen .cf-mode-switch .cf-mode-label,#plannerScreen .cf-mode-switch .cf-mode-label{transition:none}
 }
 .cashflow-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .cashflow-summary-card{min-width:0;padding:15px;background:var(--panel);border:1px solid var(--border);border-radius:15px;display:flex;flex-direction:column;gap:8px}
@@ -500,6 +500,17 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .cashflow-legend b{color:var(--text)}
 .cf-dot{width:8px;height:8px;border-radius:50%;display:inline-block}.cf-dot.income{background:#32bd8a}.cf-dot.expense{background:#e87979}
 
+.planner-summary{display:grid;gap:12px}.planner-summary>#plannerClosing{font-size:clamp(26px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
+.planner-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.planner-totals>div{background:var(--panel2);padding:10px 7px;border-radius:10px;display:grid;gap:5px;min-width:0}
+.planner-totals small{color:var(--muted);font-size:11px}.planner-totals strong{font-size:13px;overflow-wrap:anywhere}
+.planner-positive{color:var(--accent)}.planner-negative{color:#e05252}
+.planner-status{margin:0;padding:12px;border:1px solid var(--border);border-radius:11px;font-size:13px}.planner-warning{color:#e05252;border-color:#e05252}
+.planner-day{border:1px solid var(--border);border-radius:12px;padding:10px;display:grid;gap:8px}
+.planner-day-header{display:flex;justify-content:space-between;gap:8px;font-size:13px;border-bottom:1px solid var(--border);padding-bottom:8px}
+.planner-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.planner-row>div{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}.planner-row small{font-size:11px;color:var(--muted)}.planner-row>strong{white-space:nowrap}
+@media(max-width:380px){.planner-totals{grid-template-columns:1fr 1fr}.planner-totals>div:first-child{grid-column:1/-1}}
 .debt-summary-card{display:flex;flex-direction:column;gap:8px;padding:20px;margin:0 0 13px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(135deg,var(--panel),var(--panel2))}
 .debt-summary-card span,.debt-summary-card small{font-size:12px;color:var(--muted)}
 .debt-summary-card strong{font-size:clamp(27px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
@@ -1215,7 +1226,7 @@ body:not(.light) .life-calendar-day.selected{
 
 
 /* Add Transaction date preview: smaller text only; preserve field dimensions. */
-#cfFormDate,#debtDue,#healthDiaryDate,#healthMealDate{font-size:11px!important}
+#cfFormDate,#debtDue,#healthDiaryDate,#healthMealDate,#plannerStartDate,#plannerItemDate,#plannerItemEnd{font-size:11px!important}
 
 /* DATE FIELD / CALENDAR BUTTON — prevent the date text being covered */
 .life-date-wrap{
@@ -1502,12 +1513,23 @@ body{
   </div>
   <div class="section-heading"><h2>Your Life</h2></div>
   <div class="card-grid">
+    <button type="button" class="dashboard-card" onclick="openEvaBriefing()"><div class="card-icon">✦</div><h3>EVA</h3><p>Your daily briefing, powered by your saved local records.</p></button>
     <button type="button" class="dashboard-card" onclick="openFinanceTab()"><div class="card-icon">💰</div><h3>Finance</h3><p>Manage your money, expenses and financial goals.</p></button>
     <button type="button" class="dashboard-card" onclick="openHealthTab()"><div class="card-icon">❤️</div><h3>Health</h3><p>Track your calories, weight and physical progress.</p></button>
     <button type="button" class="dashboard-card" onclick="openCalendarTab()"><div class="card-icon">🗓️</div><h3>Calendar</h3><p>Plan your days, save events and keep track of what matters.</p></button>
   </div>
   <p class="small" style="text-align:center;margin-top:35px">LIFE EXP · LEVEL UP YOUR REAL LIFE</p>
 </div>
+</section>
+
+<section id="evaScreen" class="screen">
+  <div class="container cashflow-container">
+    <div class="cashflow-header"><button type="button" class="back-button cashflow-back-icon" onclick="showDashboard()" aria-label="Back to Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div><p class="small" style="margin-bottom:5px">EXECUTIVE VIRTUAL ASSISTANT</p><h1 style="margin:0">EVA</h1></div></div>
+    <div class="panel"><p class="small" id="evaBriefDate"></p><h2>Your daily briefing</h2><p class="small">A read-only overview calculated from LIFE EXP's local data. No AI service, internet connection or automatic actions required.</p></div>
+    <div class="cashflow-panel"><div class="section-heading"><h2>Finances</h2></div><div id="evaFinanceBrief" class="cashflow-list"></div></div>
+    <div class="cashflow-panel"><div class="section-heading"><h2>Next 7 days</h2><button type="button" class="secondary" onclick="openCalendarTab()">Calendar</button></div><div id="evaCalendarBrief" class="cashflow-list"></div></div>
+    <div class="cashflow-panel"><div class="section-heading"><h2>Health</h2><button type="button" class="secondary" onclick="openHealthTab()">Diary</button></div><p id="evaHealthBrief" class="small"></p></div>
+  </div>
 </section>
 
 <!-- CALENDAR SCREEN -->
@@ -1530,10 +1552,34 @@ body{
       <div class="card-icon">💸</div><h3>Cash Flow</h3>
       <p>Track income, expenses, accounts, budgets and financial reports.</p>
     </button>
+    <button type="button" class="dashboard-card finance-cashflow-card" onclick="openPlanner()" style="margin-top:12px">
+      <div class="card-icon">🗓️</div><h3>Financial Planner</h3>
+      <p>Plan paydays, upcoming payments and your projected cash balance.</p>
+    </button>
     <button type="button" class="dashboard-card finance-cashflow-card" onclick="openDebtScreen()" style="margin-top:12px">
       <div class="card-icon">📉</div><h3>Debt</h3>
       <p>Track outstanding debts, repayment progress and payment due dates.</p>
     </button>
+  </div>
+</section>
+
+<section id="plannerScreen" class="screen">
+  <div class="container cashflow-container">
+    <div class="cashflow-header"><button type="button" class="back-button cashflow-back-icon" onclick="openFinanceTab()" aria-label="Back to Finance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">Financial Planner</h1></div></div>
+    <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope cf-mode-switch" role="group" aria-label="Planner financial space">
+      <button type="button" id="plannerPersonalScope" class="active" aria-label="Personal" aria-pressed="true" onclick="setPlannerScope('personal')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="cf-mode-label">Personal</span></button>
+      <button type="button" id="plannerBusinessScope" aria-label="Business" aria-pressed="false" onclick="setPlannerScope('business')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg><span class="cf-mode-label">Business</span></button>
+    </div></div>
+    <div class="cashflow-panel planner-summary">
+      <div class="section-heading"><div><h2>Cash forecast</h2><p id="plannerRange" class="small" style="margin:4px 0 0"></p></div><button type="button" class="secondary" onclick="openPlannerSettings()">Settings</button></div>
+      <span class="small">Projected closing balance</span><strong id="plannerClosing">RM 0.00</strong>
+      <div class="planner-totals"><div><small>Opening cash</small><strong id="plannerOpening"></strong></div><div><small>Planned income</small><strong id="plannerIncome" class="planner-positive"></strong></div><div><small>Planned expenses</small><strong id="plannerExpense" class="planner-negative"></strong></div></div>
+      <p id="plannerStatus" class="planner-status"></p><p id="plannerDebtNote" class="small" style="margin:0"></p>
+      <p class="small" style="margin:0">Estimates only. Actual cash flow records and bank balances are unchanged. End-of-day balances assume all items on that date occur.</p>
+    </div>
+    <div class="cashflow-panel"><div class="section-heading"><h2>Upcoming cash flow</h2></div><div id="plannerSchedule" class="cashflow-list"></div></div>
+    <div class="cashflow-panel"><div class="section-heading"><h2>Planned items</h2><button type="button" class="primary" onclick="openPlannerItem()">＋ Add</button></div><div id="plannerItems" class="cashflow-list"></div></div>
+    <p class="cashflow-footer-note">Your forecast is saved locally and included in full Save Data and Finance Backup.</p>
   </div>
 </section>
 
@@ -1836,7 +1882,7 @@ body{
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027189</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027190</div>
   </div>
 </div>
 </section>
@@ -1983,7 +2029,7 @@ function updateBottomNavigation(screenId){
   nav.classList.toggle("hidden",!show);
   const profileActive=screenId==="profileScreen";
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
-  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen"||screenId==="cashFlowAccountManagerScreen"||screenId==="debtScreen";
+  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen"||screenId==="cashFlowAccountManagerScreen"||screenId==="debtScreen"||screenId==="plannerScreen";
   const healthActive=screenId==="healthScreen";
   const dashboard=document.getElementById("navDashboard");
   const finance=document.getElementById("navFinance");
@@ -2216,6 +2262,151 @@ async function openCalendarEventForm(eventId=null){
 }
 async function deleteCalendarEvent(id){const a=calendarLoadEvents(),e=a.find(x=>x.id===id);if(!e)return;const ok=await lifeConfirm('Delete "'+e.title+'"?',"Delete event");if(!ok)return;calendarSaveEvents(a.filter(x=>x.id!==id));renderMainCalendar();lifeToast("Event deleted")}
 
+
+/* EVA LOCAL BRIEFING */
+function evaBriefData(){
+ const today=lifeDateToday(),end=plannerPlusDays(today,6),data=cfLoad();
+ const scopes=["personal","business"].map(scope=>{
+  const space=data[scope],debts=space.debts||[],p=space.planner;
+  const outstanding=debts.reduce((sum,d)=>sum+Math.round(debtOutstandingAmount(d)*100),0);
+  const overdue=debts.reduce((sum,d)=>sum+Math.round(debtOverdueAmount(d)*100),0);
+  const forecast=plannerValid(p)?plannerForecast(space,p):null;
+  return {scope,outstanding,overdue,forecast,stale:!!forecast&&forecast.end<today};
+ });
+ const events=[...calendarLoadEvents(),...calendarDebtEvents()].filter(e=>e.date>=today&&e.date<=end).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||"")||String(a.title).localeCompare(String(b.title)));
+ const diary=healthDiaryLoad(),calories=diary.entries.filter(e=>e.date===today).reduce((sum,e)=>sum+e.kcal,0);
+ return {today,end,scopes,events,calories,target:diary.target};
+}
+function openEvaBriefing(){renderEvaBriefing();showScreen("evaScreen")}
+function evaOpenPlanner(scope){showScreen("plannerScreen");setPlannerScope(scope)}
+function renderEvaBriefing(){
+ const brief=evaBriefData(),money=c=>cfMoney(c/100),kcal=n=>Math.round(n).toLocaleString("en-MY")+" kcal";
+ document.getElementById("evaBriefDate").textContent=plannerDateText(brief.today);
+ document.getElementById("evaFinanceBrief").innerHTML=brief.scopes.map(s=>{
+  const f=s.forecast,forecastText=f&&!s.stale?"Projected closing: "+money(f.closing)+(f.lowest<0?" · shortfall "+money(-f.lowest)+" on "+plannerDateText(f.lowestDate):"")+" ("+plannerDateText(f.start)+" – "+plannerDateText(f.end)+")":s.stale?"Your forecast period has ended. Update its dates.":"Set up a cash forecast for this space.";
+  return '<div class="debt-item"><div class="debt-item-top"><strong>'+(s.scope==="personal"?"Personal":"Business")+'</strong><button type="button" class="secondary" data-scope="'+s.scope+'" onclick="evaOpenPlanner(this.dataset.scope)">View planner</button></div><div class="debt-item-meta"><span>Outstanding '+money(s.outstanding)+'</span><span class="'+(s.overdue>0?"planner-negative":"")+'">Overdue '+money(s.overdue)+'</span></div><p class="small" style="margin:0">'+cfEscape(forecastText)+'</p></div>';
+ }).join("");
+ document.getElementById("evaCalendarBrief").innerHTML=brief.events.length?brief.events.slice(0,5).map(e=>'<div class="planner-row"><div><span>'+cfEscape(e.title)+'</span><small>'+plannerDateText(e.date)+(e.generated?" · Debt":" · Event")+'</small></div></div>').join("")+(brief.events.length>5?'<p class="small">+'+(brief.events.length-5)+' more in Calendar</p>':''):cfEmpty("No saved events or debt due dates in the next 7 days.");
+ document.getElementById("evaHealthBrief").textContent=kcal(brief.calories)+" logged today"+(brief.target?" · "+kcal(brief.target)+" chosen target":"");
+}
+
+/* FINANCIAL PLANNER */
+const PLANNER_LIMIT=10000000;
+const PLANNER_HORIZONS=[7,30,60,90];
+let plannerContext=null;
+function plannerValidDate(v){return lifeValidDate(v)&&v>="1900-01-01"&&v<="2199-12-31"}
+function plannerAmount(v,allowNegative=false){return typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=PLANNER_LIMIT&&(allowNegative||v>0)}
+function plannerValid(p){
+ return p&&typeof p==="object"&&!Array.isArray(p)&&plannerValidDate(p.startDate)&&PLANNER_HORIZONS.includes(p.days)&&plannerAmount(p.opening,true)&&typeof p.includeDebt==="boolean"&&Array.isArray(p.items)&&p.items.length<=1000&&new Set(p.items.map(e=>String(e?.id))).size===p.items.length&&p.items.every(e=>e&&typeof e.id==="string"&&typeof e.name==="string"&&e.name.trim()&&e.name.length<=120&&["income","expense"].includes(e.type)&&plannerAmount(e.amount)&&plannerValidDate(e.date)&&["once","weekly","monthly"].includes(e.repeat)&&(e.endDate===""||(plannerValidDate(e.endDate)&&e.endDate>=e.date)));
+}
+function plannerRead(space){return plannerValid(space.planner)?structuredClone(space.planner):{startDate:cfToday(),days:30,opening:0,includeDebt:true,items:[]}}
+function plannerPlusDays(date,days){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
+function plannerDateText(date){return date.split("-").reverse().join("/")}
+function plannerOccurrences(item,start,end){
+ if(item.date>end)return [];
+ const stop=item.endDate&&item.endDate<end?item.endDate:end;
+ if(stop<start)return [];
+ if(item.repeat==="once")return item.date>=start&&item.date<=stop?[item.date]:[];
+ const out=[];
+ if(item.repeat==="weekly"){
+  const diff=(Date.parse(start+"T12:00:00Z")-Date.parse(item.date+"T12:00:00Z"))/86400000;
+  let next=plannerPlusDays(item.date,Math.max(0,Math.ceil(diff/7))*7);
+  while(next<=stop){out.push(next);next=plannerPlusDays(next,7)}
+  return out;
+ }
+ const [y,m,d]=item.date.split("-").map(Number),[sy,sm]=start.split("-").map(Number);
+ let index=Math.max(y*12+m-1,sy*12+sm-1);
+ for(let n=0;n<5;n++,index++){
+  const yy=Math.floor(index/12),mm=index%12+1,last=new Date(Date.UTC(yy,mm,0)).getUTCDate();
+  const next=String(yy).padStart(4,"0")+"-"+String(mm).padStart(2,"0")+"-"+String(Math.min(d,last)).padStart(2,"0");
+  if(next>stop)break;if(next>=start&&next>=item.date)out.push(next);
+ }
+ return out;
+}
+function plannerForecast(space,plan=plannerRead(space)){
+ const start=plan.startDate,end=plannerPlusDays(start,plan.days-1),rows=[];
+ const cents=v=>Math.round(v*100);
+ for(const item of plan.items){
+  for(const date of plannerOccurrences(item,start,end))rows.push({date,name:item.name,type:item.type,cents:cents(item.amount),source:"planned",id:item.id});
+ }
+ if(plan.includeDebt){
+  for(const d of space.debts||[]){
+   if(!plannerValidDate(d.dueDate)||d.dueDate<start||d.dueDate>end||debtOutstandingAmount(d)<=0)continue;
+   const amount=debtIsBill(d)?debtAmount(d.billCurrentDue):Math.min(debtOutstandingAmount(d),debtAmount(d.minimumPayment));
+   if(amount>0)rows.push({date:d.dueDate,name:d.name,type:"expense",cents:cents(amount),source:"debt",id:String(d.id)});
+  }
+ }
+ rows.sort((a,b)=>a.date.localeCompare(b.date)||(a.type===b.type?String(a.name).localeCompare(String(b.name)):a.type==="income"?-1:1));
+ const opening=cents(plan.opening),groups=[];
+ let balance=opening,lowest=opening,lowestDate=start,income=0,expense=0;
+ for(const row of rows){
+  if(!groups.length||groups.at(-1).date!==row.date)groups.push({date:row.date,rows:[],net:0,balance:0});
+  const g=groups.at(-1);g.rows.push(row);
+  if(row.type==="income"){g.net+=row.cents;income+=row.cents}else{g.net-=row.cents;expense+=row.cents}
+ }
+ for(const group of groups){balance+=group.net;group.balance=balance;if(balance<lowest){lowest=balance;lowestDate=group.date}}
+ const overdue=(space.debts||[]).reduce((sum,d)=>sum+cents(debtOverdueAmount(d)),0);
+ return {start,end,opening,income,expense,closing:balance,lowest,lowestDate,overdue,groups};
+}
+function openPlanner(){showScreen("plannerScreen");setPlannerScope(cfScope)}
+function setPlannerScope(scope){
+ if(!["personal","business"].includes(scope))return;
+ cfScope=scope;
+ for(const [id,active] of [["plannerPersonalScope",scope==="personal"],["plannerBusinessScope",scope==="business"]]){
+  const el=document.getElementById(id);el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));
+ }
+ renderPlanner();
+}
+function renderPlanner(){
+ const space=cfSpace(),plan=plannerRead(space),forecast=plannerForecast(space,plan),money=c=>cfMoney(c/100);
+ document.getElementById("plannerRange").textContent=plannerDateText(forecast.start)+" – "+plannerDateText(forecast.end);
+ document.getElementById("plannerOpening").textContent=money(forecast.opening);
+ document.getElementById("plannerIncome").textContent=money(forecast.income);
+ document.getElementById("plannerExpense").textContent=money(forecast.expense);
+ const closing=document.getElementById("plannerClosing");closing.textContent=money(forecast.closing);closing.classList.toggle("planner-negative",forecast.closing<0);
+ const status=document.getElementById("plannerStatus");status.classList.toggle("planner-warning",forecast.lowest<0);
+ status.textContent=forecast.lowest<0?"Projected shortfall: "+money(-forecast.lowest)+" on "+plannerDateText(forecast.lowestDate):"Lowest projected end-of-day balance: "+money(forecast.lowest);
+ document.getElementById("plannerDebtNote").textContent=(plan.includeDebt?"Known debt due dates included.":"Known debt due dates excluded.")+" Overdue: "+money(forecast.overdue)+" (not automatically deducted).";
+ const list=document.getElementById("plannerSchedule");
+ list.innerHTML=forecast.groups.length?forecast.groups.map(g=>'<div class="planner-day"><div class="planner-day-header"><strong>'+plannerDateText(g.date)+'</strong><span class="'+(g.balance<0?"planner-negative":"")+'">'+money(g.balance)+'</span></div>'+g.rows.map(r=>'<div class="planner-row"><div><span>'+cfEscape(r.name)+'</span><small>'+(r.source==="debt"?"Debt · recorded due date":"Planned "+(r.type==="income"?"income":"expense"))+'</small></div><strong class="'+(r.type==="income"?"planner-positive":"planner-negative")+'">'+(r.type==="income"?"+":"−")+money(r.cents)+'</strong></div>').join("")+'</div>').join(""):cfEmpty("No planned payments or income in this period.");
+ const items=document.getElementById("plannerItems");
+ items.innerHTML=plan.items.length?plan.items.map(item=>'<div class="debt-item"><div class="debt-item-top"><div><div class="debt-item-title">'+cfEscape(item.name)+'</div><div class="debt-item-meta"><span>'+plannerDateText(item.date)+'</span><span>'+cfEscape(item.repeat==="once"?"One-time":item.repeat)+'</span></div></div><strong class="'+(item.type==="income"?"planner-positive":"planner-negative")+'">'+(item.type==="income"?"+":"−")+cfMoney(item.amount)+'</strong></div><div class="debt-actions"><button type="button" data-plan-id="'+cfEscape(item.id)+'" onclick="openPlannerItem(this.dataset.planId)">Edit</button><button type="button" data-plan-id="'+cfEscape(item.id)+'" onclick="deletePlannerItem(this.dataset.planId)">Delete</button></div></div>').join(""):cfEmpty("Add your salary, allowance, rent, bills or other planned payments.");
+}
+function plannerFormDate(id){const el=document.getElementById(id);return el.dataset.lifeDateValue??el.value}
+function plannerClearDate(id){const el=document.getElementById(id);el.value="";if(el.dataset.lifeDateValue!==undefined)el.dataset.lifeDateValue=""}
+function openPlannerSettings(){
+ const p=plannerRead(cfSpace());plannerContext={scope:cfScope};
+ const body='<form id="plannerSettingsForm" onsubmit="savePlannerSettings(event)"><div class="field"><label for="plannerStartDate">Forecast starts</label><input id="plannerStartDate" type="date" value="'+cfEscape(p.startDate)+'"></div><div class="field"><label for="plannerOpeningInput">Available cash at start (RM)</label><input id="plannerOpeningInput" required type="number" step="0.01" min="-10000000" max="10000000" value="'+cfEscape(p.opening)+'"><small class="small">Enter the amount you expect to have at the start. Existing transactions are not counted again.</small></div><div class="field"><label for="plannerHorizon">Forecast period</label><select id="plannerHorizon">'+PLANNER_HORIZONS.map(days=>'<option value="'+days+'" '+(days===p.days?"selected":"")+'>'+days+' days</option>').join("")+'</select></div><div class="field"><label for="plannerIncludeDebt">Include known debt due dates</label><select id="plannerIncludeDebt"><option value="yes" '+(p.includeDebt?"selected":"")+'>Include</option><option value="no" '+(!p.includeDebt?"selected":"")+'>Exclude</option></select><small class="small">Do not add the same debt payment again as a planned expense. Only recorded next due dates are used.</small></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ cfShowModal("Forecast settings",body);
+}
+function savePlannerSettings(event){
+ event.preventDefault();if(!event.currentTarget.reportValidity()||!plannerContext)return;
+ const data=cfLoad(),scope=plannerContext.scope,p=plannerRead(data[scope]),startDate=plannerFormDate("plannerStartDate"),opening=Number(document.getElementById("plannerOpeningInput").value),days=Number(document.getElementById("plannerHorizon").value);
+ Object.assign(p,{startDate,opening,days,includeDebt:document.getElementById("plannerIncludeDebt").value==="yes"});
+ if(!plannerValid(p)){lifeToast("Please check the date, cash amount and forecast period.");return}
+ data[scope].planner=p;if(cfSave(data)){cfCloseModal();renderPlanner();lifeToast("Forecast updated")}
+}
+function openPlannerItem(id=null){
+ const p=plannerRead(cfSpace()),old=id?p.items.find(e=>e.id===String(id)):null;
+ plannerContext={scope:cfScope,id:old?.id||null};
+ const body='<form id="plannerItemForm" onsubmit="savePlannerItem(event)"><div class="field"><label for="plannerItemName">Description</label><input id="plannerItemName" maxlength="120" required placeholder="e.g. Payday, rent or groceries" value="'+cfEscape(old?.name||"")+'"></div><div class="debt-form-grid"><div class="field"><label for="plannerItemType">Type</label><select id="plannerItemType"><option value="income" '+(old?.type==="income"?"selected":"")+'>Income</option><option value="expense" '+(old?.type!=="income"?"selected":"")+'>Expense</option></select></div><div class="field"><label for="plannerItemAmount">Amount (RM)</label><input id="plannerItemAmount" type="number" required step="0.01" min="0.01" max="10000000" value="'+cfEscape(old?.amount??"")+'" placeholder="0.00"></div><div class="field"><label for="plannerItemDate">First date</label><input id="plannerItemDate" type="date" value="'+cfEscape(old?.date||p.startDate)+'"></div><div class="field"><label for="plannerRepeat">Repeat</label><select id="plannerRepeat">'+[["once","One-time"],["weekly","Weekly"],["monthly","Monthly"]].map(([key,label])=>'<option value="'+key+'" '+((old?.repeat||"once")===key?"selected":"")+'>'+label+'</option>').join("")+'</select></div><div class="field full-width"><label for="plannerItemEnd">Stop after (optional)</label><input id="plannerItemEnd" type="date" value="'+cfEscape(old?.endDate||"")+'"><button type="button" class="secondary" onclick="plannerClearDate(\'plannerItemEnd\')">Clear date</button></div></div><p class="small">Planning only; this never creates, changes or pays a transaction.</p><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ cfShowModal(old?"Edit planned item":"Add planned item",body);
+}
+function savePlannerItem(event){
+ event.preventDefault();if(!event.currentTarget.reportValidity()||!plannerContext)return;
+ const {scope,id}=plannerContext,data=cfLoad(),p=plannerRead(data[scope]);
+ const name=document.getElementById("plannerItemName").value.trim(),raw=document.getElementById("plannerItemAmount").value;
+ const item={id:id||("plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),name,type:document.getElementById("plannerItemType").value,amount:Number(raw),date:plannerFormDate("plannerItemDate"),repeat:document.getElementById("plannerRepeat").value,endDate:plannerFormDate("plannerItemEnd")};
+ if(id){const index=p.items.findIndex(e=>e.id===id);if(index<0){lifeToast("This planned item no longer exists.");return}p.items[index]=item}else p.items.push(item);
+ if(!name||raw===""||!plannerValid(p)){lifeToast("Check the description, amount and dates.");return}
+ data[scope].planner=p;if(cfSave(data)){cfCloseModal();renderPlanner();lifeToast("Planned item saved")}
+}
+async function deletePlannerItem(id){
+ const scope=cfScope;
+ if(!await lifeConfirm("Delete this planned item and its future occurrences? Your saved transactions are unaffected.","Delete planned item?"))return;
+ const data=cfLoad(),p=plannerRead(data[scope]);p.items=p.items.filter(e=>e.id!==id);data[scope].planner=p;
+ if(cfSave(data)){renderPlanner();lifeToast("Planned item deleted")}
+}
 
 /* DEBT TRACKER */
 let debtEditingId=null;
@@ -2826,6 +3017,7 @@ function cfValidateBackup(payload){
    if(d.type==="postpaid")return num(d.billPastDue)&&num(d.billCurrentDue)&&optionalNum(d.billPlan)&&optionalNum(d.billUnbilled)&&optionalNum(d.billDigital);
    return (d.type===undefined||d.type==="instalment")&&num(d.original)&&d.original>0&&num(d.outstanding)&&optionalNum(d.minimumPayment)&&optionalNum(d.interestRate)&&optionalNum(d.overdueCredit)&&(d.missedPayments===undefined||(Number.isSafeInteger(d.missedPayments)&&d.missedPayments>=0));
   }))fail();
+  if(s.planner!==undefined&&!plannerValid(s.planner))fail();
   validated[scope]=s;
  }
  return validated;
@@ -3783,14 +3975,14 @@ function lifeConfirm(message,title="Please confirm"){lifeOpenDialog(title,'<p st
 function lifeAskForm(title,fields,submitLabel="Save"){const html=fields.map((f,i)=>{const id="lifeAskField"+i,label='<label for="'+id+'">'+lifeEscape(f.label)+'</label>';if(f.type==="select")return '<div class="life-dialog-field">'+label+'<select id="'+id+'">'+f.options.map(o=>'<option value="'+lifeEscape(o.value)+'" '+(String(o.value)===String(f.value)?"selected":"")+'>'+lifeEscape(o.label)+'</option>').join("")+'</select></div>';return '<div class="life-dialog-field">'+label+'<input id="'+id+'" type="'+(f.type||"text")+'" '+(f.min!==undefined?'min="'+f.min+'"':"")+' '+(f.step!==undefined?'step="'+f.step+'"':"")+' '+(f.required?"required":"")+' value="'+lifeEscape(f.value??"")+'" placeholder="'+lifeEscape(f.placeholder||"")+'"></div>'}).join("");const overlay=lifeOpenDialog(title,'<form id="lifeAskForm" novalidate>'+html+'<div class="life-dialog-actions"><button type="button" class="secondary" id="lifeAskCancel">Cancel</button><button type="submit" class="primary">'+lifeEscape(submitLabel)+'</button></div></form>');return new Promise(resolve=>{lifeDialogResolver=resolve;overlay.querySelector("#lifeAskCancel").addEventListener("click",()=>lifeCloseDialog(null));overlay.querySelector("#lifeAskForm").addEventListener("submit",e=>{e.preventDefault();const values=fields.map((f,i)=>overlay.querySelector("#lifeAskField"+i).value);lifeCloseDialog(values)})})}
 function lifeSelectSync(select){if(!select||!select._lifeSelectButton)return;const option=select.options[select.selectedIndex];select._lifeSelectButton.textContent=option?option.textContent:"Choose";const menu=select._lifeSelectMenu;if(menu){menu.replaceChildren();Array.from(select.options).forEach((opt,index)=>{const item=document.createElement("button");item.type="button";item.className="life-select-option";item.textContent=opt.textContent;item.setAttribute("aria-selected",String(index===select.selectedIndex));item.addEventListener("click",()=>{select.selectedIndex=index;select.dispatchEvent(new Event("change",{bubbles:true}));lifeSelectSync(select);menu.classList.add("hidden");select._lifeSelectButton.setAttribute("aria-expanded","false")});menu.appendChild(item)})}}
 function lifeUpgradeSelect(select){if(!select||select.dataset.lifeSelectReady==="true")return;select.dataset.lifeSelectReady="true";select.classList.add("life-native-select");select.tabIndex=-1;select.setAttribute("aria-hidden","true");const wrap=document.createElement("div");wrap.className="life-select-wrap";select.parentNode.insertBefore(wrap,select);wrap.appendChild(select);const button=document.createElement("button");button.type="button";button.className="life-select-button";button.setAttribute("aria-haspopup","listbox");button.setAttribute("aria-expanded","false");const menu=document.createElement("div");menu.className="life-select-menu hidden";menu.setAttribute("role","listbox");wrap.append(button,menu);select._lifeSelectButton=button;select._lifeSelectMenu=menu;button.addEventListener("click",()=>{const open=!menu.classList.contains("hidden");document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"));if(!open){lifeSelectSync(select);menu.classList.remove("hidden");button.setAttribute("aria-expanded","true")}});select.addEventListener("change",()=>lifeSelectSync(select));lifeSelectSync(select);if(window.MutationObserver){const observer=new MutationObserver(()=>lifeSelectSync(select));observer.observe(select,{childList:true,subtree:true,characterData:true});select._lifeSelectObserver=observer}}
-function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate"].includes(input.id))){input.dataset.lifeDateValue=input.value||"";input.value=input.dataset.lifeDateValue?input.dataset.lifeDateValue.split("-").reverse().join("/"):"";}input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
+function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd"].includes(input.id))){input.dataset.lifeDateValue=input.value||"";input.value=input.dataset.lifeDateValue?input.dataset.lifeDateValue.split("-").reverse().join("/"):"";}input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
 function lifeUpgradeControls(root=document){root.querySelectorAll("select").forEach(lifeUpgradeSelect);root.querySelectorAll('input[type="date"]').forEach(lifeUpgradeDate)}
 function lifeDateToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const rawDate=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value;const base=rawDate?new Date(rawDate+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
+function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const rawDate=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value;const base=rawDate?new Date(rawDate+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
 
 function lifeRenderCalendar(){
  const input=document.getElementById(lifeCalendarInputId);if(!input)return;
- const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value,today=lifeDateToday();
+ const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=(["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd"].includes(input.id))?(input.dataset.lifeDateValue||""):input.value,today=lifeDateToday();
  const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="life-calendar-weekday">'+d+'</div>').join("");let cells="";
  for(let i=0;i<first;i++)cells+='<div class="life-calendar-day empty" aria-hidden="true"></div>';
  for(let d=1;d<=days;d++){const v=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),isToday=v===today;cells+='<button type="button" class="life-calendar-day '+(v===selected?"selected ":"")+(isToday?"today":"")+'" aria-pressed="'+(v===selected)+'" onclick="lifeChooseCalendarDate(\''+v+'\')">'+d+'</button>'}
@@ -3799,7 +3991,7 @@ function lifeRenderCalendar(){
 }
 function lifeShiftCalendar(amount){lifeCalendarMonth.setMonth(lifeCalendarMonth.getMonth()+amount);lifeRenderCalendar()}
 function lifeShiftCalendarYear(amount){lifeCalendarMonth.setFullYear(lifeCalendarMonth.getFullYear()+amount);lifeRenderCalendar()}
-function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate"].includes(input.id))){input.dataset.lifeDateValue=value;input.value=value.split("-").reverse().join("/")}else input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
+function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){if((["cfFormDate","debtDue","healthDiaryDate","healthMealDate","plannerStartDate","plannerItemDate","plannerItemEnd"].includes(input.id))){input.dataset.lifeDateValue=value;input.value=value.split("-").reverse().join("/")}else input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
 document.addEventListener("click",e=>{if(!e.target.closest(".life-select-wrap"))document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded",String(!b.nextElementSibling?.classList.contains("hidden"))))});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const dialog=document.getElementById("lifeDialogOverlay");if(dialog){lifeCloseDialog(null);return}document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"))}});
 if(window.MutationObserver){const lifeControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)lifeUpgradeControls(node)})));lifeControlObserver.observe(document.body,{childList:true,subtree:true})}

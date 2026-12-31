@@ -14,6 +14,14 @@ Settings → Save Data → Export save data downloads a single JSON file contain
 
 The file is not encrypted; keep it private. Your local PIN and login session are intentionally not included. Covers saved as GIF links remain links.
 
+## EVA local briefing
+
+The Dashboard's EVA card provides a read-only daily overview drawn from saved finance, calendar and calorie records. It is a deterministic offline briefing, not a connected AI model and not an automated action service.
+
+## Financial Planner
+
+Finance → Financial Planner projects an available opening balance across 7, 30, 60 or 90 days. Add one-time, weekly or monthly income and expenses, adjust the start date and horizon, and optionally include the next recorded debt due dates. Plan items and projected end-of-day balances never create or change actual transactions. Overdue balances and unbilled usage are displayed separately, not automatically deducted; make a planned catch-up payment if appropriate and avoid duplicate planned debt expenses. Each finance space has its own plan, included in Save Data and Finance Backup.
+
 ## Finance
 
 Personal and Business are separate spaces. Cash Flow tracks transactions, accounts, budgets and reports. Debt supports installment loans and postpaid bills.
