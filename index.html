@@ -1732,7 +1732,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026166</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026167</div>
   </div>
 </div>
 </section>
@@ -2253,7 +2253,8 @@ function cfDeleteSelectedTransactions(){
 }
 function cfTransactionRow(t){
  const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−",id=JSON.stringify(String(t.id)),selected=cfSelectedTransactionIds.includes(String(t.id));
- return '<div class="cashflow-item '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" '+(cfBulkSelectMode?'onclick="cfTransactionNameClick('+id+')" role="checkbox" aria-checked="'+selected+'"':'')+'><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ const role=cfBulkSelectMode?'role="checkbox" aria-checked="'+selected+'"':'role="button" tabindex="0"';
+ return '<div class="cashflow-item '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" onclick="cfTransactionNameClick('+id+')" '+role+' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();cfTransactionNameClick('+id+') }"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
