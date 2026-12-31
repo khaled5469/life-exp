@@ -1339,10 +1339,10 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
     <h1 id="editorTitle">Create Your Profile</h1>
     <p>Tell us a little about yourself.</p>
     <div class="field">
-      <label>Choose your avatar</label>
-      <div class="row">
-        <button type="button" id="maleChoice" class="avatar-choice selected" onclick="chooseAvatar('male')"><span>👨🏻</span>Male</button>
-        <button type="button" id="femaleChoice" class="avatar-choice" onclick="chooseAvatar('female')"><span>👩🏻</span>Female</button>
+      <label id="profileGenderLabel">Choose your gender</label>
+      <div class="row" role="group" aria-labelledby="profileGenderLabel">
+        <button type="button" id="maleChoice" class="avatar-choice selected" aria-pressed="true" onclick="chooseAvatar('male')"><span aria-hidden="true">👨🏻</span>Male</button>
+        <button type="button" id="femaleChoice" class="avatar-choice" aria-pressed="false" onclick="chooseAvatar('female')"><span aria-hidden="true">👩🏻</span>Female</button>
       </div>
     </div>
     <div class="field"><label>Display name</label><input id="profileName" placeholder="Your name"></div>
@@ -2287,7 +2287,7 @@ function editProfile(returnTo="profile"){
 function editProfileFromSettings(){editProfile("settings")}
 function loadEditor(){
   const p=getProfile();
-  selectedAvatar=p.avatar||"male";
+  selectedAvatar=p.gender||p.avatar||"male";
   document.getElementById("profileName").value=p.name==="My Profile"?"":p.name;
   document.getElementById("profileHeadline").value=p.headline||"";
   document.getElementById("profileLocation").value=p.location||"";
@@ -2322,6 +2322,8 @@ function chooseAvatar(value){selectedAvatar=value;updateAvatarChoices()}
 function updateAvatarChoices(){
   document.getElementById("maleChoice").classList.toggle("selected",selectedAvatar==="male");
   document.getElementById("femaleChoice").classList.toggle("selected",selectedAvatar==="female");
+  document.getElementById("maleChoice").setAttribute("aria-pressed",String(selectedAvatar==="male"));
+  document.getElementById("femaleChoice").setAttribute("aria-pressed",String(selectedAvatar==="female"));
 }
 function saveProfile(){
   const old=getProfile();
@@ -2336,7 +2338,7 @@ function saveProfile(){
     interests:document.getElementById("profileInterests").value.trim(),
     goals:document.getElementById("profileGoals").value.trim(),
     achievements:document.getElementById("profileAchievements").value.trim(),
-    avatar:selectedAvatar,columns:5
+    gender:selectedAvatar,avatar:selectedAvatar,columns:5
   };
   saveProfileData(p);
   if(editorReturn==="setup")showDashboard();
