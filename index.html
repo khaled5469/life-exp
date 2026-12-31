@@ -884,7 +884,9 @@ button:focus-visible,a:focus-visible{
   outline-offset:3px;
 }
 
-.cf-category-field-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.cf-category-field-heading label{margin:0!important}.cf-manage-link{padding:3px 0;border:0;background:transparent;color:var(--accent);font-size:12px;font-weight:650}.cf-category-type-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:13px}.cf-category-type-tabs button{min-height:40px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text)}.cf-category-type-tabs button.active{border-color:var(--accent);color:var(--accent)}.cf-category-manage-list{display:grid;gap:7px;max-height:45vh;overflow-y:auto}.cf-category-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;border:1px solid var(--border);border-radius:11px;background:var(--bg);font-size:13px}.cf-category-manage-row>span{min-width:0;overflow-wrap:anywhere}.cf-category-manage-row>div{display:flex;gap:6px;flex:0 0 auto}.cf-category-manage-row button{min-height:34px;padding:6px 9px;font-size:12px}.cf-category-default{color:var(--muted)}.cf-category-default small{font-size:11px;color:var(--muted)}\n</style>
+.cf-category-field-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.cf-category-field-heading label{margin:0!important}.cf-manage-link{padding:3px 0;border:0;background:transparent;color:var(--accent);font-size:12px;font-weight:650}.cf-category-type-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:13px}.cf-category-type-tabs button{min-height:40px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text)}.cf-category-type-tabs button.active{border-color:var(--accent);color:var(--accent)}.cf-category-manage-list{display:grid;gap:7px;max-height:45vh;overflow-y:auto}.cf-category-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;border:1px solid var(--border);border-radius:11px;background:var(--bg);font-size:13px}.cf-category-manage-row>span{min-width:0;overflow-wrap:anywhere}.cf-category-manage-row>div{display:flex;gap:6px;flex:0 0 auto}.cf-category-manage-row button{min-height:34px;padding:6px 9px;font-size:12px}.cf-category-default{color:var(--muted)}.cf-category-default small{font-size:11px;color:var(--muted)}\n.cf-all-transactions-button{margin-top:15px}
+#cashFlowHistoryScreen .cashflow-container{padding-bottom:35px}
+</style>
 </head>
 
 <body>
@@ -1116,9 +1118,8 @@ button:focus-visible,a:focus-visible{
     </div>
     <div id="cfTransactionsPanel" class="cashflow-panel cf-tab-panel">
       <div class="section-heading"><h2>Transactions</h2><span class="small" id="cfTransactionCount">0 records</span></div>
-      <input id="cfSearch" class="cashflow-search" placeholder="Search transactions..." oninput="renderCashFlowTransactions()" aria-label="Search transactions">
-      <div class="cashflow-filter-row"><select id="cfTypeFilter" onchange="renderCashFlowTransactions()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select><select id="cfCategoryFilter" onchange="renderCashFlowTransactions()"><option value="all">All categories</option></select></div>
       <div id="cfTransactionList" class="cashflow-list"></div>
+      <button type="button" class="secondary full cf-all-transactions-button" onclick="openCashFlowHistory()">All Transactions</button>
     </div>
     <div id="cfAccountsPanel" class="cashflow-panel cf-tab-panel hidden">
       <div class="section-heading"><h2>Accounts</h2><button class="secondary" onclick="addCashFlowAccount()">＋ Add account</button></div>
@@ -1136,6 +1137,20 @@ button:focus-visible,a:focus-visible{
       <button type="button" class="secondary full" style="margin-top:20px" onclick="exportCashFlowCSV()">Export transactions (CSV)</button>
     </div>
     <div class="cashflow-footer-note">Your financial records are stored on this device. Personal and business records are kept separate.</div>
+  </div>
+</section>
+
+<!-- ALL TRANSACTIONS SCREEN -->
+<section id="cashFlowHistoryScreen" class="screen">
+  <div class="container cashflow-container">
+    <button type="button" class="back-button cashflow-back-icon" onclick="closeCashFlowHistory()" aria-label="Back to Cash Flow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="section-heading"><div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">All Transactions</h1></div><span class="small" id="cfAllTransactionCount">0 records</span></div>
+    <input id="cfAllSearch" class="cashflow-search" placeholder="Search transactions..." oninput="renderCashFlowHistory()" aria-label="Search transactions">
+    <div class="cashflow-filter-row">
+      <select id="cfAllTypeFilter" onchange="renderCashFlowHistory()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select>
+      <select id="cfAllCategoryFilter" onchange="renderCashFlowHistory()"><option value="all">All categories</option></select>
+    </div>
+    <div id="cfAllTransactionList" class="cashflow-list"></div>
   </div>
 </section>
 
@@ -1437,7 +1452,7 @@ function updateBottomNavigation(screenId){
   nav.classList.toggle("hidden",!show);
   const profileActive=screenId==="profileScreen";
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
-  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen";
+  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen";
   const healthActive=screenId==="healthScreen";
   const dashboard=document.getElementById("navDashboard");
   const finance=document.getElementById("navFinance");
@@ -1643,12 +1658,24 @@ function renderCashFlow(){
  renderCashFlowReports();
 }
 function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'}
+function openCashFlowHistory(){renderCashFlowHistory();showScreen("cashFlowHistoryScreen")}
+function closeCashFlowHistory(){showScreen("cashFlowScreen")}
+function cfSortedTransactions(){return [...(cfSpace().transactions||[])].sort((a,b)=>b.date.localeCompare(a.date))}
+function cfTransactionRow(t){const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−";return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+'" onclick="editCashFlowTransaction(\\''+t.id+'\\')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>'}
 function renderCashFlowTransactions(){
- const space=cfSpace(),query=(document.getElementById("cfSearch")?.value||"").toLowerCase(),type=document.getElementById("cfTypeFilter")?.value||"all",category=document.getElementById("cfCategoryFilter")?.value||"all";
- const list=(space.transactions||[]).filter(t=>(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account].join(" ").toLowerCase().includes(query)).sort((a,b)=>b.date.localeCompare(a.date));
- const cat=document.getElementById("cfCategoryFilter");if(cat){const selected=cat.value,cats=[...new Set((space.transactions||[]).map(t=>t.category==null||t.category===""?"__uncategorized__":String(t.category)))].sort();cat.innerHTML='<option value="all">All categories</option>'+cats.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c==="__uncategorized__"?"Uncategorized":c)+'</option>').join("");cat.value=Array.from(cat.options).some(o=>o.value===selected)?selected:"all"}
+ const list=cfSortedTransactions();
  document.getElementById("cfTransactionCount").textContent=list.length+" records";
- document.getElementById("cfTransactionList").innerHTML=list.length?list.map(t=>{const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−";return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+'" onclick="editCashFlowTransaction(\''+t.id+'\')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>'}).join(""):cfEmpty("No transactions yet. Add your first income or expense.");
+ const preview=list.slice(0,5);
+ document.getElementById("cfTransactionList").innerHTML=preview.length?preview.map(cfTransactionRow).join(""):cfEmpty("No transactions yet. Add your first income or expense.");
+ renderCashFlowHistory();
+}
+function renderCashFlowHistory(){
+ const search=(document.getElementById("cfAllSearch")?.value||"").toLowerCase(),type=document.getElementById("cfAllTypeFilter")?.value||"all",category=document.getElementById("cfAllCategoryFilter")?.value||"all";
+ const all=cfSortedTransactions(),cat=document.getElementById("cfAllCategoryFilter");
+ if(cat){const selected=cat.value,categories=[...new Set(all.map(t=>t.category==null||t.category===""?"__uncategorized__":String(t.category)))].sort();cat.innerHTML='<option value="all">All categories</option>'+categories.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c==="__uncategorized__"?"Uncategorized":c)+'</option>').join("");cat.value=Array.from(cat.options).some(option=>option.value===selected)?selected:"all"}
+ const filtered=all.filter(t=>(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account].join(" ").toLowerCase().includes(search));
+ document.getElementById("cfAllTransactionCount").textContent=filtered.length+" records";
+ document.getElementById("cfAllTransactionList").innerHTML=filtered.length?filtered.map(cfTransactionRow).join(""):cfEmpty("No matching transactions found.");
 }
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="section-heading"><h2>'+title+'</h2><button class="icon-button" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
