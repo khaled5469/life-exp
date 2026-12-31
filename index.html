@@ -1090,8 +1090,6 @@ button:focus-visible,a:focus-visible{
           <small id="cfNetFlowPeriod">This month</small>
         </div>
         <select id="cfPeriod" onchange="renderCashFlow()" aria-label="Report period">
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly</option>
           <option value="month">This month</option>
           <option value="quarter">Quarterly</option>
           <option value="year">This year</option>
@@ -1499,26 +1497,15 @@ function cfDateKey(date){
  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
 }
 function cfPeriodLabel(period){
- return ({daily:"Daily",weekly:"Weekly",month:"This month",quarter:"Quarterly",year:"This year",all:"All time"})[period]||"This month";
+ return ({month:"This month",quarter:"Quarterly",year:"This year",all:"All time"})[period]||"This month";
 }
 function cfBuildTrendBuckets(transactions,period){
  const now=cfDateOnly(new Date()),buckets=[];
- const quarterStart=new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1);
- let start=new Date(now),mode="month",end=new Date(now);
- if(period==="daily"){
-  mode="day";
-  const offset=(now.getDay()+6)%7;
-  start.setDate(now.getDate()-offset);
-  end=new Date(start);end.setDate(start.getDate()+6);
- }else if(period==="weekly"){
-  mode="week";
-  start=new Date(quarterStart);
-  start.setDate(start.getDate()-((start.getDay()+6)%7));
- }else if(period==="month"){
-  mode="day";
+ let start=new Date(now);
+ if(period==="month"){
   start=new Date(now.getFullYear(),now.getMonth(),1);
  }else if(period==="quarter"){
-  start=new Date(quarterStart);
+  start=new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1);
  }else if(period==="year"){
   start=new Date(now.getFullYear(),0,1);
  }else{
@@ -1529,14 +1516,9 @@ function cfBuildTrendBuckets(transactions,period){
   });
   start=earliest?new Date(earliest.getFullYear(),earliest.getMonth(),1):new Date(now.getFullYear(),now.getMonth()-11,1);
  }
- if(mode==="day"){
-  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+ if(period==="month"){
+  for(let d=new Date(start);d<=now;d.setDate(d.getDate()+1)){
    buckets.push({key:cfDateKey(d),label:d.toLocaleDateString("en-MY",{day:"numeric",month:"short"}),income:0,expense:0,net:0});
-  }
- }else if(mode==="week"){
-  for(let d=new Date(start);d<=now;d.setDate(d.getDate()+7)){
-   const weekEnd=new Date(d);weekEnd.setDate(weekEnd.getDate()+6);
-   buckets.push({key:cfDateKey(d),label:d.toLocaleDateString("en-MY",{day:"numeric",month:"short"})+" – "+weekEnd.toLocaleDateString("en-MY",{day:"numeric",month:"short"}),income:0,expense:0,net:0});
   }
  }else{
   for(let d=new Date(start.getFullYear(),start.getMonth(),1);d<=now;d.setMonth(d.getMonth()+1)){
@@ -1547,13 +1529,7 @@ function cfBuildTrendBuckets(transactions,period){
  transactions.forEach(t=>{
   const date=new Date(t.date+"T12:00:00");
   if(isNaN(date)||date>now)return;
-  let key;
-  if(mode==="day")key=cfDateKey(date);
-  else if(mode==="week"){
-   if(date<quarterStart)return;
-   const monday=new Date(date);monday.setDate(monday.getDate()-((monday.getDay()+6)%7));
-   key=cfDateKey(monday);
-  }else key=date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
+  const key=period==="month"?cfDateKey(date):date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
   const index=lookup.get(key);
   if(index===undefined)return;
   const amount=Number(t.amount)||0;
