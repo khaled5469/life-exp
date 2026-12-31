@@ -1,14 +1,13 @@
-
 {
-  "name": "life-exp",
-  "short_name": "life-exp",
+  "name": "LIFE EXP",
+  "short_name": "LIFE EXP",
   "description": "Level up your real life.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#111916",
-  "theme_color": "#172a27",
+  "background_color": "#06122b",
+  "theme_color": "#06122b",
   "icons": [
     {
       "src": "assets/icons/icon.svg",
