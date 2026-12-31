@@ -40,3 +40,10 @@ test("transfers are atomic and neither income nor expenses",()=>{
  ctx.space.transactions[0].toAccount="Bank";assert.equal(run("cfTransferValid(space.transactions[0],space)"),false);
  ctx.space.transactions[0].toAccount="Missing";assert.equal(run("cfTransferValid(space.transactions[0],space)"),false);
 });
+test("workout energy is reported only for completed workouts and never reduces food calories",()=>{
+ ctx.diary={entries:[{date:"2027-01-01",kcal:500}],plans:[],workouts:[{date:"2027-01-01",done:true,minutes:20,burnedKcal:90},{date:"2027-01-01",done:false,minutes:30,burnedKcal:200},{date:"2027-01-01",done:true,minutes:10}]};
+ const s=run('healthDailySummary(diary,"2027-01-01")');
+ assert.equal(s.calories,500);assert.equal(s.burnedKcal,90);assert.equal(s.burnedCount,1);
+ ctx.work={id:"w",date:"2027-01-01",title:"Walk",category:"Cardio",difficulty:"Any level",equipment:"None",minutes:20,done:true,notes:"",burnedKcal:-10};
+ assert.ok(!run("healthWorkoutValid(work)"));
+});
