@@ -497,7 +497,7 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .cashflow-tabs{display:flex;gap:5px;overflow-x:auto;margin:0 0 12px;padding:3px 0;scrollbar-width:none}
 .cashflow-tabs button{flex:1;min-width:max-content;padding:11px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
 .cashflow-tabs button.active{background:var(--panel2);border-color:var(--border);color:var(--accent)}
-.cashflow-search{margin-bottom:9px}
+.cashflow-search{margin-bottom:0;flex:1;min-width:0}.cashflow-search-row{display:flex;align-items:center;gap:8px;margin-bottom:9px}.cf-bulk-select-toggle{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text)}.cf-bulk-select-toggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cf-bulk-select-toggle.active{border-color:var(--accent);background:var(--panel2);color:var(--accent)}.cf-bulk-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:var(--panel2);font-size:13px;font-weight:600}.cf-bulk-actions[hidden]{display:none}.cf-bulk-actions>div{display:flex;align-items:center;gap:7px}.cf-bulk-actions button{padding:8px 11px;border-radius:9px;font-size:12px}.cf-bulk-actions button:disabled{opacity:.45}.cashflow-item.cf-selected{background:#dcfce7;border-color:#86efac;color:#14532d}.cashflow-item.cf-selected .cashflow-item-description,.cashflow-item.cf-selected .cashflow-item-amount{color:inherit}.cashflow-item.cf-selectable{cursor:pointer}
 .cashflow-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .cashflow-filter-row select,.cashflow-form-grid select,.cashflow-form-grid input{min-width:0;width:100%;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)}
 .cashflow-list{display:grid;gap:9px}
@@ -1585,7 +1585,8 @@ body{
       <div><p class="small" style="margin-bottom:5px">MONEY MANAGEMENT</p><h1 style="margin:0">All Transactions</h1></div>
       <span class="small" id="cfAllTransactionCount" style="margin-left:auto">0 records</span>
     </div>
-    <input id="cfAllSearch" class="cashflow-search" placeholder="Search transactions..." oninput="renderCashFlowHistory()" aria-label="Search transactions">
+    <div class="cashflow-search-row"><input id="cfAllSearch" class="cashflow-search" placeholder="Search transactions..." oninput="renderCashFlowHistory()" aria-label="Search transactions"><button type="button" id="cfBulkSelectToggle" class="cf-bulk-select-toggle" onclick="cfToggleBulkSelectMode()" aria-label="Select transactions" title="Select transactions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 2.5 2.5L16 9"/></svg></button></div>
+    <div id="cfBulkActions" class="cf-bulk-actions" hidden><span id="cfBulkSelectedCount">0 selected</span><div><button type="button" class="secondary" onclick="cfExitBulkSelectMode()">Done</button><button type="button" class="danger" id="cfBulkDeleteButton" onclick="cfDeleteSelectedTransactions()" disabled>Delete selected</button></div></div>
     <div class="cashflow-filter-row">
       <select id="cfAllTypeFilter" onchange="renderCashFlowHistory()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select>
       <select id="cfAllCategoryFilter" onchange="renderCashFlowHistory()"><option value="all">All categories</option></select>
@@ -1731,9 +1732,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;margin-bottom:8px">LIFE EXP · ALPHA STAGE 1</div>
-    <div style="font-size:15px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">A12912202631122026165</div>
-    <div style="font-size:11px;line-height:1.8;margin-top:8px">First development: 29 December 2026<br>Last update: 31 December 2026</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026166</div>
   </div>
 </div>
 </section>
@@ -2228,38 +2227,33 @@ function renderCashFlow(){
 }
 function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'}
 function openCashFlowHistory(){renderCashFlowHistory();showScreen("cashFlowHistoryScreen")}
-function closeCashFlowHistory(){cfTransactionMarkMode=false;showScreen("cashFlowScreen")}
+function closeCashFlowHistory(){cfExitBulkSelectMode();showScreen("cashFlowScreen")}
 function cfSortedTransactions(){return [...(cfSpace().transactions||[])].sort((a,b)=>b.date.localeCompare(a.date))}
-let cfTransactionHoldTimer=null,cfTransactionMarkMode=false,cfTransactionSuppressClickUntil=0;
-function cfStartTransactionHold(event,id){
- if(event.pointerType==="mouse"&&event.button!==0)return;
- if(cfTransactionHoldTimer)clearTimeout(cfTransactionHoldTimer);
- cfTransactionSuppressClickUntil=0;
- cfTransactionHoldTimer=setTimeout(()=>{
-  cfTransactionHoldTimer=null;
-  cfTransactionMarkMode=true;
-  cfTransactionSuppressClickUntil=Date.now()+900;
-  cfToggleTransactionMark(id);
- },500);
+let cfBulkSelectMode=false,cfSelectedTransactionIds=[];
+function cfToggleBulkSelectMode(){if(cfBulkSelectMode){cfExitBulkSelectMode();return}cfBulkSelectMode=true;cfSelectedTransactionIds=[];cfUpdateBulkActions();renderCashFlowHistory()}
+function cfExitBulkSelectMode(){cfBulkSelectMode=false;cfSelectedTransactionIds=[];cfUpdateBulkActions();renderCashFlowHistory()}
+function cfUpdateBulkActions(){
+ const actions=document.getElementById("cfBulkActions"),count=document.getElementById("cfBulkSelectedCount"),button=document.getElementById("cfBulkDeleteButton"),toggle=document.getElementById("cfBulkSelectToggle");
+ if(actions)actions.hidden=!cfBulkSelectMode;
+ if(count)count.textContent=cfSelectedTransactionIds.length+" selected";
+ if(button){button.textContent="Delete "+cfSelectedTransactionIds.length+" selected";button.disabled=cfSelectedTransactionIds.length===0}
+ if(toggle){toggle.classList.toggle("active",cfBulkSelectMode);toggle.setAttribute("aria-label",cfBulkSelectMode?"Exit selection mode":"Select transactions");toggle.title=cfBulkSelectMode?"Exit selection mode":"Select transactions"}
 }
-function cfEndTransactionHold(){if(cfTransactionHoldTimer){clearTimeout(cfTransactionHoldTimer);cfTransactionHoldTimer=null}}
-function cfCancelTransactionHold(){cfEndTransactionHold()}
 function cfTransactionNameClick(id){
- if(Date.now()<cfTransactionSuppressClickUntil){cfTransactionSuppressClickUntil=0;return}
- if(cfTransactionMarkMode){cfToggleTransactionMark(id);return}
+ if(cfBulkSelectMode){const key=String(id),index=cfSelectedTransactionIds.indexOf(key);if(index>=0)cfSelectedTransactionIds.splice(index,1);else cfSelectedTransactionIds.push(key);cfUpdateBulkActions();renderCashFlowHistory();return}
  editCashFlowTransaction(id)
 }
-function cfToggleTransactionMark(id){
- const data=cfLoad(),space=data[cfScope],tx=(space.transactions||[]).find(t=>String(t.id)===String(id));
- if(!tx)return;
- tx.marked=!tx.marked;
- if(cfSave(data))renderCashFlowHistory();
+function cfDeleteSelectedTransactions(){
+ if(!cfSelectedTransactionIds.length)return;
+ const count=cfSelectedTransactionIds.length;
+ if(!confirm("Delete "+count+" selected transaction"+(count===1?"":"s")+"? This cannot be undone."))return;
+ const data=cfLoad(),space=data[cfScope];
+ space.transactions=(space.transactions||[]).filter(t=>!cfSelectedTransactionIds.includes(String(t.id)));
+ if(cfSave(data)){cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlowTransactions();}
 }
 function cfTransactionRow(t){
- const type=t.type==="income"?"income":"expense";
- const sign=type==="income"?"+":"−";
- const id=JSON.stringify(String(t.id));
- return '<div class="cashflow-item">'+(t.marked?'<span class="cf-mark-check" aria-label="Marked">✓</span>':'')+'<button type="button" class="cashflow-item-description '+type+'" style="touch-action:pan-y" onpointerdown="cfStartTransactionHold(event,'+id+')" onpointerup="cfEndTransactionHold()" onpointercancel="cfCancelTransactionHold()" oncontextmenu="event.preventDefault()" onclick="cfTransactionNameClick('+id+')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ const type=t.type==="income"?"income":"expense",sign=type==="income"?"+":"−",id=JSON.stringify(String(t.id)),selected=cfSelectedTransactionIds.includes(String(t.id));
+ return '<div class="cashflow-item '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" '+(cfBulkSelectMode?'onclick="cfTransactionNameClick('+id+')" role="checkbox" aria-checked="'+selected+'"':'')+'><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
