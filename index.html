@@ -2254,7 +2254,7 @@ function cfTransactionRow(t){
  const type=t.type==="income"?"income":"expense";
  const sign=type==="income"?"+":"−";
  const id=JSON.stringify(String(t.id));
- return '<div class="cashflow-item">'+(t.marked?'<span class="cf-mark-check" aria-label="Marked">✓</span>':'')+'<button type="button" class="cashflow-item-description '+type+'" style="touch-action:pan-y" onpointerdown="cfStartTransactionHold(event,'+id+')" onpointerup="cfEndTransactionHold()" onpointerleave="cfCancelTransactionHold()" onpointercancel="cfCancelTransactionHold()" oncontextmenu="event.preventDefault()" onclick="cfTransactionNameClick('+id+')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ return '<div class="cashflow-item">'+(t.marked?'<span class="cf-mark-check" aria-label="Marked">✓</span>':'')+'<button type="button" class="cashflow-item-description '+type+'" style="touch-action:pan-y" onpointerdown="cfStartTransactionHold(event,'+id+')" onpointerup="cfEndTransactionHold()" onpointercancel="cfCancelTransactionHold()" oncontextmenu="event.preventDefault()" onclick="cfTransactionNameClick('+id+')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
