@@ -320,7 +320,9 @@
     </div>
     <div id="cfBudgetsPanel" class="cashflow-panel cf-tab-panel hidden">
       <div class="section-heading"><h2>Monthly budgets</h2><button class="secondary" onclick="addCashFlowBudget()">＋ Set budget</button></div>
-      <p class="small">Set spending limits by expense category. Progress is calculated from this month's expenses.</p>
+      <p class="small">Recurring category limits apply to every month. Past-month comparisons use your current limits.</p>
+      <div class="budget-month-nav"><button type="button" id="cfBudgetPrev" class="secondary" onclick="cfBudgetNavigate(-1)" aria-label="Previous month">‹</button><button type="button" class="budget-month-label" id="cfBudgetMonthLabel" onclick="cfBudgetResetMonth()" title="Return to this month">This month</button><button type="button" id="cfBudgetNext" class="secondary" onclick="cfBudgetNavigate(1)" aria-label="Next month">›</button></div>
+      <div id="cfBudgetSummary" class="budget-summary"></div>
       <div id="cfBudgetList" class="cashflow-list"></div>
     </div>
     <div id="cfReportsPanel" class="cashflow-panel cf-tab-panel hidden">
@@ -547,7 +549,7 @@
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027202</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027203</div>
   </div>
 </div>
 </section>

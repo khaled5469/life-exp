@@ -773,8 +773,79 @@ async function deleteCashFlowAccount(id){
  if(linked)(space.transactions||[]).forEach(t=>{if(t.account===account.name)t.account=""});
  if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account deleted.")}
 }
-function renderCashFlowBudgets(){const space=cfSpace(),budgets=space.budgets||[],month=(space.transactions||[]).filter(t=>t.type==="expense"&&t.date.slice(0,7)===cfToday().slice(0,7));document.getElementById("cfBudgetList").innerHTML=budgets.length?budgets.map(b=>{const spent=month.filter(t=>t.category===b.category).reduce((v,t)=>v+t.amount,0),pct=Math.min(100,spent/b.amount*100);return '<div class="cashflow-item" style="display:block"><div class="section-heading"><strong>'+cfEscape(cfCategoryLabel(b.category))+'</strong><b>'+cfMoney(spent)+' / '+cfMoney(b.amount)+'</b></div><div class="cashflow-progress"><span style="width:'+pct+'%;background:'+(spent>b.amount?"#e87979":"var(--accent)")+'"></span></div><small class="small">'+Math.round(pct)+'% used · '+cfMoney(Math.max(0,b.amount-spent))+' remaining</small></div>'}).join(""):cfEmpty("No budgets set. Add a monthly limit for a category.")}
-async function addCashFlowBudget(){const values=await lifeAskForm("Set monthly budget",[{label:"Budget category",placeholder:"e.g. Food & dining",required:true},{label:"Monthly budget (RM)",type:"number",value:"500",min:"0.01",step:"0.01",required:true}],"Save budget");if(!values)return;const category=values[0].trim(),amount=Number(values[1]);if(!category)return lifeToast("Please enter a budget category.");if(!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a valid budget amount.");const data=cfLoad(),space=data[cfScope],existing=space.budgets.find(b=>(b.category||"").toLowerCase()===category.toLowerCase());if(existing)existing.amount=amount;else space.budgets.push({id:String(Date.now()),category,amount});if(cfSave(data))renderCashFlowBudgets()}
+// Recurring monthly category limits: past months use the current limits,
+// never pretend that a historical budget snapshot has been saved.
+let cfBudgetMonth=null;
+function cfBudgetKey(category){return category==null||String(category).trim()===""?"@uncategorized":"category:"+String(category).trim().toLowerCase()}
+function cfBudgetMonthShift(month,delta){
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return null;
+ const year=Number(month.slice(0,4)),m=Number(month.slice(5)),n=year*12+m-1+delta;
+ const y=Math.floor(n/12);
+ return y>=1900&&y<=2199?String(y)+"-"+String(n%12+1).padStart(2,"0"):null;
+}
+function cfBudgetModel(space,month){
+ const spent=new Map(),used=new Set();let expenseCents=0;
+ for(const t of space.transactions||[]){
+  if(t.type!=="expense"||typeof t.date!=="string"||t.date.slice(0,7)!==month||!Number.isFinite(t.amount)||t.amount<=0)continue;
+  const k=cfBudgetKey(t.category),c=Math.round(t.amount*100);
+  expenseCents+=c;spent.set(k,(spent.get(k)||0)+c);
+ }
+ let limitCents=0,coveredCents=0,overCount=0,duplicateCount=0;
+ const rows=(space.budgets||[]).filter(b=>Number.isFinite(b.amount)&&b.amount>0).map(b=>{
+  const key=cfBudgetKey(b.category),duplicate=used.has(key),limit=Math.round(b.amount*100),actual=spent.get(key)||0;
+  if(duplicate)duplicateCount++;else{used.add(key);limitCents+=limit;coveredCents+=actual;if(actual>limit)overCount++}
+  return {...b,limit,actual,duplicate,remaining:limit-actual,percent:limit>0?Math.round(actual*100/limit):0};
+ });
+ return {rows,limitCents,coveredCents,expenseCents,unbudgetedCents:expenseCents-coveredCents,overCount,duplicateCount};
+}
+function cfBudgetNavigate(delta){
+ const next=cfBudgetMonthShift(cfBudgetMonth||cfToday().slice(0,7),delta);
+ if(next&&next<=cfToday().slice(0,7)){cfBudgetMonth=next;renderCashFlowBudgets()}
+}
+function cfBudgetResetMonth(){cfBudgetMonth=cfToday().slice(0,7);renderCashFlowBudgets()}
+function renderCashFlowBudgets(){
+ const el=document.getElementById("cfBudgetList");if(!el)return;
+ const current=cfToday().slice(0,7);if(!cfBudgetMonth||cfBudgetMonth>current)cfBudgetMonth=current;
+ const model=cfBudgetModel(cfSpace(),cfBudgetMonth),money=c=>cfMoney(c/100),remain=model.limitCents-model.coveredCents;
+ document.getElementById("cfBudgetMonthLabel").textContent=new Date(cfBudgetMonth+"-01T12:00:00Z").toLocaleDateString("en-MY",{month:"long",year:"numeric",timeZone:"UTC"});
+ document.getElementById("cfBudgetNext").disabled=cfBudgetMonth>=current;
+ document.getElementById("cfBudgetPrev").disabled=!cfBudgetMonthShift(cfBudgetMonth,-1);
+ const summary=document.getElementById("cfBudgetSummary");
+ summary.innerHTML='<div class="budget-summary-top"><div><small class="small">Spent in budgeted categories</small><strong>'+money(model.coveredCents)+'</strong></div><span class="budget-flag '+(model.overCount?'over':'')+'">'+(model.overCount?model.overCount+" over limit":model.rows.length?"On track":"No limits")+'</span></div><div class="budget-summary-grid"><div><small>Total recurring limits</small><strong>'+money(model.limitCents)+'</strong></div><div><small>'+(remain<0?"Over total limit":"Remaining across limits")+'</small><strong class="'+(remain<0?"budget-over":"")+'">'+money(Math.abs(remain))+'</strong></div><div><small>Unbudgeted spending</small><strong>'+money(model.unbudgetedCents)+'</strong></div><div><small>All expenses</small><strong>'+money(model.expenseCents)+'</strong></div></div>'+(model.duplicateCount?'<p class="small budget-over">Duplicate category limits are excluded from totals. Edit or remove them below.</p>':"");
+ el.innerHTML=model.rows.length?model.rows.map(b=>{
+  const badge=b.duplicate?"Duplicate limit":b.remaining<0?"Over by "+money(-b.remaining):money(b.remaining)+" remaining";
+  return '<div class="budget-row"><div class="section-heading"><div><strong>'+cfEscape(cfCategoryLabel(b.category))+'</strong><small class="small">'+b.percent+'% used · '+cfEscape(badge)+'</small></div><button type="button" class="secondary" data-budget-id="'+cfEscape(b.id)+'" onclick="editCashFlowBudget(this.dataset.budgetId)">Edit</button></div><div class="cashflow-progress" role="progressbar" aria-label="'+cfEscape(cfCategoryLabel(b.category))+' usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.min(100,b.percent)+'"><span style="width:'+Math.min(100,b.percent)+'%;background:'+(b.remaining<0?"var(--danger)":"var(--accent)")+'"></span></div><div class="budget-row-values"><b class="'+(b.remaining<0?"budget-over":"")+'">'+money(b.actual)+' / '+money(b.limit)+'</b><button type="button" class="budget-delete" data-budget-id="'+cfEscape(b.id)+'" onclick="deleteCashFlowBudget(this.dataset.budgetId)">Remove</button></div></div>';
+ }).join(""):cfEmpty("No budgets set. Add a monthly limit for a category.");
+}
+async function addCashFlowBudget(){return editCashFlowBudget()}
+async function editCashFlowBudget(id=null){
+ const scope=cfScope,data=cfLoad(),space=data[scope],old=id===null?null:space.budgets.find(x=>String(x.id)===String(id));
+ if(id!==null&&!old)return lifeToast("Budget not found.");
+ const categories=[...cfGetCategories("expense",space),null,...(space.transactions||[]).filter(t=>t.type==="expense").map(t=>t.category),...(old?[old.category]:[])];
+ const choices=[],seen=new Set();
+ for(const category of categories){
+  const key=cfBudgetKey(category);if(seen.has(key))continue;seen.add(key);
+  if(space.budgets.some(b=>String(b.id)!==String(id)&&cfBudgetKey(b.category)===key)&&(!old||cfBudgetKey(old.category)!==key))continue;
+  choices.push({category:category==null||String(category).trim()===""?null:String(category),key});
+ }
+ if(!choices.length)return lifeToast("All expense categories already have limits. Edit an existing limit.");
+ const selected=old?Math.max(0,choices.findIndex(x=>x.key===cfBudgetKey(old.category))):0;
+ const values=await lifeAskForm(old?"Edit monthly budget":"Set monthly budget",[{label:"Expense category",type:"select",value:String(selected),options:choices.map((x,i)=>({value:String(i),label:cfCategoryLabel(x.category)}))},{label:"Monthly budget (RM)",type:"number",value:old?String(old.amount):"",min:"0.01",step:"0.01",required:true}],"Save");
+ if(!values)return;
+ const choice=choices[Number(values[0])],amount=Number(values[1]),cents=Math.round(amount*100);
+ if(!choice||!Number.isSafeInteger(cents)||cents<=0||Math.abs(amount*100-cents)>0.00001)return lifeToast("Enter a valid amount with up to two decimal places.");
+ const latest=cfLoad(),target=latest[scope];
+ if(target.budgets.some(b=>String(b.id)!==String(id)&&cfBudgetKey(b.category)===choice.key))return lifeToast("This category already has a budget. Choose another category.");
+ if(old){const item=target.budgets.find(b=>String(b.id)===String(id));if(!item)return lifeToast("Budget no longer exists.");item.category=choice.category;item.amount=cents/100}
+ else target.budgets.push({id:"budget-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),category:choice.category,amount:cents/100});
+ if(cfSave(latest)){renderCashFlowBudgets();lifeToast("Monthly budget saved.")}
+}
+async function deleteCashFlowBudget(id){
+ const scope=cfScope,data=cfLoad(),item=data[scope].budgets.find(b=>String(b.id)===String(id));if(!item)return lifeToast("Budget not found.");
+ if(!await lifeConfirm("Remove the recurring "+cfCategoryLabel(item.category)+" limit? Transaction history will not change.","Remove budget?"))return;
+ const latest=cfLoad();latest[scope].budgets=latest[scope].budgets.filter(b=>String(b.id)!==String(id));
+ if(cfSave(latest)){renderCashFlowBudgets();lifeToast("Budget removed.")}
+}
 function renderCashFlowReports(){
  const space=cfSpace(),tx=space.transactions||[],month=tx.filter(t=>t.date.slice(0,7)===cfToday().slice(0,7)),income=month.filter(t=>t.type==="income").reduce((a,t)=>a+t.amount,0),expense=month.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amount,0);
  document.getElementById("cfReportSummary").innerHTML=[["Monthly income",cfMoney(income)],["Monthly expenses",cfMoney(expense)],["Net cash flow",cfMoney(income-expense)],["Transactions",String(month.length)]].map(x=>'<div class="cashflow-report-stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join("");
