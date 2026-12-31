@@ -858,7 +858,7 @@ button:focus-visible,a:focus-visible{
   border:1px solid var(--border);
 }
 .cashflow-tabs button.active{background:var(--panel2);border-color:var(--accent)}
-.cashflow-item{padding:13px;border-radius:15px;background:var(--bg);border-color:var(--border)}.cf-transaction-marked{text-decoration:line-through!important;opacity:.48!important}
+.cashflow-item{padding:13px;border-radius:15px;background:var(--bg);border-color:var(--border)}.cf-mark-check{width:22px;height:22px;min-width:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:14px;font-weight:800;line-height:1;margin-right:9px}.cashflow-item-description{flex:1;min-width:0;text-align:left}
 .cashflow-item-icon{border-radius:13px;background:var(--panel2)}
 .cashflow-empty{border-radius:15px}
 .cashflow-filter-row select,.cashflow-form-grid select,.cashflow-form-grid input{
@@ -2249,7 +2249,7 @@ function cfTransactionRow(t){
   const type=t.type==="income"?"income":"expense";
   const sign=type==="income"?"+":"−";
   const id=JSON.stringify(String(t.id));
-  return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+(t.marked?' cf-transaction-marked':'')+'" style="touch-action:pan-y" onpointerdown="cfStartTransactionHold(event,'+id+')" onpointerup="cfEndTransactionHold()" onpointerleave="cfCancelTransactionHold()" onpointercancel="cfCancelTransactionHold()" oncontextmenu="event.preventDefault()" onclick="cfTransactionNameClick('+id+')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+  return '<div class="cashflow-item">'+(t.marked?'<span class="cf-mark-check" aria-label="Marked">✓</span>':'')+'<button type="button" class="cashflow-item-description '+type+'" style="touch-action:pan-y" onpointerdown="cfStartTransactionHold(event,'+id+')" onpointerup="cfEndTransactionHold()" onpointerleave="cfCancelTransactionHold()" onpointercancel="cfCancelTransactionHold()" oncontextmenu="event.preventDefault()" onclick="cfTransactionNameClick('+id+')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
