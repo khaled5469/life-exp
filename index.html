@@ -2064,7 +2064,6 @@ function showProfileSetup(){
 }
 function showProfilePage(){
   editorReturn="profile";
-  updateIdentityHeaders();
   renderProfile();
   showScreen("profileScreen");
   loadCoverGif();
@@ -2350,9 +2349,13 @@ function applyAvatarImage(blob){
   if(blob)activeAvatarImageUrl=URL.createObjectURL(blob);
   updateIdentityHeaders();
 }
+let avatarImageLoaded=false;
 async function loadAvatarImage(){
-  try{applyAvatarImage(await readAvatarImageBlob())}
-  catch(error){console.warn("LIFE EXP could not load the profile avatar image:",error)}
+  if(avatarImageLoaded)return;
+  try{
+    applyAvatarImage(await readAvatarImageBlob());
+    avatarImageLoaded=true;
+  }catch(error){console.warn("LIFE EXP could not load the profile avatar image:",error)}
 }
 async function handleAvatarImageChange(event){
   const picker=event.target;
