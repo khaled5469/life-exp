@@ -1265,6 +1265,16 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
   background:var(--panel);
   clip-path:inset(0 round 18px 18px 0 0);
 }
+
+/* Keep Android edge-swipe back gestures from dragging the app viewport */
+html,body{
+  overscroll-behavior-x:none;
+  overscroll-behavior-inline:none;
+}
+body{
+  overflow-x:hidden;
+  touch-action:pan-y;
+}
 </style>
 </head>
 
