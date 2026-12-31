@@ -431,6 +431,25 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .cashflow-legend span{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);flex-wrap:wrap}
 .cashflow-legend b{color:var(--text)}
 .cf-dot{width:8px;height:8px;border-radius:50%;display:inline-block}.cf-dot.income{background:#32bd8a}.cf-dot.expense{background:#e87979}
+
+.cashflow-net-panel{width:100%;padding:20px;margin-bottom:14px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--surface-shadow)}
+.cashflow-net-panel .section-heading{align-items:center}
+.cashflow-net-panel #cfNetFlow{margin:7px 0 3px;font-size:clamp(27px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
+.cashflow-net-panel select{width:auto;max-width:48%;padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text)}
+.cashflow-period-totals{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 16px}
+.cashflow-period-totals>div{min-width:0;display:flex;flex-direction:column;gap:8px;padding:13px;border-radius:13px;background:var(--panel2)}
+.cashflow-period-totals span{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.cashflow-period-totals strong{font-size:clamp(15px,4vw,19px);overflow-wrap:anywhere}
+.cashflow-chart-legend{display:flex;flex-wrap:wrap;gap:13px;margin-bottom:12px}
+.cashflow-chart-legend span{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.cf-dot.net{background:#7298ff}
+.cashflow-trend-chart{width:100%;min-width:0;overflow:hidden}
+.cashflow-trend-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.cashflow-trend-detail{padding:12px 14px;margin-top:10px;border-radius:12px;background:var(--panel2);font-size:12px;line-height:1.7}
+.cashflow-trend-detail strong{font-size:13px}
+.cashflow-chart-point{cursor:pointer;outline:none}
+.cashflow-chart-point:focus-visible{stroke:var(--text);stroke-width:2}
+@media(max-width:380px){.cashflow-net-panel{padding:15px}.cashflow-chart-legend{gap:9px}}
 .cashflow-tabs{display:flex;gap:5px;overflow-x:auto;margin:18px 0 10px;padding:3px 0;scrollbar-width:none}
 .cashflow-tabs button{flex:1;min-width:max-content;padding:11px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
 .cashflow-tabs button.active{background:var(--panel2);border-color:var(--border);color:var(--accent)}
@@ -1060,13 +1079,36 @@ button:focus-visible,a:focus-visible{
       <div class="cashflow-quick-actions"><button type="button" class="cashflow-add-transaction" onclick="openCashFlowTransactionForm(null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add transaction</button><button type="button" class="cashflow-manage-categories" onclick="cfManageCategories('expense')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Manage categories</button></div>
       <div class="cashflow-summary-card"><span>Income this month</span><strong class="cf-positive" id="cfMonthIncome">RM 0.00</strong><small id="cfIncomeCount">0 transactions</small></div>
       <div class="cashflow-summary-card"><span>Expenses this month</span><strong class="cf-negative" id="cfMonthExpense">RM 0.00</strong><small id="cfExpenseCount">0 transactions</small></div>
-      <div class="cashflow-summary-card"><span>Net cash flow</span><strong id="cfNetFlow">RM 0.00</strong><small>This month</small></div>
     </div>
-    <div class="cashflow-panel">
-      <div class="section-heading"><h2>Cash flow overview</h2><select id="cfPeriod" onchange="renderCashFlow()" aria-label="Report period"><option value="month">This month</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="year">This year</option><option value="all">All time</option></select></div>
-      <div class="cashflow-flowbar"><div id="cfIncomeBar"></div><div id="cfExpenseBar"></div></div>
-      <div class="cashflow-legend"><span><i class="cf-dot income"></i>Income <b id="cfPeriodIncome">RM 0.00</b></span><span><i class="cf-dot expense"></i>Expenses <b id="cfPeriodExpense">RM 0.00</b></span></div>
     </div>
+    <div class="cashflow-panel cashflow-net-panel">
+      <div class="section-heading">
+        <div>
+          <span class="small">NET CASH FLOW</span>
+          <h2 id="cfNetFlow">RM 0.00</h2>
+          <small id="cfNetFlowPeriod">This month</small>
+        </div>
+        <select id="cfPeriod" onchange="renderCashFlow()" aria-label="Report period">
+          <option value="month">This month</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="year">This year</option>
+          <option value="all">All time</option>
+        </select>
+      </div>
+      <div class="cashflow-period-totals">
+        <div><span><i class="cf-dot income"></i> Income</span><strong id="cfPeriodIncome">RM 0.00</strong></div>
+        <div><span><i class="cf-dot expense"></i> Expenses</span><strong id="cfPeriodExpense">RM 0.00</strong></div>
+      </div>
+      <div class="cashflow-chart-legend">
+        <span><i class="cf-dot income"></i> Income</span>
+        <span><i class="cf-dot expense"></i> Expenses</span>
+        <span><i class="cf-dot net"></i> Net cash flow</span>
+      </div>
+      <div id="cfTrendChart" class="cashflow-trend-chart"></div>
+      <div id="cfTrendDetail" class="cashflow-trend-detail"></div>
+    </div>
+    <div class="cashflow-tabs" role="tablist">
     <div class="cashflow-tabs" role="tablist">
       <button class="active" data-cf-tab="transactions" onclick="setCashFlowTab('transactions')">Transactions</button>
       <button data-cf-tab="accounts" onclick="setCashFlowTab('accounts')">Accounts</button>
@@ -1447,22 +1489,147 @@ function cfToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth(
 function openCashFlow(){cfTab="transactions";showScreen("cashFlowScreen");renderCashFlow()}
 function setCashFlowScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;document.getElementById("cfPersonalScope").classList.toggle("active",scope==="personal");document.getElementById("cfBusinessScope").classList.toggle("active",scope==="business");renderCashFlow()}
 function setCashFlowTab(tab){cfTab=tab;document.querySelectorAll("[data-cf-tab]").forEach(b=>b.classList.toggle("active",b.dataset.cfTab===tab));["transactions","accounts","budgets","reports"].forEach(name=>document.getElementById("cf"+name[0].toUpperCase()+name.slice(1)+"Panel").classList.toggle("hidden",name!==tab));renderCashFlow()}
-function cfPeriodTransactions(){
- const tx=cfSpace().transactions||[],period=document.getElementById("cfPeriod").value,now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1);
- if(period==="30")start.setDate(now.getDate()-29);else if(period==="90")start.setDate(now.getDate()-89);else if(period==="year")start.setMonth(0,1);else if(period==="all")return tx;
- return tx.filter(t=>{const d=new Date(t.date+"T12:00:00");return period==="month"?d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear():d>=start&&d<=now});
+let cfTrendBuckets = [];
+
+function cfDateOnly(date){
+ return new Date(date.getFullYear(),date.getMonth(),date.getDate());
+}
+function cfDateKey(date){
+ return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+}
+function cfPeriodLabel(period){
+ return ({month:"This month","30":"Last 30 days","90":"Last 90 days",year:"This year",all:"All time"})[period]||"This month";
+}
+function cfBuildTrendBuckets(transactions,period){
+ const now=cfDateOnly(new Date()),buckets=[];
+ const daily=period==="month"||period==="30"||period==="90";
+ let start=new Date(now);
+ if(period==="month"){
+  start=new Date(now.getFullYear(),now.getMonth(),1);
+ }else if(period==="30"){
+  start.setDate(start.getDate()-29);
+ }else if(period==="90"){
+  start.setDate(start.getDate()-89);
+ }else if(period==="year"){
+  start=new Date(now.getFullYear(),0,1);
+ }else{
+  let earliest=null;
+  transactions.forEach(t=>{
+   const d=new Date(t.date+"T12:00:00");
+   if(!isNaN(d)&&d<=now&&(!earliest||d<earliest))earliest=d;
+  });
+  start=earliest?new Date(earliest.getFullYear(),earliest.getMonth(),1):new Date(now.getFullYear(),now.getMonth()-11,1);
+ }
+ if(daily){
+  for(let d=new Date(start);d<=now;d.setDate(d.getDate()+1)){
+   buckets.push({key:cfDateKey(d),label:d.toLocaleDateString("en-MY",{day:"numeric",month:"short"}),income:0,expense:0,net:0});
+  }
+ }else{
+  for(let d=new Date(start.getFullYear(),start.getMonth(),1);d<=now;d.setMonth(d.getMonth()+1)){
+   buckets.push({key:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),label:d.toLocaleDateString("en-MY",{month:"short",year:"2-digit"}),income:0,expense:0,net:0});
+  }
+ }
+ const lookup=new Map(buckets.map((b,i)=>[b.key,i]));
+ transactions.forEach(t=>{
+  const date=new Date(t.date+"T12:00:00");
+  if(isNaN(date)||date>now)return;
+  const key=daily?cfDateKey(date):date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
+  const index=lookup.get(key);
+  if(index===undefined)return;
+  const amount=Number(t.amount)||0;
+  if(t.type==="income")buckets[index].income+=amount;
+  else if(t.type==="expense")buckets[index].expense+=amount;
+ });
+ buckets.forEach(b=>b.net=b.income-b.expense);
+ return buckets;
+}
+function cfShowTrendPoint(index){
+ const b=cfTrendBuckets[index];
+ if(!b)return;
+ const detail=document.getElementById("cfTrendDetail");
+ if(!detail)return;
+ detail.innerHTML="<strong>"+cfEscape(b.label)+"</strong>"+
+  "<div>Income: <span class='cf-positive'>"+cfMoney(b.income)+"</span></div>"+
+  "<div>Expenses: <span class='cf-negative'>"+cfMoney(b.expense)+"</span></div>"+
+  "<div>Net cash flow: <strong class='"+(b.net>=0?"cf-positive":"cf-negative")+"'>"+cfMoney(b.net)+"</strong></div>";
+}
+function cfRenderTrendChart(buckets){
+ const container=document.getElementById("cfTrendChart");
+ if(!container)return;
+ cfTrendBuckets=buckets;
+ if(!buckets.length){
+  container.innerHTML=cfEmpty("No cash flow data available.");
+  const detail=document.getElementById("cfTrendDetail");
+  if(detail)detail.textContent="";
+  return;
+ }
+ const width=640,height=245,left=48,right=12,top=15,bottom=35;
+ const plotWidth=width-left-right,plotHeight=height-top-bottom;
+ const values=buckets.flatMap(b=>[b.income,b.expense,b.net]);
+ let min=Math.min(0,...values),max=Math.max(0,...values);
+ if(min===max){max=100;min=-100;}
+ else{const padding=(max-min)*0.12;min-=padding;max+=padding;}
+ const x=i=>buckets.length===1?left+plotWidth/2:left+(i/(buckets.length-1))*plotWidth;
+ const y=value=>top+((max-value)/(max-min))*plotHeight;
+ const series=[{key:"income",color:"#32bd8a"},{key:"expense",color:"#e87979"},{key:"net",color:"#7298ff"}];
+ let svg='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Income, expenses and net cash flow line chart">';
+ for(let i=0;i<=4;i++){
+  const value=min+(max-min)*i/4,yy=y(value);
+  svg+='<line x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'" stroke="currentColor" opacity=".12" stroke-dasharray="3 4"/>';
+  svg+='<text x="'+(left-8)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="currentColor" opacity=".65">'+cfEscape(Math.round(value).toLocaleString("en-MY"))+'</text>';
+ }
+ const labelCount=Math.min(5,buckets.length);
+ for(let i=0;i<labelCount;i++){
+  const index=labelCount===1?0:Math.round(i*(buckets.length-1)/(labelCount-1));
+  svg+='<text x="'+x(index)+'" y="'+(height-10)+'" text-anchor="middle" font-size="10" fill="currentColor" opacity=".65">'+cfEscape(buckets[index].label)+'</text>';
+ }
+ series.forEach(s=>{
+  const path=buckets.map((b,i)=>(i===0?"M":"L")+x(i)+" "+y(b[s.key])).join(" ");
+  svg+='<path d="'+path+'" fill="none" stroke="'+s.color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+ });
+ buckets.forEach((b,i)=>{
+  series.forEach(s=>{
+   const aria=cfEscape(b.label+" "+s.key+" "+cfMoney(b[s.key]));
+   svg+='<circle cx="'+x(i)+'" cy="'+y(b[s.key])+'" r="9" fill="transparent" class="cashflow-chart-point" onclick="cfShowTrendPoint('+i+')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){cfShowTrendPoint('+i+');event.preventDefault()}" tabindex="0" role="button" aria-label="'+aria+'"/>';
+   svg+='<circle cx="'+x(i)+'" cy="'+y(b[s.key])+'" r="3.5" fill="'+s.color+'" pointer-events="none"/>';
+  });
+ });
+ svg+="</svg>";
+ container.innerHTML=svg;
+ cfShowTrendPoint(buckets.length-1);
 }
 function renderCashFlow(){
- const space=cfSpace(),tx=space.transactions||[],now=new Date(),month=tx.filter(t=>{const d=new Date(t.date+"T12:00:00");return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+ const space=cfSpace(),tx=space.transactions||[],now=new Date();
+ const month=tx.filter(t=>{
+  const d=new Date(t.date+"T12:00:00");
+  return !isNaN(d)&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();
+ });
  const sum=(list,type)=>list.filter(t=>t.type===type).reduce((a,t)=>a+Number(t.amount||0),0);
- const income=sum(month,"income"),expense=sum(month,"expense"),balance=(space.accounts||[]).reduce((a,x)=>a+Number(x.opening||0),0)+sum(tx,"income")-sum(tx,"expense");
- const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value};
- set("cfTotalBalance",cfMoney(balance));set("cfAccountCount",(space.accounts||[]).length+" accounts");set("cfMonthIncome",cfMoney(income));set("cfMonthExpense",cfMoney(expense));set("cfNetFlow",cfMoney(income-expense));set("cfIncomeCount",month.filter(t=>t.type==="income").length+" transactions");set("cfExpenseCount",month.filter(t=>t.type==="expense").length+" transactions");
- const periodTx=cfPeriodTransactions(),pi=sum(periodTx,"income"),pe=sum(periodTx,"expense"),total=pi+pe||1;
- set("cfPeriodIncome",cfMoney(pi));set("cfPeriodExpense",cfMoney(pe));
- document.getElementById("cfIncomeBar").style.width=(pi/total*100)+"%";document.getElementById("cfExpenseBar").style.width=(pe/total*100)+"%";
- document.getElementById("cfNetFlow").className=income-expense>=0?"cf-positive":"cf-negative";
- renderCashFlowTransactions();renderCashFlowAccounts();renderCashFlowBudgets();renderCashFlowReports();
+ const income=sum(month,"income"),expense=sum(month,"expense");
+ const balance=(space.accounts||[]).reduce((a,x)=>a+Number(x.opening||0),0)+sum(tx,"income")-sum(tx,"expense");
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+ set("cfTotalBalance",cfMoney(balance));
+ set("cfAccountCount",(space.accounts||[]).length+" accounts");
+ set("cfMonthIncome",cfMoney(income));
+ set("cfMonthExpense",cfMoney(expense));
+ set("cfIncomeCount",month.filter(t=>t.type==="income").length+" transactions");
+ set("cfExpenseCount",month.filter(t=>t.type==="expense").length+" transactions");
+ const period=document.getElementById("cfPeriod")?.value||"month";
+ const buckets=cfBuildTrendBuckets(tx,period);
+ const periodIncome=buckets.reduce((a,b)=>a+b.income,0);
+ const periodExpense=buckets.reduce((a,b)=>a+b.expense,0);
+ const net=periodIncome-periodExpense;
+ set("cfPeriodIncome",cfMoney(periodIncome));
+ set("cfPeriodExpense",cfMoney(periodExpense));
+ set("cfNetFlow",cfMoney(net));
+ set("cfNetFlowPeriod",cfPeriodLabel(period));
+ const netElement=document.getElementById("cfNetFlow");
+ if(netElement)netElement.className=net>=0?"cf-positive":"cf-negative";
+ cfRenderTrendChart(buckets);
+ renderCashFlowTransactions();
+ renderCashFlowAccounts();
+ renderCashFlowBudgets();
+ renderCashFlowReports();
 }
 function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'}
 function renderCashFlowTransactions(){
