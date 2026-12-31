@@ -111,7 +111,7 @@ button.full{width:100%}
 .health-bmi-class-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px}
 .health-bmi-class-range{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .health-bmi-empty{padding:24px 8px;text-align:center;color:var(--muted);font-size:14px}
-@media(max-width:380px){.health-measurements-grid{grid-template-columns:1fr}.health-measurement-value{padding:12px}}
+@media(max-width:380px){.health-measurements-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.health-measurement-value{padding:12px}}
 /* AVATARS */
 .avatar{
   width:54px;height:54px;flex-shrink:0;
@@ -1321,6 +1321,7 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
     <div class="field"><label>Display name</label><input id="profileName" placeholder="Your name"></div>
     <div class="field"><label>About Me</label><textarea id="profileHeadline" placeholder="Tell us about yourself..."></textarea></div>
     <div class="field"><label>Location</label><input id="profileLocation" placeholder="Example: Malaysia"></div>
+    <div class="field"><label>Date of Birth</label><input id="profileDateOfBirth" type="date" oninput="updateProfileAgePreview()"><small id="profileAgePreview" class="small" style="display:block;margin-top:6px;color:var(--muted)">Age: —</small></div>
     <div class="row">
       <div class="field" style="flex:1"><label>Height (cm)</label><input id="profileHeight" type="number" min="1" max="300" placeholder="175"></div>
       <div class="field" style="flex:1"><label>Weight (kg)</label><input id="profileWeight" type="number" min="1" max="500" step="0.1" placeholder="75"></div>
@@ -1470,14 +1471,12 @@ body:has(#profileScreen.active) .bottom-nav button.active::before{
     <h1>Health</h1>
     <div class="panel health-measurements-card">
       <div class="section-heading">
-        <div><h2>My Body Measurements</h2><p class="small" style="margin:4px 0 0">Your latest measurements from Profile.</p></div>
-        <span aria-hidden="true" style="font-size:26px">⚖️</span>
+        <div><h2>My Body Measurements</h2></div>
       </div>
       <div class="health-measurements-grid">
         <div class="health-measurement-value"><span>HEIGHT</span><strong id="healthHeight">—</strong><small>cm</small></div>
         <div class="health-measurement-value"><span>WEIGHT</span><strong id="healthWeight">—</strong><small>kg</small></div>
       </div>
-      <p class="small health-readonly-note">Read-only · Update these values in Profile.</p>
     </div>
     <div class="panel health-bmi-card">
       <div class="section-heading"><div><h2>Body Mass Index (BMI)</h2><p class="small" style="margin:4px 0 0">Calculated from your profile measurements.</p></div><span aria-hidden="true" style="font-size:25px">📊</span></div>
@@ -1667,7 +1666,7 @@ let editorReturn="dashboard";
 
 const defaultProfile={
   name:"My Profile",headline:"",bio:"",location:"Malaysia",
-  height:"",weight:"",interests:"",goals:"",achievements:"",
+  height:"",weight:"",dateOfBirth:"",interests:"",goals:"",achievements:"",
   avatar:"male"
 };
 
@@ -2222,12 +2221,32 @@ function loadEditor(){
   document.getElementById("profileName").value=p.name==="My Profile"?"":p.name;
   document.getElementById("profileHeadline").value=p.headline||"";
   document.getElementById("profileLocation").value=p.location||"";
+  document.getElementById("profileDateOfBirth").value=p.dateOfBirth||"";
+  document.getElementById("profileDateOfBirth").max=new Date().toISOString().slice(0,10);
+  updateProfileAgePreview();
   document.getElementById("profileHeight").value=p.height||"";
   document.getElementById("profileWeight").value=p.weight||"";
   document.getElementById("profileInterests").value=p.interests||"";
   document.getElementById("profileGoals").value=p.goals||"";
   document.getElementById("profileAchievements").value=p.achievements||"";
   updateAvatarChoices();
+}
+function calculateProfileAge(dateOfBirth){
+  if(!dateOfBirth)return null;
+  const parts=dateOfBirth.split("-").map(Number);
+  if(parts.length!==3||parts.some(n=>!Number.isFinite(n)))return null;
+  const [year,month,day]=parts;
+  const today=new Date();
+  let age=today.getFullYear()-year;
+  if(today.getMonth()+1<month||(today.getMonth()+1===month&&today.getDate()<day))age--;
+  return age>=0?age:null;
+}
+function updateProfileAgePreview(){
+  const input=document.getElementById("profileDateOfBirth");
+  const output=document.getElementById("profileAgePreview");
+  if(!input||!output)return;
+  const age=calculateProfileAge(input.value);
+  output.textContent="Age: "+(age===null?"—":age+" years");
 }
 function chooseAvatar(value){selectedAvatar=value;updateAvatarChoices()}
 function updateAvatarChoices(){
@@ -2241,6 +2260,7 @@ function saveProfile(){
     name:document.getElementById("profileName").value.trim()||"My Profile",
     headline:document.getElementById("profileHeadline").value.trim(),
     location:document.getElementById("profileLocation").value.trim(),
+    dateOfBirth:document.getElementById("profileDateOfBirth").value,
     height:document.getElementById("profileHeight").value,
     weight:document.getElementById("profileWeight").value,
     interests:document.getElementById("profileInterests").value.trim(),
