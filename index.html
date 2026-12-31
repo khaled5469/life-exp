@@ -1711,7 +1711,7 @@ function cfTransactionRow(t){
   const type=t.type==="income"?"income":"expense";
   const sign=type==="income"?"+":"−";
 
-  return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+'" onclick="editCashFlowTransaction(\\''+t.id+'\\')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+  return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+'" onclick="editCashFlowTransaction(\''+t.id+'\')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
