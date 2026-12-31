@@ -1732,7 +1732,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026170</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026171</div>
   </div>
 </div>
 </section>
@@ -2314,10 +2314,11 @@ function cfBindTransactionInteractions(){
   if(cfBulkSelectMode)cfToggleTransactionSelection(id);else editCashFlowTransaction(id);
  });
 }
-function cfDeleteSelectedTransactions(){
+async function cfDeleteSelectedTransactions(){
  if(!cfSelectedTransactionIds.length)return;
  const count=cfSelectedTransactionIds.length;
- if(!confirm("Delete "+count+" selected transaction"+(count===1?"":"s")+"? This cannot be undone."))return;
+ const confirmed=await lifeConfirm("Delete "+count+" selected transaction"+(count===1?"":"s")+"? This action cannot be undone.","Delete transaction"+(count===1?"":"s")+"?");
+ if(!confirmed)return;
  const data=cfLoad(),space=data[cfScope];
  space.transactions=(space.transactions||[]).filter(t=>!cfSelectedTransactionIds.includes(String(t.id)));
  if(cfSave(data)){cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlowTransactions();}
