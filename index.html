@@ -620,32 +620,18 @@ input,textarea{min-width:0}
 
 /* Cash Flow quick action — slim, single Add transaction button */
 .cashflow-quick-actions{
-  grid-column:1/-1;
-  display:flex;
-  width:100%;
-  margin:1px 0 2px;
+  grid-column:1/-1;display:flex;gap:8px;width:100%;margin:1px 0 2px;
 }
 .cashflow-quick-actions button{
-  width:100%;
-  min-height:44px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  padding:8px 14px;
-  border:0;
-  border-radius:11px;
-  background:var(--accent);
-  color:#fff!important;
-  font-size:14px;
-  font-weight:600;
-  box-shadow:none;
-  transition:filter var(--motion-ui) ease,transform var(--motion-ui) ease;
+  flex:1;width:50%;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
+  gap:7px;padding:8px 10px;border:0;border-radius:11px;font-size:13px;font-weight:600;
+  box-shadow:none;transition:filter var(--motion-ui) ease,transform var(--motion-ui) ease;
 }
 .cashflow-quick-actions button:active{transform:scale(.985);filter:brightness(.94)}
+.cashflow-add-transaction{background:var(--accent);color:#fff!important}
+.cashflow-manage-categories{background:var(--panel2);color:var(--text)!important;border:1px solid var(--border)!important}
 .cashflow-quick-actions button svg{
-  width:18px;height:18px;display:block;flex:0 0 18px;
-  fill:none;stroke:currentColor;stroke-width:2;
+  width:18px;height:18px;display:block;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:2;
   stroke-linecap:round;stroke-linejoin:round;
 }
 
@@ -1071,7 +1057,7 @@ button:focus-visible,a:focus-visible{
     <div class="cashflow-scope-row"><span class="small">Financial space</span><div class="cashflow-scope"><button type="button" id="cfPersonalScope" class="active" onclick="setCashFlowScope('personal')">Personal</button><button type="button" id="cfBusinessScope" onclick="setCashFlowScope('business')">Business</button></div></div>
     <div class="cashflow-summary-grid">
       <div class="cashflow-summary-card cashflow-balance"><span>Total balance</span><strong id="cfTotalBalance">RM 0.00</strong><small id="cfAccountCount">0 accounts</small></div>
-      <div class="cashflow-quick-actions"><button type="button" class="cashflow-add-transaction" onclick="openCashFlowTransactionForm(null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add transaction</button></div>
+      <div class="cashflow-quick-actions"><button type="button" class="cashflow-add-transaction" onclick="openCashFlowTransactionForm(null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add transaction</button><button type="button" class="cashflow-manage-categories" onclick="cfManageCategories('expense')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Manage categories</button></div>
       <div class="cashflow-summary-card"><span>Income this month</span><strong class="cf-positive" id="cfMonthIncome">RM 0.00</strong><small id="cfIncomeCount">0 transactions</small></div>
       <div class="cashflow-summary-card"><span>Expenses this month</span><strong class="cf-negative" id="cfMonthExpense">RM 0.00</strong><small id="cfExpenseCount">0 transactions</small></div>
       <div class="cashflow-summary-card"><span>Net cash flow</span><strong id="cfNetFlow">RM 0.00</strong><small>This month</small></div>
@@ -1493,10 +1479,10 @@ function openCashFlowTransactionForm(id,presetType){
  const space=cfSpace(),old=(space.transactions||[]).find(t=>t.id===id),accounts=space.accounts||[],type=old?.type||presetType||"expense";cfEditingId=id||null;
  const accountOptions=accounts.map(a=>'<option '+(old?.account===a.name?"selected":"")+'>'+cfEscape(a.name)+'</option>').join("");
  const actions=old?'<div class="cashflow-form-actions"><button type="submit" class="save-button">Save</button><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="button" class="danger" onclick="deleteCashFlowTransaction(\\''+id+'\\')">Delete</button></div>':'<div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div>';
- cfShowModal(old?"Edit transaction":"Add transaction",'<form onsubmit="saveCashFlowTransaction(event)"><div class="cashflow-form-grid"><div class="field"><label>Type</label><select id="cfFormType" onchange="cfUpdateCategoryOptions()"><option value="expense" '+(type==="expense"?"selected":"")+'>Expense</option><option value="income" '+(type==="income"?"selected":"")+'>Income</option></select></div><div class="field"><label>Amount (RM)</label><input id="cfFormAmount" type="number" min="0.01" step="0.01" required value="'+(old?.amount||"")+'" placeholder="0.00"></div><div class="field full-width"><label>Description</label><input id="cfFormTitle" required maxlength="80" value="'+cfEscape(old?.title||"")+'" placeholder="e.g. Monthly salary"></div><div class="field"><div class="cf-category-field-heading"><label for="cfFormCategory">Category</label><button type="button" class="cf-manage-link" onclick="cfManageCategories(document.getElementById(\\'cfFormType\\').value)">Manage categories</button></div><select id="cfFormCategory" onchange="cfHandleCategoryChange()"></select></div><div class="field"><label>Account</label><select id="cfFormAccount">'+accountOptions+'</select></div><div class="field"><label>Date</label><input id="cfFormDate" type="date" required value="'+(old?.date||cfToday())+'"></div><div class="field"><label>Repeat</label><select id="cfFormRecurring"><option value="no">One-time</option><option value="yes" '+(old?.recurring?"selected":"")+'>Recurring reminder</option></select></div><div class="field full-width"><label>Notes (optional)</label><input id="cfFormNote" maxlength="200" value="'+cfEscape(old?.note||"")+'" placeholder="Additional details"></div></div>'+actions+'</form>');
+ cfShowModal(old?"Edit transaction":"Add transaction",'<form onsubmit="saveCashFlowTransaction(event)"><div class="cashflow-form-grid"><div class="field"><label>Type</label><select id="cfFormType" onchange="cfUpdateCategoryOptions()"><option value="expense" '+(type==="expense"?"selected":"")+'>Expense</option><option value="income" '+(type==="income"?"selected":"")+'>Income</option></select></div><div class="field"><label>Amount (RM)</label><input id="cfFormAmount" type="number" min="0.01" step="0.01" required value="'+(old?.amount||"")+'" placeholder="0.00"></div><div class="field full-width"><label>Description</label><input id="cfFormTitle" required maxlength="80" value="'+cfEscape(old?.title||"")+'" placeholder="e.g. Monthly salary"></div><div class="field"><label for="cfFormCategory">Category</label><select id="cfFormCategory"></select></div><div class="field"><label>Account</label><select id="cfFormAccount">'+accountOptions+'</select></div><div class="field"><label>Date</label><input id="cfFormDate" type="date" required value="'+(old?.date||cfToday())+'"></div><div class="field"><label>Repeat</label><select id="cfFormRecurring"><option value="no">One-time</option><option value="yes" '+(old?.recurring?"selected":"")+'>Recurring reminder</option></select></div><div class="field full-width"><label>Notes (optional)</label><input id="cfFormNote" maxlength="200" value="'+cfEscape(old?.note||"")+'" placeholder="Additional details"></div></div>'+actions+'</form>');
  cfRenderCategorySelect(type,old?old.category:undefined);
 }
-function cfRenderCategorySelect(type,selected){const select=document.getElementById("cfFormCategory");if(!select)return;const cats=cfGetCategories(type);select.innerHTML='<option value="">Uncategorized</option>'+cats.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c)+'</option>').join("")+'<option value="__add_category__">＋ Add category</option>';select.value=selected===null||selected===""?"":cats.includes(selected)?selected:(cats[0]||"");select.dataset.lastCategory=select.value;if(select._lifeSelectButton)lifeSelectSync(select)}
+function cfRenderCategorySelect(type,selected){const select=document.getElementById("cfFormCategory");if(!select)return;const cats=cfGetCategories(type);select.innerHTML='<option value="">Uncategorized</option>'+cats.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c)+'</option>').join("");select.value=selected===null||selected===""?"":cats.includes(selected)?selected:(cats[0]||"");select.dataset.lastCategory=select.value;if(select._lifeSelectButton)lifeSelectSync(select)}
 function cfUpdateCategoryOptions(){const type=document.getElementById("cfFormType").value,select=document.getElementById("cfFormCategory"),previous=select.dataset.lastCategory||select.value;cfRenderCategorySelect(type,cfGetCategories(type).includes(previous)?previous:null)}
 async function cfHandleCategoryChange(){const select=document.getElementById("cfFormCategory");if(!select)return;if(select.value!=="__add_category__"){select.dataset.lastCategory=select.value;return}await cfAddCategory(document.getElementById("cfFormType").value,select.dataset.lastCategory||"")}
 async function cfAddCategory(type,returnTo=""){const values=await lifeAskForm("Add category",[{label:"Category name",required:true,placeholder:"Enter category name"}],"Add category");if(!values){cfRenderCategorySelect(type,returnTo);return}const name=values[0].trim(),space=cfSpace();if(!name){lifeToast("Please enter a category name.");cfRenderCategorySelect(type,returnTo);return}if(cfGetCategories(type,space).some(x=>x.toLowerCase()===name.toLowerCase())){lifeToast("This category already exists.");cfRenderCategorySelect(type,returnTo);return}space.categories[type].push(name);const data=cfLoad();data[cfScope]=space;if(cfSave(data)){cfRenderCategorySelect(type,name);lifeToast("Category added.")}else cfRenderCategorySelect(type,returnTo)}
