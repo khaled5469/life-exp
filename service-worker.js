@@ -1,4 +1,4 @@
-const CACHE_NAME = "life-exp-v14";
+const CACHE_NAME = "life-exp-v15";
 
 const FILES_TO_CACHE = [
   "./",
@@ -8,6 +8,7 @@ const FILES_TO_CACHE = [
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/receipt.js",
+  "./assets/exercises.js",
   "./assets/ocr/tesseract.min.js",
   "./assets/ocr/worker.min.js",
   "./assets/ocr/tesseract-core-lstm.js",

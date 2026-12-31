@@ -13,7 +13,7 @@ WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/assets/assets/icons" "$WORK/res/drawable-nodpi" "$WORK/classes" "$WORK/dex"
 cp "$ROOT/index.html" "$ROOT/manifest.json" "$ROOT/service-worker.js" "$WORK/assets/"
 cp "$ROOT"/assets/icons/icon-{192,512}.png "$ROOT/assets/icons/icon.svg" "$WORK/assets/assets/icons/"
-cp "$ROOT/assets/receipt.js" "$WORK/assets/assets/"
+cp "$ROOT/assets/receipt.js" "$ROOT/assets/exercises.js" "$WORK/assets/assets/"
 cp -R "$ROOT/assets/ocr" "$WORK/assets/assets/"
 cp "$ROOT/assets/icons/icon-192.png" "$WORK/res/drawable-nodpi/life_exp_icon.png"
 BUILD="$(grep -oE 'Build Number · A[0-9]+' "$ROOT/index.html" | head -1 | awk '{print $NF}')"
