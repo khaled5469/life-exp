@@ -1295,10 +1295,8 @@ body{
 }
 
 /* Align the Cash Flow back button and title closer to the left edge. */
-#cashFlowScreen .cashflow-header,#cashFlowHistoryScreen .cashflow-header{margin-left:-12px}
-
-/* Keep standalone back buttons aligned with the Cash Flow header. */
-.screen .container>.back-button{margin-left:-12px}
+/* Standard back-button header layout for every existing and future screen. */
+.screen .container>.cashflow-header{margin-left:-12px}
 </style>
 </head>
 
@@ -1571,8 +1569,10 @@ body{
 
 <section id="cashFlowAccountManagerScreen" class="screen">
   <div class="container cashflow-container">
-    <button type="button" class="back-button cashflow-back-icon" onclick="closeCashFlowAccountManager()" aria-label="Back to Accounts"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="section-heading"><div><p class="small" style="margin-bottom:5px">CASH FLOW</p><h1 style="margin:0">Account Manager</h1></div></div>
+    <div class="cashflow-header">
+      <button type="button" class="back-button cashflow-back-icon" onclick="closeCashFlowAccountManager()" aria-label="Back to Accounts"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div><p class="small" style="margin-bottom:5px">CASH FLOW</p><h1 style="margin:0">Account Manager</h1></div>
+    </div>
     <div id="cfAccountManagerDetails"></div>
   </div>
 </section>
@@ -1617,9 +1617,11 @@ body{
 <!-- ADD DASHBOARD CARD -->
 <section id="addCardScreen" class="screen">
 <div class="container" style="max-width:500px">
-  <button type="button" class="back-button" onclick="cancelAddCard()" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div class="cashflow-header">
+    <button type="button" class="back-button cashflow-back-icon" onclick="cancelAddCard()" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h1 style="margin:0">Add Dashboard Card</h1>
+  </div>
   <div class="panel">
-    <h1>Add Dashboard Card</h1>
     <div class="field"><label>Card icon (emoji)</label><input id="cardIcon" placeholder="📚"></div>
     <div class="field"><label>Card title</label><input id="cardTitle" placeholder="Example: Learning"></div>
     <div class="field"><label>Description</label><textarea id="cardDescription" placeholder="What will you track?"></textarea></div>
@@ -1631,10 +1633,12 @@ body{
 <!-- DASHBOARD CARD DETAIL -->
 <section id="dashboardCardDetailScreen" class="screen">
 <div class="container" style="max-width:600px">
-  <button type="button" class="back-button" onclick="returnFromCardDetail()" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div class="cashflow-header">
+    <button type="button" class="back-button cashflow-back-icon" onclick="returnFromCardDetail()" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h1 id="dashboardDetailTitle" style="margin:0"></h1>
+  </div>
   <div class="panel dashboard-detail-panel">
     <div id="dashboardDetailIcon" class="dashboard-detail-icon"></div>
-    <h1 id="dashboardDetailTitle"></h1>
     <p id="dashboardDetailDescription"></p>
   </div>
 </div>
