@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCallback;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
@@ -40,8 +41,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Opt-in, foreground-only BLE discovery and optional explicit capability read.
- * No health data, notifications, configuration, pairing changes or firmware operations.
+ * Opt-in, foreground-only discovery, capability read and explicit step history probe.
+ * Only the documented legacy query and temporary GATT notification subscription are written.
+ * No watch configuration, pairing changes, firmware operations or health record saves.
  * No addresses or diagnostic results are persisted or sent anywhere.
  */
 public final class WearableDiagnosticsActivity extends Activity {
@@ -75,9 +77,15 @@ public final class WearableDiagnosticsActivity extends Activity {
     private CheckBox showOther;
     private TextView status, report;
     private LinearLayout results;
-    private Button scanButton, stopButton, copyButton, capabilityButton;
+    private Button scanButton, stopButton, copyButton, capabilityButton, stepButton;
     private Candidate selectedCandidate;
-    private boolean capabilityMode;
+    private boolean capabilityMode,stepMode,legacyVerified;
+    private int stepPhase;
+    private LegacyStepProbe stepProbe;
+    private String discoveryReport="";
+    private static final UUID UTE_WRITE=UUID.fromString("000033f1-0000-1000-8000-00805f9b34fb");
+    private static final UUID UTE_NOTIFY=UUID.fromString("000033f2-0000-1000-8000-00805f9b34fb");
+    private static final UUID CCCD=UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final UUID UTE_SERVICE = UUID.fromString("000055ff-0000-1000-8000-00805f9b34fb");
     private static final UUID UTE_BULK_SERVICE = UUID.fromString("000056ff-0000-1000-8000-00805f9b34fb");
     private static final UUID UTE_BULK_FEATURES = UUID.fromString("000034f1-0000-1000-8000-00805f9b34fb");
@@ -100,8 +108,8 @@ public final class WearableDiagnosticsActivity extends Activity {
         scroll.addView(root);
         Button back = button("‹ Back to LIFE EXP");back.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){finish();}});root.addView(back);
         TextView title = label("Wearable lab",26,FG);root.addView(title);
-        root.addView(label("EXPERIMENTAL · READ-ONLY",12,MUTED));
-        root.addView(label("Identify Bluetooth services exposed by your own watch. An optional UTE capability check reads only hardware feature flags. This does not sync health data, change settings, update firmware, or remove the Aolon app. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
+        root.addView(label("EXPERIMENTAL · USER-INITIATED",12,MUTED));
+        root.addView(label("Identify Bluetooth services exposed by your own watch. An optional UTE capability check reads only hardware feature flags. A separate opt-in step query previews received step history without saving it. No watch settings, firmware or pairing changes. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
         showOther = new CheckBox(this);showOther.setText("Show other named nearby devices");showOther.setTextColor(FG);showOther.setChecked(false);root.addView(showOther);
         scanButton = button("Find Aolon / GT6 watch"); scanButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){requestAndScan();}});root.addView(scanButton);
         stopButton = button("Stop check");stopButton.setEnabled(false);stopButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){cancelCheck("Check stopped.");}});root.addView(stopButton);
@@ -109,6 +117,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         results = new LinearLayout(this);results.setOrientation(LinearLayout.VERTICAL);root.addView(results);
         report = label("",13,FG);report.setTextIsSelectable(true);root.addView(report);
         capabilityButton=button("Read UTE capabilities");capabilityButton.setEnabled(false);capabilityButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmCapabilityRead();}});root.addView(capabilityButton);
+        stepButton=button("Test legacy step reading");stepButton.setEnabled(false);stepButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmStepProbe();}});root.addView(stepButton);
         copyButton = button("Copy service report");copyButton.setEnabled(false);copyButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){copyReport();}});root.addView(copyButton);
         setContentView(scroll);
     }
@@ -118,7 +127,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextColor(FG);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PANEL));b.setMinHeight(dp(48));return b;}
     @Override protected void onStart(){super.onStart();foreground=true;}
-    @Override protected void onStop(){foreground=false;cancelCheck("Check stopped when leaving the screen.");candidates.clear();results.removeAllViews();selectedCandidate=null;capabilityButton.setEnabled(false);super.onStop();}
+    @Override protected void onStop(){foreground=false;cancelCheck("Check stopped when leaving the screen.");candidates.clear();results.removeAllViews();selectedCandidate=null;legacyVerified=false;capabilityButton.setEnabled(false);stepButton.setEnabled(false);super.onStop();}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);stopScan();closeGatt();super.onDestroy();}
     private boolean has(String permission){return checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED;}
     private boolean hasNearby(){
@@ -176,7 +185,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     };
     private void startScan(){
         if(!foreground||!hasNearby())return;
-        cancelCheck("Preparing scan…");candidates.clear();results.removeAllViews();report.setText("");reportText="";copyButton.setEnabled(false);capabilityButton.setEnabled(false);selectedCandidate=null;
+        cancelCheck("Preparing scan…");candidates.clear();results.removeAllViews();report.setText("");reportText="";copyButton.setEnabled(false);capabilityButton.setEnabled(false);stepButton.setEnabled(false);legacyVerified=false;selectedCandidate=null;discoveryReport="";
         try{
             if(!adapter.isEnabled()){status.setText("Turn Bluetooth on in Android settings, then retry.");return;}
             // Already-connected BLE devices and paired watch names can be listed
@@ -203,7 +212,7 @@ public final class WearableDiagnosticsActivity extends Activity {
             .setMessage("This opens a short Bluetooth service discovery connection and lists service/characteristic UUIDs and capabilities. No characteristic data is read or changed. Cancel any unexpected pairing prompt. This does not replace the Aolon app yet.")
             .setNegativeButton("Cancel",null).setPositiveButton("Inspect services",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){connect(c,false);}}).show();
     }
-    private final Runnable connectionTimeout=new Runnable(){@Override public void run(){if(activeGatt!=null){recordOutcome(selectedName,"failed");closeGatt();status.setText("Watch did not respond to service discovery. No settings were changed.");scanButton.setEnabled(true);stopButton.setEnabled(false);}}};
+    private final Runnable connectionTimeout=new Runnable(){@Override public void run(){if(activeGatt!=null){if(stepMode&&stepProbe!=null)finishStepProbe("Timed out; results may be incomplete.");else failed("Watch did not respond in time. No watch settings changed.");}}};
     private void confirmCapabilityRead(){
         final Candidate candidate=selectedCandidate;
         if(candidate==null||!capabilityButton.isEnabled())return;
@@ -212,16 +221,24 @@ public final class WearableDiagnosticsActivity extends Activity {
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Read capabilities",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){connect(candidate,true);}}).show();
     }
-    private void connect(Candidate c,boolean readCapabilities){
-        if(!foreground||!hasNearby())return;
-        closeGatt();selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);
-        if(!readCapabilities){reportText="";report.setText("");copyButton.setEnabled(false);selectedCandidate=c;}
-        status.setText((readCapabilities?"Checking UTE hardware capabilities on ":"Discovering services on ")+c.name+"…");scanButton.setEnabled(false);stopButton.setEnabled(true);
+    private void confirmStepProbe(){
+        final Candidate candidate=selectedCandidate;
+        if(candidate==null||!legacyVerified||!stepButton.isEnabled())return;
+        new AlertDialog.Builder(this).setTitle("Test reading steps from "+candidate.name+"?")
+            .setMessage("This experiment rechecks the hardware flag, enables a temporary Bluetooth response subscription and sends one documented request for stored hourly steps. It will display a provisional report only; no health records are saved or uploaded. Keep your Aolon app installed. Cancel any unexpected pairing prompt.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Read steps",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){connect(candidate,true,true);}}).show();
+    }
+    private void connect(Candidate c,boolean readCapabilities){connect(c,readCapabilities,false);}
+    private void connect(Candidate c,boolean readCapabilities,boolean readSteps){
+        if(!foreground||!hasNearby()||(readSteps&&(!legacyVerified||c!=selectedCandidate)))return;
+        closeGatt();stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
+        if(!readCapabilities){legacyVerified=false;discoveryReport="";reportText="";report.setText("");copyButton.setEnabled(false);selectedCandidate=c;}
+        status.setText((readSteps?"Rechecking legacy step capability on ":readCapabilities?"Checking UTE hardware capabilities on ":"Discovering services on ")+c.name+"…");scanButton.setEnabled(false);stopButton.setEnabled(true);
         try{
             activeGatt=c.device.connectGatt(this,false,gattCallback,BluetoothDevice.TRANSPORT_LE);
             if(activeGatt==null)throw new IllegalStateException("No connection");
             handler.postDelayed(connectionTimeout,CONNECTION_MS);
-        }catch(SecurityException|IllegalStateException e){recordOutcome(selectedName,"failed");closeGatt();status.setText("Unable to open a service discovery connection.");scanButton.setEnabled(true);stopButton.setEnabled(false);}
+        }catch(SecurityException|IllegalStateException e){failed("Unable to open a service discovery connection.");}
     }
     private final BluetoothGattCallback gattCallback=new BluetoothGattCallback(){
         @Override public void onConnectionStateChange(final BluetoothGatt gatt,final int result,final int newState){
@@ -262,7 +279,7 @@ public final class WearableDiagnosticsActivity extends Activity {
                     out.append("\nUTE service: ").append(ute==null?"not detected":"detected");
                     out.append("\nRead-capable UTE bulk feature characteristic: ").append(canRead?"yes":"no");
                     out.append("\nDiscovery only. No data values were requested, no settings changed. No device address included.");
-                    reportText=out.toString();report.setText(reportText);copyButton.setEnabled(true);
+                    discoveryReport=out.toString();reportText=discoveryReport;report.setText(reportText);copyButton.setEnabled(true);
                     recordOutcome(selectedName,canRead?"ute-ready":"inspected");closeGatt();capabilityButton.setEnabled(canRead);status.setText("Disconnected · Service discovery complete. Copy the report or read the optional UTE capability bitmap if available.");
                     scanButton.setEnabled(true);stopButton.setEnabled(false);
                 }catch(SecurityException e){failed("Bluetooth permission was lost.");}
@@ -278,6 +295,28 @@ public final class WearableDiagnosticsActivity extends Activity {
             final byte[] copy=value==null?null:value.clone();
             handler.post(new Runnable(){@Override public void run(){handleCapability(gatt,characteristic,copy,statusCode);}});
         }
+        @Override public void onDescriptorWrite(final BluetoothGatt gatt,final BluetoothGattDescriptor descriptor,final int result){
+            handler.post(new Runnable(){@Override public void run(){
+                if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=1||!CCCD.equals(descriptor.getUuid())||!UTE_NOTIFY.equals(descriptor.getCharacteristic().getUuid()))return;
+                if(result!=BluetoothGatt.GATT_SUCCESS){failed("Step response subscription failed ("+result+").");return;}
+                sendStepRequest(gatt);
+            }});
+        }
+        @Override public void onCharacteristicWrite(final BluetoothGatt gatt,final BluetoothGattCharacteristic characteristic,final int result){
+            handler.post(new Runnable(){@Override public void run(){
+                if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=2||!UTE_WRITE.equals(characteristic.getUuid()))return;
+                if(result!=BluetoothGatt.GATT_SUCCESS)finishStepProbe("Step request write failed ("+result+").");
+            }});
+        }
+        @Override public void onCharacteristicChanged(final BluetoothGatt gatt,final BluetoothGattCharacteristic characteristic,final byte[] value){
+            final byte[] copy=value==null?null:value.clone();
+            handler.post(new Runnable(){@Override public void run(){handleStepFrame(gatt,characteristic,copy);}});
+        }
+        @Override public void onCharacteristicChanged(final BluetoothGatt gatt,final BluetoothGattCharacteristic characteristic){
+            if(Build.VERSION.SDK_INT>=33)return;
+            final byte[] value=characteristic.getValue(),copy=value==null?null:value.clone();
+            handler.post(new Runnable(){@Override public void run(){handleStepFrame(gatt,characteristic,copy);}});
+        }
     };
     private void handleCapability(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,byte[] value,int result){
         if(!foreground||gatt!=activeGatt||!capabilityMode||!UTE_BULK_FEATURES.equals(characteristic.getUuid()))return;
@@ -288,11 +327,62 @@ public final class WearableDiagnosticsActivity extends Activity {
         // bytes contain function list 8; bit 0x20 chooses the alternate bulk step sync.
         int list8=((value[17]&255)<<16)|((value[18]&255)<<8)|(value[19]&255);
         boolean bulkStep=(list8&0x20)!=0;
-        reportText+="\n\nUTE capability read (20 bytes): verified\nFunction-list 8 flag 0x20: "+(bulkStep?"set (bulk step method)":"clear (legacy step method)")+
-            "\nNo health history requested; no write operation performed. Actual step sync remains untested.";
+        if(stepMode){
+            if(bulkStep){legacyVerified=false;failed("This watch reports a different step method. No step request sent.");return;}
+            capabilityMode=false;subscribeForStepReply(gatt);return;
+        }
+        legacyVerified=!bulkStep;
+        reportText=discoveryReport+"\n\nUTE capability read (20 bytes): verified\nFunction-list 8 flag 0x20: "+(bulkStep?"set (bulk step method)":"clear (legacy step method)")+
+            "\nCapability check only: no health history requested and no write operation performed.";
         report.setText(reportText);copyButton.setEnabled(true);
         recordOutcome(selectedName,"capabilities");closeGatt();capabilityMode=false;status.setText("Disconnected · Capability check complete. Copy this report for the next step.");
-        scanButton.setEnabled(true);stopButton.setEnabled(false);capabilityButton.setEnabled(selectedCandidate!=null);
+        scanButton.setEnabled(true);stopButton.setEnabled(false);capabilityButton.setEnabled(selectedCandidate!=null);stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);
+    }
+    private void subscribeForStepReply(BluetoothGatt gatt){
+        if(!stepMode||!legacyVerified||gatt!=activeGatt||stepPhase!=0)return;
+        try{
+            BluetoothGattService svc=gatt.getService(UTE_SERVICE);
+            BluetoothGattCharacteristic write=svc==null?null:svc.getCharacteristic(UTE_WRITE),notify=svc==null?null:svc.getCharacteristic(UTE_NOTIFY);
+            BluetoothGattDescriptor cccd=notify==null?null:notify.getDescriptor(CCCD);
+            if(write==null||(write.getProperties()&BluetoothGattCharacteristic.PROPERTY_WRITE)==0||notify==null||(notify.getProperties()&BluetoothGattCharacteristic.PROPERTY_NOTIFY)==0||cccd==null){failed("Expected legacy response characteristics or descriptor unavailable. No step request sent.");return;}
+            stepPhase=1;
+            if(!gatt.setCharacteristicNotification(notify,true)){failed("Could not enable step response subscription.");return;}
+            boolean started;
+            if(Build.VERSION.SDK_INT>=33)started=gatt.writeDescriptor(cccd,BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)==BluetoothGatt.GATT_SUCCESS;
+            else {cccd.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);started=gatt.writeDescriptor(cccd);}
+            if(!started)failed("Could not start step response subscription.");
+        }catch(SecurityException|IllegalStateException e){failed("Bluetooth permission or connection lost.");}
+    }
+    private void sendStepRequest(BluetoothGatt gatt){
+        if(!stepMode||!legacyVerified||stepPhase!=1||gatt!=activeGatt)return;
+        try{
+            BluetoothGattService svc=gatt.getService(UTE_SERVICE);
+            BluetoothGattCharacteristic write=svc==null?null:svc.getCharacteristic(UTE_WRITE);
+            if(write==null){failed("Legacy step request characteristic missing.");return;}
+            byte[] request=LegacyStepProbe.request();stepProbe=new LegacyStepProbe(java.time.LocalDate.now());stepPhase=2;
+            boolean started;
+            if(Build.VERSION.SDK_INT>=33)started=gatt.writeCharacteristic(write,request,BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)==BluetoothGatt.GATT_SUCCESS;
+            else{write.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);write.setValue(request);started=gatt.writeCharacteristic(write);}
+            if(!started){finishStepProbe("Step request could not start.");return;}
+            status.setText("Waiting for hourly step records…");
+            handler.removeCallbacks(connectionTimeout);handler.postDelayed(connectionTimeout,25000L);
+        }catch(SecurityException|IllegalStateException e){failed("Bluetooth permission or connection lost.");}
+    }
+    private final Runnable stepQuietTimeout=new Runnable(){@Override public void run(){if(stepMode&&stepProbe!=null)finishStepProbe("Received short B2 response; completeness not verified.");}};
+    private void handleStepFrame(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,byte[] value){
+        if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=2||stepProbe==null||!UTE_NOTIFY.equals(characteristic.getUuid()))return;
+        boolean shortReply=stepProbe.accept(value);
+        if(shortReply){handler.removeCallbacks(stepQuietTimeout);handler.postDelayed(stepQuietTimeout,2000L);return;}
+        if(value!=null&&value.length>=8&&(value[0]&255)==0xB2)handler.removeCallbacks(stepQuietTimeout);
+        status.setText("Received "+stepProbe.count()+" unique hourly step records. Waiting for more…");
+    }
+    private void finishStepProbe(String reason){
+        LegacyStepProbe result=stepProbe;
+        reportText=reportText.split("\\n\\nLegacy step query",2)[0]+"\n\n"+(result==null?"Legacy step query · no results":result.summary())+"\nResult: "+reason;
+        report.setText(reportText);copyButton.setEnabled(true);
+        recordOutcome(selectedName,result!=null&&result.count()>0?"steps-preview":"steps-empty");
+        closeGatt();capabilityMode=false;status.setText("Disconnected · "+reason);scanButton.setEnabled(true);stopButton.setEnabled(false);
+        capabilityButton.setEnabled(selectedCandidate!=null);stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);
     }
     private static String standardLabel(String uuid){
         if(uuid.startsWith("0000180f-"))return " (Battery)";
@@ -312,13 +402,13 @@ public final class WearableDiagnosticsActivity extends Activity {
         if((flags&BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)!=0)names.add("write-no-response-capable");
         return android.text.TextUtils.join(", ",names);
     }
-    private void failed(String text){recordOutcome(selectedName,"failed");closeGatt();capabilityMode=false;status.setText(text);scanButton.setEnabled(true);stopButton.setEnabled(false);}
+    private void failed(String text){if(stepMode&&stepProbe!=null){finishStepProbe(text);return;}recordOutcome(selectedName,"failed");closeGatt();capabilityMode=false;status.setText(text);scanButton.setEnabled(true);stopButton.setEnabled(false);if(capabilityButton!=null)capabilityButton.setEnabled(selectedCandidate!=null&&legacyVerified);if(stepButton!=null)stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);}
     private void closeGatt(){
-        handler.removeCallbacks(connectionTimeout);
-        BluetoothGatt old=activeGatt;activeGatt=null;recordLink("disconnected");
+        handler.removeCallbacks(connectionTimeout);handler.removeCallbacks(stepQuietTimeout);
+        BluetoothGatt old=activeGatt;activeGatt=null;recordLink("disconnected");stepMode=false;stepPhase=0;stepProbe=null;
         if(old!=null){try{old.disconnect();}catch(SecurityException ignored){}try{old.close();}catch(SecurityException ignored){}}
     }
-    private void cancelCheck(String text){stopScan();if(activeGatt!=null)recordOutcome(selectedName,"cancelled");closeGatt();if(status!=null)status.setText(text);if(scanButton!=null)scanButton.setEnabled(true);if(stopButton!=null)stopButton.setEnabled(false);}
+    private void cancelCheck(String text){stopScan();if(activeGatt!=null)recordOutcome(selectedName,"cancelled");closeGatt();if(status!=null)status.setText(text);if(scanButton!=null)scanButton.setEnabled(true);if(stopButton!=null)stopButton.setEnabled(false);if(stepButton!=null)stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);}
     private void copyReport(){
         if(reportText.isEmpty())return;
         ClipboardManager clipboard=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);

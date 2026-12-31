@@ -8,12 +8,20 @@ test("wearable lab is opt-in non-exported and Bluetooth LE optional",()=>{
  assert.match(manifest,/BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/);
  assert.match(page,/onclick="openLifeWearableLab\(\)"/);
 });
-test("diagnostic does service discovery but does not send writes or change pairing",()=>{
+test("diagnostic discovery does not send writes or change pairing; step query is separately gated",()=>{
  assert.match(activity,/\.discoverServices\(/);
- for(const prohibited of ["writeCharacteristic","writeDescriptor","setCharacteristicNotification","createBond","removeBond","readDescriptor"])assert.ok(!activity.includes("."+prohibited+"("));
+ for(const prohibited of ["createBond","removeBond","readDescriptor"])assert.ok(!activity.includes("."+prohibited+"("));
  assert.match(activity,/onStop\(\).*cancelCheck/);
  assert.match(activity,/getAddress\(\); \/\/ in-memory deduplication only/);
  assert.ok(!activity.includes("HttpURLConnection"));
+ assert.match(activity,/if\(!stepMode\|\|!legacyVerified\|\|stepPhase!=1\|\|gatt!=activeGatt\)return/);
+ assert.match(activity,/connect\(candidate,true,true\)/);
+ assert.match(activity,/if\(bulkStep\)\{legacyVerified=false;failed/);
+ assert.match(activity,/LegacyStepProbe\.request\(\)/);
+ assert.equal((activity.match(/\.writeCharacteristic\(/g)||[]).length,2);
+ assert.equal((activity.match(/\.writeDescriptor\(/g)||[]).length,2);
+ assert.equal((activity.match(/\.setCharacteristicNotification\(/g)||[]).length,1);
+ assert.match(activity,/handler\.removeCallbacks\(stepQuietTimeout\)/);
 });
 
 test("only explicit capability read is allowed on matching UTE characteristic",()=>{
