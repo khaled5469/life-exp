@@ -1549,13 +1549,12 @@ function cfShowTrendPoint(index){
   "<div>Expenses: <span class='cf-negative'>"+cfMoney(b.expense)+"</span></div>"+
   "<div>Net cash flow: <strong class='"+(b.net>=0?"cf-positive":"cf-negative")+"'>"+cfMoney(b.net)+"</strong></div>";
 }
-const cfSelectedSeries=new Set();
+let cfSelectedSeries=null;
 function toggleCashFlowSeries(key){
  if(!["income","expense","net"].includes(key))return;
- if(cfSelectedSeries.has(key))cfSelectedSeries.delete(key);
- else cfSelectedSeries.add(key);
+ cfSelectedSeries=cfSelectedSeries===key?null:key;
  document.querySelectorAll(".cashflow-chart-legend button").forEach(button=>{
-  const selected=cfSelectedSeries.has(button.dataset.series);
+  const selected=cfSelectedSeries===button.dataset.series;
   button.classList.toggle("selected",selected);
   button.setAttribute("aria-pressed",String(selected));
  });
@@ -1591,9 +1590,13 @@ function cfRenderTrendChart(buckets){
   const index=labelCount===1?0:Math.round(i*(buckets.length-1)/(labelCount-1));
   svg+='<text x="'+x(index)+'" y="'+(height-10)+'" text-anchor="middle" font-size="10" fill="currentColor" opacity=".65">'+cfEscape(buckets[index].label)+'</text>';
  }
- series.forEach(s=>{
+ const orderedSeries=cfSelectedSeries
+  ?series.filter(s=>s.key!==cfSelectedSeries)
+    .concat(series.filter(s=>s.key===cfSelectedSeries))
+  :series;
+ orderedSeries.forEach(s=>{
   const path=buckets.map((b,i)=>(i===0?"M":"L")+x(i)+" "+y(b[s.key])).join(" ");
-  const strokeWidth=cfSelectedSeries.has(s.key)?2.8:1.8;
+  const strokeWidth=cfSelectedSeries===s.key?2.8:1.8;
   svg+='<path d="'+path+'" fill="none" stroke="'+s.color+'" stroke-width="'+strokeWidth+'" stroke-linecap="round" stroke-linejoin="round"/>';
  });
  buckets.forEach((b,i)=>{
