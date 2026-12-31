@@ -492,6 +492,7 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .debt-summary-card{display:flex;flex-direction:column;gap:8px;padding:20px;margin:0 0 13px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(135deg,var(--panel),var(--panel2))}
 .debt-summary-card span,.debt-summary-card small{font-size:12px;color:var(--muted)}
 .debt-summary-card strong{font-size:clamp(27px,7vw,36px);font-weight:750;overflow-wrap:anywhere}
+.debt-overdue-summary{border-color:color-mix(in srgb,#e05252 38%,var(--border))}.debt-overdue-summary strong,.debt-overdue-label{color:#e05252}.debt-overdue-label{font-weight:750}
 .debt-item{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--border);border-radius:14px;min-width:0}
 .debt-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .debt-item-title{font-size:15px;font-weight:700;overflow-wrap:anywhere}
@@ -1535,6 +1536,7 @@ body{
       </button>
     </div></div>
     <div class="debt-summary-card"><span>Total outstanding debt</span><strong id="debtTotalOutstanding">RM 0.00</strong><small id="debtCount">0 active debts</small></div>
+    <div class="debt-summary-card debt-overdue-summary"><span>Overdue</span><strong id="debtTotalOverdue">RM 0.00</strong><small id="debtOverdueCount">0 overdue debts</small></div>
     <div class="cashflow-panel">
       <div class="section-heading"><h2>Your debts</h2><button type="button" class="primary" onclick="openDebtForm()">＋ Add debt</button></div>
       <p class="small">Keep track of loans, credit cards and money you owe.</p>
@@ -1798,7 +1800,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026182</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202631122026183</div>
   </div>
 </div>
 </section>
@@ -2097,14 +2099,17 @@ let debtEditingId=null;
 function openDebtScreen(){showScreen("debtScreen");setDebtScope(cfScope)}
 function setDebtScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;const personal=scope==="personal";const personalButton=document.getElementById("debtPersonalScope"),businessButton=document.getElementById("debtBusinessScope");personalButton.classList.toggle("active",personal);businessButton.classList.toggle("active",!personal);personalButton.setAttribute("aria-pressed",String(personal));businessButton.setAttribute("aria-pressed",String(!personal));renderDebts()}
 function renderDebts(){
- const debts=cfSpace().debts||[],active=debts.filter(d=>Number(d.outstanding)>0),total=active.reduce((sum,d)=>sum+Number(d.outstanding||0),0);
+ const debts=cfSpace().debts||[],active=debts.filter(d=>Number(d.outstanding)>0),total=active.reduce((sum,d)=>sum+Number(d.outstanding||0),0),today=cfToday(),overdue=active.filter(d=>d.dueDate&&d.dueDate<today),overdueTotal=overdue.reduce((sum,d)=>sum+Number(d.outstanding||0),0);
  document.getElementById("debtTotalOutstanding").textContent=cfMoney(total);
  document.getElementById("debtCount").textContent=active.length+" active "+(active.length===1?"debt":"debts");
+ document.getElementById("debtTotalOverdue").textContent=cfMoney(overdueTotal);
+ document.getElementById("debtOverdueCount").textContent=overdue.length+" overdue "+(overdue.length===1?"debt":"debts");
  const list=document.getElementById("debtList");
  list.innerHTML=debts.length?debts.slice().sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).map(d=>{
   const original=Math.max(0,Number(d.original||0)),outstanding=Math.max(0,Number(d.outstanding||0)),paid=Math.max(0,original-outstanding),pct=original>0?Math.min(100,paid/original*100):0;
+  const isOverdue=outstanding>0&&!!d.dueDate&&d.dueDate<today;
   const due=d.dueDate?"Due "+cfEscape(d.dueDate):"No due date set";
-  return '<div class="debt-item"><div class="debt-item-top"><div style="min-width:0"><div class="debt-item-title">'+cfEscape(d.name)+'</div><div class="debt-item-meta"><span>'+cfEscape(d.lender||"Lender not specified")+'</span><span>'+due+'</span></div></div><div class="debt-item-balance">'+cfMoney(outstanding)+'</div></div><div class="debt-progress"><span style="width:'+pct+'%"></span></div><div class="debt-item-meta"><span>Original '+cfMoney(original)+'</span><span>'+Math.round(pct)+'% repaid</span>'+(Number(d.minimumPayment)>0?'<span>Min. payment '+cfMoney(d.minimumPayment)+'</span>':'')+'</div><div class="debt-actions"><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="recordDebtPayment(this.dataset.debtId)">Record payment</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="openDebtForm(this.dataset.debtId)">Edit</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="deleteDebt(this.dataset.debtId)">Delete</button></div></div>';
+  return '<div class="debt-item"><div class="debt-item-top"><div style="min-width:0"><div class="debt-item-title">'+cfEscape(d.name)+'</div><div class="debt-item-meta"><span>'+cfEscape(d.lender||"Lender not specified")+'</span><span>'+due+'</span>'+(isOverdue?'<span class="debt-overdue-label">Overdue</span>':'')+'</div></div><div class="debt-item-balance">'+cfMoney(outstanding)+'</div></div><div class="debt-progress"><span style="width:'+pct+'%"></span></div><div class="debt-item-meta"><span>Original '+cfMoney(original)+'</span><span>'+Math.round(pct)+'% repaid</span>'+(Number(d.minimumPayment)>0?'<span>Min. payment '+cfMoney(d.minimumPayment)+'</span>':'')+'</div><div class="debt-actions"><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="recordDebtPayment(this.dataset.debtId)">Record payment</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="openDebtForm(this.dataset.debtId)">Edit</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="deleteDebt(this.dataset.debtId)">Delete</button></div></div>';
  }).join(""):cfEmpty("No debts added yet. Add a debt to start tracking your repayments.");
 }
 function openDebtForm(id){
