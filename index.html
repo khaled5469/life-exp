@@ -1461,6 +1461,7 @@ body{
   <div class="panel">
     <h1 id="editorTitle">Create Your Profile</h1>
     <p>Tell us a little about yourself.</p>
+    <button type="button" id="profileSetupImport" class="secondary full hidden" style="margin-bottom:16px" onclick="openLifeSaveData()">Import existing save data</button>
     <div class="field">
       <label id="profileGenderLabel">Choose your gender</label>
       <div class="row" role="group" aria-labelledby="profileGenderLabel">
@@ -1471,7 +1472,7 @@ body{
     <div class="field"><label>Display name</label><input id="profileName" placeholder="Your name"></div>
     <div class="field"><label>About Me</label><textarea id="profileHeadline" placeholder="Tell us about yourself..."></textarea></div>
     <div class="field"><label>Location</label><input id="profileLocation" placeholder="Example: Malaysia"></div>
-    <div class="field"><label>Date of Birth</label><input id="profileDateOfBirth" type="date" oninput="updateProfileAgePreview()"><small id="profileAgePreview" class="small" style="display:block;margin-top:6px;color:var(--muted)">Age: —</small></div>
+    <div class="field"><label>Date of Birth</label><input id="profileDateOfBirth" type="date" oninput="updateProfileAgePreview()" onchange="updateProfileAgePreview()"><small id="profileAgePreview" class="small" style="display:block;margin-top:6px;color:var(--muted)">Age: —</small></div>
     <div class="row">
       <div class="field" style="flex:1"><label>Height (cm)</label><input id="profileHeight" type="number" min="1" max="300" placeholder="175"></div>
       <div class="field" style="flex:1"><label>Weight (kg)</label><input id="profileWeight" type="number" min="1" max="500" step="0.1" placeholder="75"></div>
@@ -1824,13 +1825,18 @@ body{
       </button>
     </div>
   </section>
+  <button type="button" class="settings-list-item" onclick="openLifeSaveData()">
+    <span class="settings-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h12l4 4v10H4zM8 5v6h8V5M8 19v-5h8v5"/></svg></span>
+    <span class="settings-list-copy"><strong>Save Data</strong><small>Export or import your full offline profile.</small></span>
+    <span class="settings-chevron" aria-hidden="true">›</span>
+  </button>
   <button type="button" class="settings-list-item" onclick="openFinanceBackup()">
     <span class="settings-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></span>
     <span class="settings-list-copy"><strong>Finance Backup</strong><small>Export or restore private local records.</small></span>
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027188</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027189</div>
   </div>
 </div>
 </section>
@@ -2147,12 +2153,12 @@ async function editHealthDiaryTarget(){
  diary.target=value===""?null:target;
  if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Target updated.")}
 }
-function exportHealthDiary(){
+async function exportHealthDiary(){
  const diary=healthDiaryLoad();
  const rows=[["Date","Meal","Food","Calories (kcal)"],...diary.entries.map(e=>[e.date,e.meal,e.food,e.kcal])];
  const csv=rows.map(row=>row.map(v=>{let s=String(v??"");if(typeof v!=="number"&&/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(",")).join("\r\n");
- const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="life-exp-meals-"+lifeDateToday()+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
- lifeToast("Meal diary exported. Keep it private.");
+ try{const mode=await lifeDownloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),"life-exp-meals-"+lifeDateToday()+".csv");if(mode==="browser")lifeToast("Meal diary exported. Keep it private.")}catch(error){lifeToast("Could not export your meal diary.")}
+
 }
 
 /* CASH FLOW SYSTEM */
@@ -2777,18 +2783,20 @@ function renderCashFlowReports(){
  const groups=Object.create(null);month.filter(t=>t.type==="expense").forEach(t=>{const c=cfCategoryLabel(t.category);groups[c]=(groups[c]||0)+t.amount});const top=Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5);
  document.getElementById("cfCategoryReport").innerHTML=top.length?top.map(([c,v])=>'<div class="cashflow-item"><div class="cashflow-item-copy"><strong>'+cfEscape(c)+'</strong></div><b>'+cfMoney(v)+'</b></div>').join(""):cfEmpty("No expense data for this month yet.");
 }
-function exportCashFlowCSV(){const tx=cfSpace().transactions||[];if(!tx.length)return lifeToast("There are no transactions to export.");const rows=[["Date","Type","Description","Category","Account","Amount (RM)","Recurring","Notes"],...tx.map(t=>[t.date,t.type,t.title,t.category,t.account,t.amount,t.recurring?"Yes":"No",t.note||""])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="life-exp-"+cfScope+"-transactions.csv";a.click();URL.revokeObjectURL(url)}
+async function exportCashFlowCSV(){
+ const tx=cfSpace().transactions||[];if(!tx.length)return lifeToast("There are no transactions to export.");
+ const rows=[["Date","Type","Description","Category","Account","Amount (RM)","Recurring","Notes"],...tx.map(t=>[t.date,t.type,t.title,t.category,t.account,t.amount,t.recurring?"Yes":"No",t.note||""])];
+ const csv=rows.map(row=>row.map(v=>{let cell=String(v??"");if(typeof v!=="number"&&/^[\s]*[=+@-]/.test(cell))cell="'"+cell;return '"'+cell.replace(/"/g,'""')+'"'}).join(",")).join("\r\n");
+ try{await lifeDownloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),"life-exp-"+cfScope+"-transactions.csv")}catch(error){lifeToast("Could not export transactions.")}
+}
 
 /* LOCAL FINANCE BACKUP */
 function cfBackupSnapshot(){
  return {format:"life-exp-finance",version:1,exportedAt:new Date().toISOString(),data:cfLoad()};
 }
-function exportFinanceBackup(){
+async function exportFinanceBackup(){
  const data=cfBackupSnapshot(),blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob),link=document.createElement("a");
- link.href=url;link.download="life-exp-finance-"+cfToday()+".json";
- document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
- lifeToast("Finance backup downloaded. Keep it private.");
+ try{const mode=await lifeDownloadBlob(blob,"life-exp-finance-"+cfToday()+".json");if(mode==="browser")lifeToast("Finance backup downloaded. Keep it private.")}catch(error){lifeToast("Could not export the finance backup.")}
 }
 function openFinanceBackup(){
  lifeOpenDialog("Finance backup",'<p class="small">Save a private JSON backup of both Personal and Business transactions, accounts, categories, budgets and debts. Nothing is uploaded. Your PIN, profile and photos are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportFinanceBackup()">Export backup</button><button type="button" class="secondary" onclick="document.getElementById(\'financeBackupFile\').click()">Restore backup</button></div><p class="small" style="margin-top:12px">A restore replaces both finance spaces, rather than merging transactions. Export a current backup first if you want to keep a copy.</p><input type="file" id="financeBackupFile" accept=".json,application/json" class="hidden" onchange="readFinanceBackup(event)">');
@@ -2830,6 +2838,160 @@ async function readFinanceBackup(event){
  const info=["personal","business"].map(scope=>scope[0].toUpperCase()+scope.slice(1)+": "+data[scope].transactions.length+" transactions, "+data[scope].accounts.length+" accounts, "+data[scope].debts.length+" debts.").join(" ");
  if(!await lifeConfirm(info+" Restore will replace both existing finance spaces. Export your current backup first if you have not saved it.","Restore finance backup?"))return;
  if(cfSave(data)){lifeToast("Finance backup restored.");showScreen("settingsScreen")}
+}
+
+/* FILE EXPORT (browser download or native Android save picker) */
+async function lifeDownloadBlob(blob,filename){
+ const native=window.LifeExpAndroid;
+ if(native&&typeof native.beginExport==="function"){
+  const mime=blob.type.split(";")[0],data=await blob.text();
+  if(!native.beginExport(filename,mime))throw new Error("A file export is already open or unavailable.");
+  try{
+   for(let start=0;start<data.length;){
+    let end=Math.min(data.length,start+32768);
+    if(end<data.length&&data.charCodeAt(end-1)>=0xD800&&data.charCodeAt(end-1)<=0xDBFF)end--;
+    if(!native.writeExportChunk(data.slice(start,end)))throw new Error("Could not write the file.");
+    start=end;
+   }
+   if(!native.finishExport())throw new Error("Could not open the save picker.");
+   return "native";
+  }catch(error){native.abortExport();throw error}
+ }
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ return "browser";
+}
+
+/* PORTABLE SAVE DATA */
+const LIFE_SAVE_VERSION=1;
+const LIFE_SAVE_MAX_BYTES=128*1024*1024;
+const LIFE_SAVE_KEYS=[KEY_PROFILE,KEY_CARDS,KEY_PROFILE_CARDS,KEY_FINANCE_CARDS,KEY_THEME,CF_STORAGE_KEY,LIFE_CALENDAR_KEY,HEALTH_DIARY_KEY,"lifeExpCashFlowPanelMode"];
+let lifeSaveBusy=false;
+
+function lifeReadMediaPair(){
+ return openCoverDatabase().then(db=>new Promise((resolve,reject)=>{
+  const transaction=db.transaction(["avatar","cover"],"readonly");
+  const avatar=transaction.objectStore("avatar").get("profile-avatar-image"),cover=transaction.objectStore("cover").get("profile-cover-gif");
+  transaction.oncomplete=()=>{db.close();resolve({avatar:avatar.result??null,cover:cover.result??null})};
+  transaction.onabort=transaction.onerror=()=>{const error=transaction.error;db.close();reject(error||new Error("Could not read profile images."))};
+ }));
+}
+function lifeWriteMediaPair(media){
+ return openCoverDatabase().then(db=>new Promise((resolve,reject)=>{
+  const transaction=db.transaction(["avatar","cover"],"readwrite");
+  for(const [store,key] of [["avatar","profile-avatar-image"],["cover","profile-cover-gif"]]){
+   if(media[store]===null)transaction.objectStore(store).delete(key);else transaction.objectStore(store).put(media[store],key);
+  }
+  transaction.oncomplete=()=>{db.close();resolve()};
+  transaction.onabort=transaction.onerror=()=>{const error=transaction.error;db.close();reject(error||new Error("Could not restore profile images."))};
+ }));
+}
+async function lifePackMedia(value){
+ if(value===null)return null;
+ if(typeof value==="string")return {kind:"link",url:value};
+ if(!(value instanceof Blob)||!/^image\/[a-z0-9.+-]+$/i.test(value.type))throw new Error("Unsupported saved image.");
+ if(value.size>LIFE_SAVE_MAX_BYTES*0.7)throw new Error("A profile image is too large.");
+ const base64=await new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(value);
+ });
+ return {kind:"image",mime:value.type,base64};
+}
+function lifeUnpackMedia(value,allowLink=false){
+ if(value===null)return null;
+ if(!value||typeof value!=="object")throw new Error("Invalid image backup.");
+ if(value.kind==="link"&&allowLink&&typeof value.url==="string"){
+  const url=new URL(value.url);
+  if(!["https:","http:"].includes(url.protocol)||url.username||url.password||! /\.gif(?:$|[?#])/i.test(url.href))throw new Error("Invalid cover link.");
+  return value.url;
+ }
+ if(value.kind!=="image"||typeof value.mime!=="string"||!/^image\/[a-z0-9.+-]+$/i.test(value.mime)||typeof value.base64!=="string"||value.base64.length>LIFE_SAVE_MAX_BYTES||(value.base64.length%4!==0||! /^[A-Za-z0-9+/]*={0,2}$/.test(value.base64)))throw new Error("Invalid image backup.");
+ const binary=atob(value.base64),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return new Blob([bytes],{type:value.mime});
+}
+async function lifeBuildSaveData(){
+ // Use the explicit data allowlist only: account credentials and login state never leave the device.
+ const media=await lifeReadMediaPair();
+ const readJSON=key=>{const raw=localStorage.getItem(key);return raw===null?null:JSON.parse(raw)};
+ return {format:"life-exp-save",version:LIFE_SAVE_VERSION,exportedAt:new Date().toISOString(),data:{
+  profile:readJSON(KEY_PROFILE),cards:readJSON(KEY_CARDS),profileCards:readJSON(KEY_PROFILE_CARDS),financeCards:readJSON(KEY_FINANCE_CARDS),
+  finances:cfLoad(),calendar:readJSON(LIFE_CALENDAR_KEY),health:readJSON(HEALTH_DIARY_KEY),theme:localStorage.getItem(KEY_THEME),cashFlowMode:localStorage.getItem("lifeExpCashFlowPanelMode")
+ },media:{avatar:await lifePackMedia(media.avatar),cover:await lifePackMedia(media.cover)}};
+}
+function lifeValidateSaveData(payload){
+ const fail=()=>{throw new Error("This is not a compatible LIFE EXP save-data file.")};
+ const obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
+ const text=v=>typeof v==="string";
+ const id=v=>text(v)||Number.isSafeInteger(v);
+ const unique=(items)=>new Set(items.map(v=>String(v.id))).size===items.length;
+ const fields=["profile","cards","profileCards","financeCards","finances","calendar","health","theme","cashFlowMode"];
+ if(!obj(payload)||payload.format!=="life-exp-save"||payload.version!==LIFE_SAVE_VERSION||!obj(payload.data)||!obj(payload.media)||!fields.every(k=>Object.hasOwn(payload.data,k))||!Object.hasOwn(payload.media,"avatar")||!Object.hasOwn(payload.media,"cover"))fail();
+ const d=payload.data;
+ if(d.profile!==null){
+  if(!obj(d.profile))fail();
+  const strings=["name","headline","bio","location","dateOfBirth","interests","goals","achievements","avatar","gender"];
+  if(!strings.every(k=>d.profile[k]===undefined||d.profile[k]===null||text(d.profile[k])))fail();
+  if(d.profile.dateOfBirth&&!lifeValidDate(d.profile.dateOfBirth))fail();
+  if(!["height","weight"].every(k=>d.profile[k]===undefined||d.profile[k]===null||text(d.profile[k])||Number.isFinite(d.profile[k])))fail();
+ }
+ for(const key of ["cards","profileCards","financeCards"]){
+  const cards=d[key];
+  if(cards!==null&&(!Array.isArray(cards)||!cards.every(c=>obj(c)&&id(c.id)&&text(c.title)&&(c.icon==null||text(c.icon))&&(c.description==null||text(c.description)))||!unique(cards)))fail();
+ }
+ const finances=cfValidateBackup({format:"life-exp-finance",version:1,data:d.finances});
+ if(d.calendar!==null&&(!Array.isArray(d.calendar)||!d.calendar.every(e=>obj(e)&&text(e.id)&&lifeValidDate(e.date)&&text(e.title)&&(e.time==null||text(e.time))&&(e.notes==null||text(e.notes)))||!unique(d.calendar)))fail();
+ if(d.health!==null){
+  if(!obj(d.health)||!Array.isArray(d.health.entries)||!(d.health.target==null||(Number.isFinite(d.health.target)&&d.health.target>0))||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal)))||!unique(d.health.entries))fail();
+ }
+ if(![null,"light","dark","system"].includes(d.theme)||![null,"small","big"].includes(d.cashFlowMode))fail();
+ const local={
+  [KEY_PROFILE]:d.profile,[KEY_CARDS]:d.cards,[KEY_PROFILE_CARDS]:d.profileCards,[KEY_FINANCE_CARDS]:d.financeCards,
+  [CF_STORAGE_KEY]:finances,[LIFE_CALENDAR_KEY]:d.calendar,[HEALTH_DIARY_KEY]:d.health
+ };
+ for(const key of Object.keys(local))if(local[key]!==null)local[key]=JSON.stringify(local[key]);
+ local[KEY_THEME]=d.theme;local.lifeExpCashFlowPanelMode=d.cashFlowMode;
+ return {local,media:{avatar:lifeUnpackMedia(payload.media.avatar),cover:lifeUnpackMedia(payload.media.cover,true)},preview:{name:d.profile?.name||"No profile",transactions:finances.personal.transactions.length+finances.business.transactions.length,debts:finances.personal.debts.length+finances.business.debts.length,events:d.calendar?.length||0,meals:d.health?.entries.length||0}};
+}
+function lifeReplaceSaveKeys(values){
+ for(const key of LIFE_SAVE_KEYS)localStorage.removeItem(key);
+ for(const key of LIFE_SAVE_KEYS)if(values[key]!==null)localStorage.setItem(key,values[key]);
+}
+async function lifeRestoreSaveData(save){
+ const previous={};for(const key of LIFE_SAVE_KEYS)previous[key]=localStorage.getItem(key);
+ try{
+  lifeReplaceSaveKeys(save.local);
+  await lifeWriteMediaPair(save.media);
+ }catch(error){
+  // IndexedDB writes both images in one transaction; roll localStorage back if either part fails.
+  try{lifeReplaceSaveKeys(previous)}catch(rollbackError){console.error("LIFE EXP restore rollback failed",rollbackError);throw new Error("Restore failed and the browser could not recover the previous local data. Use your backup file.")}
+  throw error;
+ }
+}
+function openLifeSaveData(){
+ lifeOpenDialog("Save Data",'<p class="small">Move your entire LIFE EXP profile and offline records between devices. The file includes profile details and images, Personal and Business finance, calendar, calorie diary, cards and preferences. Your PIN and login session are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportLifeSaveData()">Export save data</button><button type="button" class="secondary" onclick="document.getElementById(\'lifeSaveFile\').click()">Import save data</button></div><p class="small" style="margin-top:12px">Your save file is private and not encrypted. Keep it somewhere safe. On a new device, create a local account first, then import here. Import replaces existing save data, not your login. External GIF covers remain links.</p><input id="lifeSaveFile" class="hidden" type="file" accept=".json,application/json" onchange="readLifeSaveData(event)">');
+}
+async function exportLifeSaveData(){
+ if(lifeSaveBusy)return;lifeSaveBusy=true;
+ try{
+  const payload=await lifeBuildSaveData(),file=new Blob([JSON.stringify(payload)],{type:"application/json"});
+  if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("Save data is too large to export. Use smaller profile images.");return}
+  const mode=await lifeDownloadBlob(file,"life-exp-save-"+lifeDateToday()+".json");
+  if(mode==="browser")lifeToast("Full save data exported. Keep the file private.");
+ }catch(error){console.warn("LIFE EXP save export failed",error);lifeToast("Could not export all save data. Your records have not changed.")}
+ finally{lifeSaveBusy=false}
+}
+async function readLifeSaveData(event){
+ const file=event.target.files?.[0];event.target.value="";if(!file||lifeSaveBusy)return;
+ lifeSaveBusy=true;
+ try{
+  if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("This save-data file is too large.");return}
+  let save;
+  try{save=lifeValidateSaveData(JSON.parse(await file.text()))}catch(error){lifeToast("Invalid or unsupported LIFE EXP save data. Nothing was changed.");return}
+  const p=save.preview;
+  if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events and "+p.meals+" meals. Import replaces existing save data and images on this device. Keep your current export first if needed. Your local login and PIN stay unchanged.","Import full save data?"))return;
+  try{await lifeRestoreSaveData(save)}catch(error){console.warn("LIFE EXP save import failed",error);lifeToast("Import failed. "+(error.message?.includes("rollback")||error.message?.includes("recover")?error.message:"Your previous data was kept."));return}
+  lifeToast("Save data imported. Reloading LIFE EXP…");setTimeout(()=>location.reload(),700);
+ }finally{lifeSaveBusy=false}
 }
 
 /* LOGIN AND REGISTRATION */
@@ -2896,6 +3058,7 @@ function logout(){
 /* PROFILE CREATION AND EDITING */
 function showProfileSetup(){
   editorReturn="setup";
+  document.getElementById("profileSetupImport").classList.remove("hidden");
   document.getElementById("editorTitle").textContent="Create Your Profile";
   loadEditor();
   updateIdentityHeaders();
@@ -2910,6 +3073,7 @@ function showProfilePage(){
 }
 function editProfile(returnTo="profile"){
   editorReturn=returnTo;
+  document.getElementById("profileSetupImport").classList.add("hidden");
   document.getElementById("editorTitle").textContent="Edit Your Profile";
   loadEditor();
   updateIdentityHeaders();
@@ -3655,7 +3819,7 @@ function startApp(){
   }
 }
 startApp();
-if("serviceWorker" in navigator&&window.isSecureContext){
+if(!window.LifeExpAndroid&&"serviceWorker" in navigator&&window.isSecureContext){
  navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("Offline setup unavailable:",error));
 }
 </script>

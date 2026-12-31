@@ -8,6 +8,12 @@ Open the [live app](https://khaled5469.github.io/life-exp/) in a browser. It can
 
 No account connections, paid API, backend or subscription are required by the app. Records live in the browser on the current device. Clearing site data, switching browsers or changing devices can remove access to those records.
 
+## Move your save to another device
+
+Settings → Save Data → Export save data downloads a single JSON file containing profile details, saved avatar and cover images, custom cards, both finance spaces, calendar, meal diary and appearance preferences. On a new device, create a local login and choose **Import existing save data** on the profile setup page, or use Settings → Save Data → Import save data. The app validates the file before asking you to replace existing save data.
+
+The file is not encrypted; keep it private. Your local PIN and login session are intentionally not included. Covers saved as GIF links remain links.
+
 ## Finance
 
 Personal and Business are separate spaces. Cash Flow tracks transactions, accounts, budgets and reports. Debt supports installment loans and postpaid bills.
@@ -34,3 +40,7 @@ node --test tests/*.test.cjs
 ```
 
 Test UI changes at mobile screen sizes and verify existing local records remain readable. Increment the Settings build sequence only for committed changes. When changing cached app assets, bump the service worker cache version.
+
+## Android alpha APK
+
+The Android source and reproducible free SDK build are in [android/README.md](android/README.md). The APK bundles the PWA and uses separate local storage. Transfer save data through Settings → Save Data rather than expecting browser data to appear automatically in the APK.
