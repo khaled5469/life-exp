@@ -504,7 +504,13 @@ body:has(#profileScreen.active) .bottom-nav button.active{
 .debt-actions{display:flex;gap:8px;flex-wrap:wrap}
 .debt-actions button{padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--panel2);color:var(--text);font-size:12px;font-weight:650}
 .debt-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
-.debt-form-grid .field{min-width:0}
+.debt-form-grid .field{min-width:0;margin:0 0 10px}
+.debt-bill-breakdown{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;border-radius:10px;background:var(--panel2)}
+.debt-bill-breakdown>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.debt-bill-breakdown span,.debt-preview small{font-size:11px;color:var(--muted)}
+.debt-bill-breakdown strong{font-size:13px;overflow-wrap:anywhere}
+.debt-preview{display:grid;gap:8px;background:var(--panel2);border-radius:10px;padding:12px;font-size:13px}
+.debt-preview>span{display:flex;justify-content:space-between;gap:8px}
 .debt-form-grid .field.full-width{grid-column:1/-1}
 .debt-form-grid input,.debt-form-grid select,.debt-form-grid textarea{width:100%;min-width:0;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);box-sizing:border-box}
 @media(max-width:380px){.debt-form-grid{grid-template-columns:1fr}}
@@ -1199,7 +1205,7 @@ body:not(.light) .life-calendar-day.selected{
 
 
 /* Add Transaction date preview: smaller text only; preserve field dimensions. */
-#cfFormDate{font-size:11px!important}
+#cfFormDate,#debtDue{font-size:11px!important}
 
 /* DATE FIELD / CALENDAR BUTTON — prevent the date text being covered */
 .life-date-wrap{
@@ -1540,7 +1546,7 @@ body{
     <div class="debt-summary-card debt-overdue-summary"><span>Overdue</span><strong id="debtTotalOverdue">RM 0.00</strong><small id="debtOverdueCount">0 overdue debts</small></div>
     <div class="cashflow-panel">
       <div class="section-heading"><h2>Your debts</h2><button type="button" class="primary" onclick="openDebtForm()">＋ Add debt</button></div>
-      <p class="small">Keep track of loans, credit cards and money you owe.</p>
+      <p class="small">Track instalments and postpaid bills. Unbilled charges stay separate.</p>
       <div id="debtList" class="cashflow-list"></div>
     </div>
     <p class="cashflow-footer-note">Debt records are stored on this device and kept separate between Personal and Business.</p>
@@ -1801,7 +1807,7 @@ body{
     </div>
   </section>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027185</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027186</div>
   </div>
 </div>
 </section>
@@ -1948,7 +1954,7 @@ function updateBottomNavigation(screenId){
   nav.classList.toggle("hidden",!show);
   const profileActive=screenId==="profileScreen";
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
-  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen";
+  const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen"||screenId==="debtScreen";
   const healthActive=screenId==="healthScreen";
   const dashboard=document.getElementById("navDashboard");
   const finance=document.getElementById("navFinance");
@@ -2097,53 +2103,157 @@ async function deleteCalendarEvent(id){const a=calendarLoadEvents(),e=a.find(x=>
 
 /* DEBT TRACKER */
 let debtEditingId=null;
-function openDebtScreen(){showScreen("debtScreen");setDebtScope(cfScope)}
-function setDebtScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;const personal=scope==="personal";const personalButton=document.getElementById("debtPersonalScope"),businessButton=document.getElementById("debtBusinessScope");personalButton.classList.toggle("active",personal);businessButton.classList.toggle("active",!personal);personalButton.setAttribute("aria-pressed",String(personal));businessButton.setAttribute("aria-pressed",String(!personal));renderDebts()}
+let debtEditingScope=null;
+let debtPaymentContext=null;
+
+function debtAmount(value){const n=Number(value);return Number.isFinite(n)&&n>0?Math.round(n*100)/100:0}
+function debtCents(value){return Math.round(debtAmount(value)*100)}
+function debtIsBill(debt){return debt.type==="postpaid"}
+function debtOutstandingAmount(debt){
+ return debtIsBill(debt)?(debtCents(debt.billPastDue)+debtCents(debt.billCurrentDue))/100:debtAmount(debt.outstanding);
+}
 function debtOverdueAmount(debt){
- const outstanding=Math.max(0,Number(debt.outstanding||0)),minimum=Math.max(0,Number(debt.minimumPayment||0)),missed=Math.max(0,Math.floor(Number(debt.missedPayments||0)));
- return Math.min(outstanding,minimum*missed);
+ const outstanding=debtOutstandingAmount(debt);
+ if(debtIsBill(debt))return debt.dueDate&&debt.dueDate<cfToday()?outstanding:Math.min(outstanding,debtAmount(debt.billPastDue));
+ const missed=Math.max(0,Math.floor(Number(debt.missedPayments)||0));
+ return Math.min(outstanding,Math.max(0,(debtCents(debt.minimumPayment)*missed-debtCents(debt.overdueCredit))/100));
+}
+function openDebtScreen(){showScreen("debtScreen");setDebtScope(cfScope)}
+function setDebtScope(scope){
+ if(!["personal","business"].includes(scope))return;
+ cfScope=scope;
+ const personal=scope==="personal",personalButton=document.getElementById("debtPersonalScope"),businessButton=document.getElementById("debtBusinessScope");
+ personalButton.classList.toggle("active",personal);businessButton.classList.toggle("active",!personal);
+ personalButton.setAttribute("aria-pressed",String(personal));businessButton.setAttribute("aria-pressed",String(!personal));
+ renderDebts();
 }
 function renderDebts(){
- const debts=cfSpace().debts||[],active=debts.filter(d=>Number(d.outstanding)>0),total=active.reduce((sum,d)=>sum+Number(d.outstanding||0),0),overdue=active.filter(d=>debtOverdueAmount(d)>0),overdueTotal=overdue.reduce((sum,d)=>sum+debtOverdueAmount(d),0);
+ const debts=cfSpace().debts||[], active=debts.filter(d=>debtOutstandingAmount(d)>0),total=active.reduce((sum,d)=>sum+debtCents(debtOutstandingAmount(d)),0)/100;
+ const overdue=active.filter(d=>debtOverdueAmount(d)>0),overdueTotal=overdue.reduce((sum,d)=>sum+debtCents(debtOverdueAmount(d)),0)/100;
+ const unbilled=debts.reduce((sum,d)=>sum+(debtIsBill(d)?debtCents(d.billUnbilled):0),0)/100;
  document.getElementById("debtTotalOutstanding").textContent=cfMoney(total);
- document.getElementById("debtCount").textContent=active.length+" active "+(active.length===1?"debt":"debts");
+ document.getElementById("debtCount").textContent=active.length+" active "+(active.length===1?"debt":"debts")+(unbilled>0?" · "+cfMoney(unbilled)+" unbilled (not included)":"");
  document.getElementById("debtTotalOverdue").textContent=cfMoney(overdueTotal);
  document.getElementById("debtOverdueCount").textContent=overdue.length+" overdue "+(overdue.length===1?"debt":"debts");
- const list=document.getElementById("debtList");
- list.innerHTML=debts.length?debts.slice().sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).map(d=>{
-  const original=Math.max(0,Number(d.original||0)),outstanding=Math.max(0,Number(d.outstanding||0)),paid=Math.max(0,original-outstanding),pct=original>0?Math.min(100,paid/original*100):0,overdueAmount=debtOverdueAmount(d),missed=Math.max(0,Math.floor(Number(d.missedPayments||0)));
-  const isOverdue=overdueAmount>0;
-  const due=d.dueDate?"Due "+cfEscape(d.dueDate):"No due date set";
-  return '<div class="debt-item"><div class="debt-item-top"><div style="min-width:0"><div class="debt-item-title">'+cfEscape(d.name)+'</div><div class="debt-item-meta"><span>'+cfEscape(d.lender||"Lender not specified")+'</span><span>'+due+'</span>'+(isOverdue?'<span class="debt-overdue-label">Overdue '+cfMoney(overdueAmount)+' ('+missed+' '+(missed===1?'payment':'payments')+')</span>':'')+'</div></div><div class="debt-item-balance">'+cfMoney(outstanding)+'</div></div><div class="debt-progress"><span style="width:'+pct+'%"></span></div><div class="debt-item-meta"><span>Original '+cfMoney(original)+'</span><span>'+Math.round(pct)+'% repaid</span>'+(Number(d.minimumPayment)>0?'<span>Min. payment '+cfMoney(d.minimumPayment)+'</span>':'')+'</div><div class="debt-actions"><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="recordDebtPayment(this.dataset.debtId)">Record payment</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="openDebtForm(this.dataset.debtId)">Edit</button><button type="button" data-debt-id="'+cfEscape(d.id)+'" onclick="deleteDebt(this.dataset.debtId)">Delete</button></div></div>';
- }).join(""):cfEmpty("No debts added yet. Add a debt to start tracking your repayments.");
+ document.getElementById("debtList").innerHTML=debts.length?debts.slice().sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).map(d=>{
+  const bill=debtIsBill(d),outstanding=debtOutstandingAmount(d),overdueAmount=debtOverdueAmount(d);
+  const overdueLabel=overdueAmount>0?'<span class="debt-overdue-label">Overdue '+cfMoney(overdueAmount)+'</span>':'';
+  const due=d.dueDate?"Due "+cfEscape(d.dueDate.split("-").reverse().join("/")):"No due date set";
+  const heading='<div class="debt-item-top"><div style="min-width:0"><div class="debt-item-title">'+cfEscape(d.name)+'</div><div class="debt-item-meta"><span>'+cfEscape(d.lender||(bill?"Provider not specified":"Lender not specified"))+'</span><span>'+(bill?"Postpaid bill":"Instalment")+'</span><span>'+due+'</span>'+overdueLabel+'</div></div><div class="debt-item-balance">'+cfMoney(outstanding)+'</div></div>';
+  let details;
+  if(bill){
+   details='<div class="debt-bill-breakdown"><div><span>Previous unpaid</span><strong>'+cfMoney(d.billPastDue)+'</strong></div><div><span>Current billed</span><strong>'+cfMoney(d.billCurrentDue)+'</strong></div><div><span>Unbilled (separate)</span><strong>'+cfMoney(d.billUnbilled)+'</strong></div><div><span>Monthly plan (estimate)</span><strong>'+cfMoney(d.billPlan)+'</strong></div></div>';
+   if(debtAmount(d.billDigital)||debtAmount(d.lateCharges))details+='<div class="debt-item-meta"><span>Included charges: '+(debtAmount(d.billDigital)?"Digital / add-ons "+cfMoney(d.billDigital):"")+(debtAmount(d.billDigital)&&debtAmount(d.lateCharges)?" · ":"")+(debtAmount(d.lateCharges)?"Late "+cfMoney(d.lateCharges):"")+'</span></div>';
+  }else{
+   const original=debtAmount(d.original),pct=original>0?Math.max(0,Math.min(100,(original-outstanding)/original*100)):0;
+   details='<div class="debt-progress"><span style="width:'+pct+'%"></span></div><div class="debt-item-meta"><span>Original '+cfMoney(original)+'</span><span>'+Math.round(pct)+'% repaid</span>'+(debtAmount(d.minimumPayment)>0?'<span>Min. payment '+cfMoney(d.minimumPayment)+'</span>':'')+(overdueAmount>0?'<span>'+Math.max(0,Math.floor(Number(d.missedPayments)||0))+' missed payment(s)</span>':'')+(debtAmount(d.lateCharges)>0?'<span>Included late charges '+cfMoney(d.lateCharges)+'</span>':'')+'</div>';
+  }
+  const id=cfEscape(d.id);
+  return '<div class="debt-item">'+heading+details+'<div class="debt-actions">'+(outstanding>0?'<button type="button" data-debt-id="'+id+'" onclick="recordDebtPayment(this.dataset.debtId)">Record payment</button>':'')+'<button type="button" data-debt-id="'+id+'" onclick="openDebtForm(this.dataset.debtId)">'+(bill?"Update bill":"Edit")+'</button><button type="button" data-debt-id="'+id+'" onclick="deleteDebt(this.dataset.debtId)">Delete</button></div></div>';
+ }).join(""):cfEmpty("No debts added yet. Add an instalment or postpaid bill to start tracking.");
+}
+
+function debtNumberField(id,label,value,required=false,min=0,step="0.01"){
+ return '<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" min="'+min+'" step="'+step+'" '+(required?"required":"")+' value="'+cfEscape(value??"")+'" placeholder="0.00"></div>';
+}
+function debtFormValue(id){return document.getElementById(id).value}
+function debtFormMoney(id){return debtAmount(debtFormValue(id))}
+function debtFormDate(id){const input=document.getElementById(id);return input.dataset.lifeDateValue??input.value}
+function debtUpdateForm(){
+ const bill=debtFormValue("debtType")==="postpaid";
+ [["debtInstalmentFields",!bill],["debtBillFields",bill]].forEach(([id,show])=>{
+  const group=document.getElementById(id);group.classList.toggle("hidden",!show);
+  group.querySelectorAll("input,select,textarea,button").forEach(input=>input.disabled=!show);
+ });
+ const oldDue=debtFormDate("debtDue");
+ const preview=bill?{type:"postpaid",billPastDue:debtFormMoney("debtBillPast"),billCurrentDue:debtFormMoney("debtBillCurrent"),dueDate:oldDue}:{outstanding:debtFormMoney("debtOutstanding"),minimumPayment:debtFormMoney("debtMinimum"),missedPayments:Number(debtFormValue("debtMissedPayments")),overdueCredit:debtFormMoney("debtOverdueCredit")};
+ document.getElementById("debtPreviewOutstanding").textContent=cfMoney(debtOutstandingAmount(preview));
+ document.getElementById("debtPreviewOverdue").textContent=cfMoney(debtOverdueAmount(preview));
+ document.getElementById("debtPreviewUnbilled").textContent=bill?"Unbilled: "+cfMoney(debtFormMoney("debtBillUnbilled"))+" (not included)":"";
 }
 function openDebtForm(id){
- const space=cfSpace(),old=(space.debts||[]).find(d=>String(d.id)===String(id));debtEditingId=old?String(id):null;
- const overdueAmount=old?debtOverdueAmount(old):0;
- const body='<form onsubmit="saveDebt(event)"><div class="debt-form-grid"><div class="field full-width"><label for="debtName">Debt name</label><input id="debtName" maxlength="80" required value="'+cfEscape(old?.name||"")+'" placeholder="e.g. Car loan"></div><div class="field"><label for="debtLender">Lender</label><input id="debtLender" maxlength="80" value="'+cfEscape(old?.lender||"")+'" placeholder="e.g. Maybank"></div><div class="field"><label for="debtOriginal">Original amount (RM)</label><input id="debtOriginal" type="number" min="0.01" step="0.01" required value="'+(old?.original??"")+'" placeholder="0.00"></div><div class="field"><label for="debtOutstanding">Outstanding (RM)</label><input id="debtOutstanding" type="number" min="0" step="0.01" required value="'+(old?.outstanding??"")+'" placeholder="0.00"></div><div class="field"><label for="debtMinimum">Monthly minimum payment (RM)</label><input id="debtMinimum" type="number" min="0" step="0.01" value="'+(old?.minimumPayment??"")+'" placeholder="Optional"></div><div class="field"><label for="debtMissedPayments">Missed payments (months)</label><input id="debtMissedPayments" type="number" min="0" step="1" value="'+(old?.missedPayments??0)+'" placeholder="0"></div><div class="field"><label for="debtOverdueAmount">Overdue amount (RM)</label><input id="debtOverdueAmount" type="text" readonly value="'+cfMoney(overdueAmount)+'" aria-describedby="debtOverdueHelp"></div><div class="field"><label for="debtRate">Interest rate (%)</label><input id="debtRate" type="number" min="0" step="0.01" value="'+(old?.interestRate??"")+'" placeholder="Optional"></div><div class="field"><label for="debtDue">Next due date</label><input id="debtDue" type="date" value="'+cfEscape(old?.dueDate||"")+'"></div><div class="field full-width"><small id="debtOverdueHelp" class="small">Overdue amount = monthly minimum payment × missed payments, capped at outstanding balance.</small></div><div class="field full-width"><label for="debtNote">Notes</label><textarea id="debtNote" rows="2" maxlength="500" placeholder="Optional notes">'+cfEscape(old?.note||"")+'</textarea></div></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ const old=(cfSpace().debts||[]).find(d=>String(d.id)===String(id));
+ debtEditingId=old?String(id):null;debtEditingScope=cfScope;
+ const bill=old&&debtIsBill(old),oldOutstanding=old?debtOutstandingAmount(old):0,oldOverdue=old?debtOverdueAmount(old):0;
+ const body='<form id="debtForm" onsubmit="saveDebt(event)"><div class="debt-form-grid"><div class="field full-width"><label for="debtType">Debt type</label><select id="debtType"><option value="instalment" '+(!bill?"selected":"")+'>Instalment / loan</option><option value="postpaid" '+(bill?"selected":"")+'>Postpaid / recurring bill</option></select></div><div class="field full-width"><label for="debtName">Debt name</label><input id="debtName" maxlength="80" required value="'+cfEscape(old?.name||"")+'" placeholder="e.g. Phone bill"></div><div class="field full-width"><label for="debtLender">Lender / provider</label><input id="debtLender" maxlength="80" value="'+cfEscape(old?.lender||"")+'" placeholder="Optional"></div></div>'+
+ '<div id="debtInstalmentFields" class="debt-form-grid">'+
+ debtNumberField("debtOriginal","Original amount (RM)",bill?oldOutstanding:(old?.original??""),true,0.01)+
+ debtNumberField("debtOutstanding","Outstanding (RM)",old?oldOutstanding:"",true)+
+ debtNumberField("debtMinimum","Monthly minimum (RM)",bill?old.billPlan:old?.minimumPayment)+
+ debtNumberField("debtMissedPayments","Missed payments (months)",bill?0:(old?.missedPayments??0),false,0,1)+
+ debtNumberField("debtOverdueCredit","Already paid toward missed payments (RM)",bill?0:(old?.overdueCredit??0))+
+ debtNumberField("debtRate","Interest rate (%)",old?.interestRate)+
+ '<div class="field full-width"><small class="small">Overdue = missed months × minimum, less payments already made toward them, capped at outstanding.</small></div></div>'+
+ '<div id="debtBillFields" class="debt-form-grid">'+
+ '<div class="field full-width"><small class="small">Enter the remaining amounts from your latest statement. If the statement total includes previous unpaid bills, subtract that part before entering the current billed amount.</small></div>'+
+ debtNumberField("debtBillPlan","Monthly plan (estimate, RM)",bill?old.billPlan:old?.minimumPayment)+
+ debtNumberField("debtBillPast","Previous unpaid / overdue (RM)",bill?old.billPastDue:oldOverdue,true)+
+ debtNumberField("debtBillCurrent","Current billed, still unpaid (RM)",bill?old.billCurrentDue:debtAmount(oldOutstanding-oldOverdue),true)+
+ debtNumberField("debtBillUnbilled","Unbilled purchases / usage (RM)",bill?old.billUnbilled:0)+
+ debtNumberField("debtBillDigital","Digital purchases / add-ons included (RM)",bill?old.billDigital:0)+
+ '<div class="field full-width"><small class="small">When unbilled usage appears on a statement, update both amounts. Monthly plan and included charges are not added again.</small></div></div>'+
+ '<div class="debt-form-grid">'+debtNumberField("debtLate","Late charges already included (RM)",old?.lateCharges??0)+
+ '<div class="field"><label for="debtDue">Next due date</label><input id="debtDue" type="date" value="'+cfEscape(old?.dueDate||"")+'"></div><div class="field full-width"><small class="small">Late charges are a breakdown only; include unpaid charges in your outstanding or billed amounts.</small></div><div class="field full-width"><div class="debt-preview"><span>Outstanding <strong id="debtPreviewOutstanding"></strong></span><span>Overdue <strong id="debtPreviewOverdue"></strong></span><small id="debtPreviewUnbilled"></small></div></div><div class="field full-width"><label for="debtNote">Notes</label><textarea id="debtNote" rows="2" maxlength="500" placeholder="Optional notes">'+cfEscape(old?.note||"")+'</textarea></div></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
  cfShowModal(old?"Edit debt":"Add debt",body);
- const minimumInput=document.getElementById("debtMinimum"),missedInput=document.getElementById("debtMissedPayments"),outstandingInput=document.getElementById("debtOutstanding"),overdueInput=document.getElementById("debtOverdueAmount");
- const updateOverdue=()=>{const amount=Math.min(Math.max(0,Number(outstandingInput.value)||0),Math.max(0,Number(minimumInput.value)||0)*Math.max(0,Math.floor(Number(missedInput.value)||0)));overdueInput.value=cfMoney(amount)};
- [minimumInput,missedInput,outstandingInput].forEach(input=>input.addEventListener("input",updateOverdue));
+ const form=document.getElementById("debtForm");
+ form.addEventListener("input",debtUpdateForm);form.addEventListener("change",debtUpdateForm);
+ debtUpdateForm();
 }
 function saveDebt(event){
- event.preventDefault();const original=Number(document.getElementById("debtOriginal").value),outstanding=Number(document.getElementById("debtOutstanding").value);
- if(!Number.isFinite(original)||original<=0||!Number.isFinite(outstanding)||outstanding<0||outstanding>original){lifeToast("Outstanding amount must be between RM 0 and the original amount.");return}
- const data=cfLoad(),space=data[cfScope],old=(space.debts||[]).find(d=>String(d.id)===String(debtEditingId));
- const debt={id:old?.id||("debt-"+Date.now()),name:document.getElementById("debtName").value.trim(),lender:document.getElementById("debtLender").value.trim(),original,outstanding,minimumPayment:Number(document.getElementById("debtMinimum").value)||0,missedPayments:Math.max(0,Math.floor(Number(document.getElementById("debtMissedPayments").value)||0)),interestRate:Number(document.getElementById("debtRate").value)||0,dueDate:document.getElementById("debtDue").value,note:document.getElementById("debtNote").value.trim()};
- if(old){const i=space.debts.findIndex(d=>String(d.id)===String(old.id));space.debts[i]=debt}else space.debts.push(debt);
+ event.preventDefault();
+ const form=event.currentTarget;if(!form.reportValidity())return;
+ const name=debtFormValue("debtName").trim();if(!name){lifeToast("Enter a debt name.");return}
+ const bill=debtFormValue("debtType")==="postpaid";
+ const data=cfLoad(),space=data[debtEditingScope],old=(space.debts||[]).find(d=>String(d.id)===String(debtEditingId));
+ if(debtEditingId&&!old){lifeToast("This debt is no longer available.");return}
+ const debt={...old,id:old?.id||("debt-"+Date.now()),type:bill?"postpaid":"instalment",name,lender:debtFormValue("debtLender").trim(),dueDate:debtFormDate("debtDue"),lateCharges:debtFormMoney("debtLate"),note:debtFormValue("debtNote").trim()};
+ if(bill){
+  Object.assign(debt,{billPlan:debtFormMoney("debtBillPlan"),billPastDue:debtFormMoney("debtBillPast"),billCurrentDue:debtFormMoney("debtBillCurrent"),billUnbilled:debtFormMoney("debtBillUnbilled"),billDigital:debtFormMoney("debtBillDigital")});
+  debt.outstanding=debtOutstandingAmount(debt);
+ }else{
+  Object.assign(debt,{original:debtFormMoney("debtOriginal"),outstanding:debtFormMoney("debtOutstanding"),minimumPayment:debtFormMoney("debtMinimum"),missedPayments:Math.max(0,Math.floor(Number(debtFormValue("debtMissedPayments"))||0)),overdueCredit:debtFormMoney("debtOverdueCredit"),interestRate:debtFormMoney("debtRate")});
+  if(debt.original<=0){lifeToast("Enter an original amount greater than zero.");return}
+  if(debtCents(debt.overdueCredit)>debtCents(debt.minimumPayment)*debt.missedPayments){lifeToast("Paid toward missed payments cannot exceed their total.");return}
+ }
+ if(old)space.debts[space.debts.findIndex(d=>String(d.id)===String(old.id))]=debt;else space.debts.push(debt);
  if(cfSave(data)){cfCloseModal();renderDebts();lifeToast(old?"Debt updated":"Debt added")}
 }
-async function recordDebtPayment(id){
- const data=cfLoad(),space=data[cfScope],debt=(space.debts||[]).find(d=>String(d.id)===String(id));if(!debt)return;
- const amount=await lifeAskForm("Record debt payment",[{name:"amount",label:"Payment amount (RM)",type:"number",required:true,placeholder:"0.00"}]);
- if(!amount)return;const paid=Number(amount[0]);if(!Number.isFinite(paid)||paid<=0||paid>Number(debt.outstanding||0)){lifeToast("Enter a payment amount up to the outstanding balance.");return}
- debt.outstanding=Math.max(0,Number(debt.outstanding||0)-paid);
- if(cfSave(data)){renderDebts();lifeToast("Payment recorded. Remaining: "+cfMoney(debt.outstanding))}
+function recordDebtPayment(id){
+ const debt=(cfSpace().debts||[]).find(d=>String(d.id)===String(id));if(!debt)return;
+ const outstanding=debtOutstandingAmount(debt),arrears=debtIsBill(debt)?debtAmount(debt.billPastDue):debtOverdueAmount(debt);
+ if(outstanding<=0)return;
+ debtPaymentContext={id:String(id),scope:cfScope};
+ const mixed=arrears>0&&arrears<outstanding;
+ const body='<form id="debtPaymentForm" onsubmit="saveDebtPayment(event)"><p class="small">Remaining billed / outstanding: '+cfMoney(outstanding)+'. Record the allocation shown by your provider. This does not create a Cash Flow transaction.</p><div class="debt-form-grid">'+debtNumberField("debtPaymentAmount","Payment amount (RM)","",true,0.01)+(mixed?debtNumberField("debtPaymentArrears",debtIsBill(debt)?"Applied to previous unpaid (RM)":"Applied to overdue (RM)","",true):"")+'</div>'+(mixed?'<p class="small">Up to '+cfMoney(arrears)+' can be applied to '+(debtIsBill(debt)?"the previous unpaid balance":"overdue")+'. Enter 0 if none was applied.</p>':'')+'<div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ cfShowModal("Record debt payment",body);
+}
+function saveDebtPayment(event){
+ event.preventDefault();if(!event.currentTarget.reportValidity()||!debtPaymentContext)return;
+ const {id,scope}=debtPaymentContext,data=cfLoad(),debt=data[scope].debts.find(d=>String(d.id)===id);if(!debt)return;
+ const total=debtCents(debtOutstandingAmount(debt)),bill=debtIsBill(debt),arrears=bill?debtCents(debt.billPastDue):debtCents(debtOverdueAmount(debt));
+ const paid=debtCents(debtFormMoney("debtPaymentAmount")),allocationInput=document.getElementById("debtPaymentArrears");
+ const allocated=allocationInput?debtCents(allocationInput.value):arrears===total?paid:0;
+ if(paid<=0||paid>total||allocated>paid||allocated>arrears||paid-allocated>total-arrears){
+  lifeToast("Check the payment and its allocation against the remaining balances.");return;
+ }
+ if(bill){
+  debt.billPastDue=(arrears-allocated)/100;
+  debt.billCurrentDue=(total-arrears-(paid-allocated))/100;
+  debt.outstanding=debtOutstandingAmount(debt);
+ }else{
+  debt.outstanding=(total-paid)/100;
+  if(allocated>0||!debt.outstanding){
+   const remaining=Math.min(total-paid,arrears-allocated),minimum=debtCents(debt.minimumPayment);
+   debt.missedPayments=minimum>0?Math.ceil(remaining/minimum):0;
+   debt.overdueCredit=minimum>0?(debt.missedPayments*minimum-remaining)/100:0;
+  }
+ }
+ if(cfSave(data)){debtPaymentContext=null;cfCloseModal();renderDebts();lifeToast("Payment recorded. Remaining: "+cfMoney(debtOutstandingAmount(debt)))}
 }
 async function deleteDebt(id){
+ const scope=cfScope;
  if(!await lifeConfirm("Delete this debt record? This cannot be undone.","Delete debt?"))return;
- const data=cfLoad();data[cfScope].debts=(data[cfScope].debts||[]).filter(d=>String(d.id)!==String(id));
+ const data=cfLoad();data[scope].debts=(data[scope].debts||[]).filter(d=>String(d.id)!==String(id));
  if(cfSave(data)){renderDebts();lifeToast("Debt deleted")}
 }
 
@@ -3346,14 +3456,14 @@ function lifeConfirm(message,title="Please confirm"){lifeOpenDialog(title,'<p st
 function lifeAskForm(title,fields,submitLabel="Save"){const html=fields.map((f,i)=>{const id="lifeAskField"+i,label='<label for="'+id+'">'+lifeEscape(f.label)+'</label>';if(f.type==="select")return '<div class="life-dialog-field">'+label+'<select id="'+id+'">'+f.options.map(o=>'<option value="'+lifeEscape(o.value)+'" '+(String(o.value)===String(f.value)?"selected":"")+'>'+lifeEscape(o.label)+'</option>').join("")+'</select></div>';return '<div class="life-dialog-field">'+label+'<input id="'+id+'" type="'+(f.type||"text")+'" '+(f.min!==undefined?'min="'+f.min+'"':"")+' '+(f.step!==undefined?'step="'+f.step+'"':"")+' '+(f.required?"required":"")+' value="'+lifeEscape(f.value??"")+'" placeholder="'+lifeEscape(f.placeholder||"")+'"></div>'}).join("");const overlay=lifeOpenDialog(title,'<form id="lifeAskForm" novalidate>'+html+'<div class="life-dialog-actions"><button type="button" class="secondary" id="lifeAskCancel">Cancel</button><button type="submit" class="primary">'+lifeEscape(submitLabel)+'</button></div></form>');return new Promise(resolve=>{lifeDialogResolver=resolve;overlay.querySelector("#lifeAskCancel").addEventListener("click",()=>lifeCloseDialog(null));overlay.querySelector("#lifeAskForm").addEventListener("submit",e=>{e.preventDefault();const values=fields.map((f,i)=>overlay.querySelector("#lifeAskField"+i).value);lifeCloseDialog(values)})})}
 function lifeSelectSync(select){if(!select||!select._lifeSelectButton)return;const option=select.options[select.selectedIndex];select._lifeSelectButton.textContent=option?option.textContent:"Choose";const menu=select._lifeSelectMenu;if(menu){menu.replaceChildren();Array.from(select.options).forEach((opt,index)=>{const item=document.createElement("button");item.type="button";item.className="life-select-option";item.textContent=opt.textContent;item.setAttribute("aria-selected",String(index===select.selectedIndex));item.addEventListener("click",()=>{select.selectedIndex=index;select.dispatchEvent(new Event("change",{bubbles:true}));lifeSelectSync(select);menu.classList.add("hidden");select._lifeSelectButton.setAttribute("aria-expanded","false")});menu.appendChild(item)})}}
 function lifeUpgradeSelect(select){if(!select||select.dataset.lifeSelectReady==="true")return;select.dataset.lifeSelectReady="true";select.classList.add("life-native-select");select.tabIndex=-1;select.setAttribute("aria-hidden","true");const wrap=document.createElement("div");wrap.className="life-select-wrap";select.parentNode.insertBefore(wrap,select);wrap.appendChild(select);const button=document.createElement("button");button.type="button";button.className="life-select-button";button.setAttribute("aria-haspopup","listbox");button.setAttribute("aria-expanded","false");const menu=document.createElement("div");menu.className="life-select-menu hidden";menu.setAttribute("role","listbox");wrap.append(button,menu);select._lifeSelectButton=button;select._lifeSelectMenu=menu;button.addEventListener("click",()=>{const open=!menu.classList.contains("hidden");document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"));if(!open){lifeSelectSync(select);menu.classList.remove("hidden");button.setAttribute("aria-expanded","true")}});select.addEventListener("change",()=>lifeSelectSync(select));lifeSelectSync(select);if(window.MutationObserver){const observer=new MutationObserver(()=>lifeSelectSync(select));observer.observe(select,{childList:true,subtree:true,characterData:true});select._lifeSelectObserver=observer}}
-function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;if(input.id==="cfFormDate"){input.dataset.lifeDateValue=input.value||"";input.value=input.dataset.lifeDateValue?input.dataset.lifeDateValue.split("-").reverse().join("/"):"";}input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
+function lifeUpgradeDate(input){if(!input||input.dataset.lifeDateReady==="true")return;input.dataset.lifeDateReady="true";input.type="text";input.readOnly=true;if((input.id==="cfFormDate"||input.id==="debtDue")){input.dataset.lifeDateValue=input.value||"";input.value=input.dataset.lifeDateValue?input.dataset.lifeDateValue.split("-").reverse().join("/"):"";}input.setAttribute("aria-haspopup","dialog");input.setAttribute("aria-label","Choose date");const wrap=document.createElement("div");wrap.className="life-date-wrap";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const button=document.createElement("button");button.type="button";button.className="life-date-button";button.textContent="▦";button.setAttribute("aria-label","Open calendar");button.addEventListener("click",()=>lifeOpenCalendar(input.id));wrap.appendChild(button);input.addEventListener("click",()=>lifeOpenCalendar(input.id))}
 function lifeUpgradeControls(root=document){root.querySelectorAll("select").forEach(lifeUpgradeSelect);root.querySelectorAll('input[type="date"]').forEach(lifeUpgradeDate)}
 function lifeDateToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const rawDate=input.id==="cfFormDate"?(input.dataset.lifeDateValue||""):input.value;const base=rawDate?new Date(rawDate+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
+function lifeOpenCalendar(inputId){const input=document.getElementById(inputId);if(!input)return;lifeCalendarInputId=inputId;const rawDate=(input.id==="cfFormDate"||input.id==="debtDue")?(input.dataset.lifeDateValue||""):input.value;const base=rawDate?new Date(rawDate+"T12:00:00"):new Date();lifeCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);lifeRenderCalendar()}
 
 function lifeRenderCalendar(){
  const input=document.getElementById(lifeCalendarInputId);if(!input)return;
- const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=input.id==="cfFormDate"?(input.dataset.lifeDateValue||""):input.value,today=lifeDateToday();
+ const y=lifeCalendarMonth.getFullYear(),m=lifeCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),selected=(input.id==="cfFormDate"||input.id==="debtDue")?(input.dataset.lifeDateValue||""):input.value,today=lifeDateToday();
  const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="life-calendar-weekday">'+d+'</div>').join("");let cells="";
  for(let i=0;i<first;i++)cells+='<div class="life-calendar-day empty" aria-hidden="true"></div>';
  for(let d=1;d<=days;d++){const v=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"),isToday=v===today;cells+='<button type="button" class="life-calendar-day '+(v===selected?"selected ":"")+(isToday?"today":"")+'" aria-pressed="'+(v===selected)+'" onclick="lifeChooseCalendarDate(\''+v+'\')">'+d+'</button>'}
@@ -3362,7 +3472,7 @@ function lifeRenderCalendar(){
 }
 function lifeShiftCalendar(amount){lifeCalendarMonth.setMonth(lifeCalendarMonth.getMonth()+amount);lifeRenderCalendar()}
 function lifeShiftCalendarYear(amount){lifeCalendarMonth.setFullYear(lifeCalendarMonth.getFullYear()+amount);lifeRenderCalendar()}
-function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){if(input.id==="cfFormDate"){input.dataset.lifeDateValue=value;input.value=value.split("-").reverse().join("/")}else input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
+function lifeChooseCalendarDate(value){const input=document.getElementById(lifeCalendarInputId);if(input){if((input.id==="cfFormDate"||input.id==="debtDue")){input.dataset.lifeDateValue=value;input.value=value.split("-").reverse().join("/")}else input.value=value;input.dispatchEvent(new Event("change",{bubbles:true}))}lifeCloseDialog(value)}
 document.addEventListener("click",e=>{if(!e.target.closest(".life-select-wrap"))document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded",String(!b.nextElementSibling?.classList.contains("hidden"))))});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const dialog=document.getElementById("lifeDialogOverlay");if(dialog){lifeCloseDialog(null);return}document.querySelectorAll(".life-select-menu").forEach(m=>m.classList.add("hidden"));document.querySelectorAll(".life-select-button").forEach(b=>b.setAttribute("aria-expanded","false"))}});
 if(window.MutationObserver){const lifeControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)lifeUpgradeControls(node)})));lifeControlObserver.observe(document.body,{childList:true,subtree:true})}
