@@ -1113,6 +1113,45 @@ body:not(.light) .life-calendar-day.selected{
   transform:translateY(-50%) scale(.94);
 }
 
+
+/* BOTTOM NAV — keep the active grey highlight centred on its tab */
+.bottom-nav{
+  box-sizing:border-box;
+  align-items:stretch;
+}
+.bottom-nav button{
+  position:relative;
+  box-sizing:border-box;
+  align-self:stretch;
+  min-width:0;
+  margin:0;
+  isolation:isolate;
+  background:transparent;
+}
+.bottom-nav button::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  border-radius:14px;
+  background:transparent;
+  transition:background-color var(--motion-ui) ease;
+}
+.bottom-nav button.active{
+  background:transparent!important;
+}
+.bottom-nav button.active::before{
+  background:var(--panel2);
+}
+.bottom-nav button svg,
+.bottom-nav button span{
+  position:relative;
+  z-index:1;
+}
+@media(min-width:700px){
+  .bottom-nav{box-sizing:border-box}
+}
+
 </style>
 </head>
 
