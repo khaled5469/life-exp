@@ -2217,8 +2217,7 @@ function cfSortedTransactions(){return [...(cfSpace().transactions||[])].sort((a
 function cfTransactionRow(t){
   const type=t.type==="income"?"income":"expense";
   const sign=type==="income"?"+":"−";
-
-  return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+'" onclick="editCashFlowTransaction(\\''+t.id+'\\')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+  return '<div class="cashflow-item"><button type="button" class="cashflow-item-description '+type+'" onclick="editCashFlowTransaction('+JSON.stringify(String(t.id))+')">'+cfEscape(t.title)+'</button><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t){
  const type=t.type==="income"?"income":"expense";
@@ -2288,7 +2287,7 @@ function renderCashFlowAccountManager(){
  if(!account){closeCashFlowAccountManager();return}
  const tx=(space.transactions||[]).filter(t=>t.account===account.name).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
  const balance=Number(account.opening||0)+tx.filter(t=>t.type==="income").reduce((v,t)=>v+Number(t.amount||0),0)-tx.filter(t=>t.type==="expense").reduce((v,t)=>v+Number(t.amount||0),0);
- document.getElementById("cfAccountManagerDetails").innerHTML='<div class="cashflow-summary-card cashflow-balance"><span>'+cfEscape(account.name)+'</span><strong>'+cfMoney(balance)+'</strong><small>'+cfEscape(account.type||"Account")+'+'</small></div><div class="cashflow-form-actions" style="margin-top:16px"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button><button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div>';
+ document.getElementById("cfAccountManagerDetails").innerHTML='<div class="cashflow-summary-card cashflow-balance"><span>'+cfEscape(account.name)+'</span><strong>'+cfMoney(balance)+'</strong><small>'+cfEscape(account.type||"Account")+'</small></div><div class="cashflow-form-actions" style="margin-top:16px"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button><button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div>';
  document.getElementById("cfAccountManagerTransactions").innerHTML=tx.length?tx.slice(0,20).map(t=>'<div class="cashflow-item"><span class="cashflow-item-description '+(t.type==="income"?"income":"expense")+'">'+cfEscape(t.title||"Transaction")+'<small>'+cfDate(t.date)+'</small></span><strong class="cashflow-item-amount '+(t.type==="income"?"income":"expense")+'">'+(t.type==="income"?"+":"−")+cfMoney(t.amount)+'</strong></div>').join(""):cfEmpty("No transactions are linked to this account yet.");
 }
 async function manageEditCashFlowAccount(){const id=cfManagedAccountId;await editCashFlowAccount(id);if(document.getElementById("cashFlowAccountManagerScreen")?.classList.contains("active"))renderCashFlowAccountManager()}
