@@ -120,9 +120,9 @@ final class UteReadProbe {
         if(pressureEnd)return "History end received · readings not verified";
         if(stressEnd)return "Stress history end · "+(stressIntegrity?"integrity matched":"integrity unverified")+" · no decoded values";
         if(!reading.isEmpty())return reading;
-        if(vital!=null&&vital.size()>0)return vital.brief();
-        if(sleep!=null&&sleep.dayCount()>0)return sleep.brief();
-        if(sports!=null&&sports.size()>0)return sports.brief();
+        if(vital!=null&&vital.size()>0)return vital.brief()+" · "+(vital.integrityVerified()?"Protocol checks passed":"Protocol checks incomplete or unverified");
+        if(sleep!=null&&sleep.dayCount()>0)return sleep.brief()+" · "+(sleep.ended()?"End received":"End not received");
+        if(sports!=null&&sports.size()>0)return sports.brief()+" · "+(sports.complete()?"Count/closure checks passed":"Count/closure checks incomplete");
         return matches>0?matches+" matching packets · unverified values":"No verified response";
     }
     boolean accept(byte[] data){return accept(data,plan.bulk);}

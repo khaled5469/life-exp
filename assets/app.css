@@ -1476,3 +1476,5 @@ button.primary,.save-button,.cashflow-add-transaction{background:var(--action)!i
 
 #healthScreen .health-tab-strip{grid-template-columns:repeat(5,minmax(0,1fr))}#healthScreen .health-tab-strip button{font-size:11px;padding:10px 1px}
 .watch-hub{display:grid;gap:12px}.watch-hub h2,.watch-hub p{margin:0}.watch-function-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border)}.watch-function-row:last-child{border-bottom:0}.watch-function-row>div{display:grid;gap:4px;min-width:0}.watch-function-row small{color:var(--muted);font-size:11px}.watch-function-row .small{color:var(--accent);overflow-wrap:anywhere}.watch-pending-list{display:grid;gap:8px;margin:12px 0}.watch-pending-list span{display:block;background:var(--panel2);padding:10px;border-radius:10px;font-size:13px;color:var(--muted)}
+
+.watch-review-row .health-watch-status{justify-self:start;text-align:left;white-space:normal}.watch-review-row button{flex-shrink:0;min-height:42px}.watch-review-row strong{overflow-wrap:anywhere}

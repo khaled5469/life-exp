@@ -37,7 +37,7 @@ function renderHealthDiary(){
  renderHealthPlanning(diary);
  renderWatchCard();
  renderStepTracker(diary);
- renderVitalTracker(diary);renderSleepTracker(diary);renderSportsTracker(diary);
+ renderVitalTracker(diary);renderSleepTracker(diary);renderSportsTracker(diary);renderWatchReviewQueue(diary);
 }
 function openHealthMealForm(id=null,planId=null){
  const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;
@@ -95,7 +95,7 @@ function setHealthTab(tab){
  if(!["overview","nutrition","workouts","progress","watch"].includes(tab))return;
  healthTab=tab;
  if(tab==="overview")renderWatchCard();
- if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();renderSportsTracker();}
+ if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();renderSportsTracker();renderWatchReviewQueue();}
  document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
 }
@@ -273,8 +273,8 @@ function renderStepTracker(diary=healthDiaryLoad()){
 }
 function refreshWearableReturn(){
  if(storageGet(KEY_LOGIN)!=="true")return;
- renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();renderSportsTracker();
- if(healthStepPreview()&&activeScreenId==="healthScreen")setHealthTab("overview");
+ renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();renderSportsTracker();renderWatchReviewQueue();
+ if(healthStepPreview()&&activeScreenId==="healthScreen"&&healthTab!=="watch")setHealthTab("overview");
 }
 async function reviewHealthSteps(){
  const p=healthStepPreview();if(!p)return lifeToast("No new step readings to review.");
@@ -474,8 +474,8 @@ function renderPersistentWatch(){
  const p=watchPersistentState();
  badge.textContent=p.available?persistentWatchLabel(p.state):"APK only";
  badge.dataset.tone=p.state==="connected"?"connected":p.active?"pending":"neutral";
- document.getElementById("watchLinkDevice").textContent=p.name||"No active watch link";
- document.getElementById("watchLinkConnect").disabled=!p.available||p.active;
+ document.getElementById("watchLinkDevice").textContent=p.state==="unavailable"?"Connection ended. Select your watch again.":p.name||"No active watch link";
+ const connect=document.getElementById("watchLinkConnect");connect.disabled=!p.available||p.active;connect.textContent=p.state==="unavailable"?"Try again":"Keep watch connected";
  document.getElementById("watchLinkDisconnect").disabled=!p.available||!p.active;
 }
 function keepWatchConnected(){
@@ -495,6 +495,7 @@ function renderWatchCard(){
  if(available)try{raw=JSON.parse(bridge.getWearableStatus())}catch(e){}
  const m=watchCardModel(raw,available),link=watchPersistentState();
  if(link.active){m.status=persistentWatchLabel(link.state);m.name=link.name||m.name;m.tone=link.state==="connected"?"connected":"pending";m.hint="Persistent Bluetooth link enabled. Diagnostic tests can temporarily pause the link."}
+ if(link.available&&link.state==="unavailable"){m.status="Link unavailable";m.name=link.name||m.name;m.tone="neutral";m.hint="Reconnect in the Watch tab when Bluetooth and your watch are available. Saved records are unchanged."}
  badge.textContent=m.status;badge.dataset.tone=m.tone;
  document.getElementById("healthWatchName").textContent=m.name;
  document.getElementById("healthWatchCheck").textContent=m.check;
@@ -502,6 +503,42 @@ function renderWatchCard(){
  document.getElementById("healthWatchHint").textContent=m.hint;
  document.getElementById("healthWatchInspect").disabled=!available;
  renderPersistentWatch();
+}
+/* Pending native previews and saved day counts are deliberately separate.
+ * A response packet or test result string is not evidence of a usable import. */
+function watchReviewModel(diary,date,previews){
+ const specs=[
+  ["steps","Steps","received hours",diary.steps.filter(r=>r.date===date).length,"saved hours"],
+  ["heart","Heart rate","readings",diary.vitals.filter(r=>r.metric==="heart"&&r.date===date).length,"saved readings"],
+  ["oxygen","Blood oxygen","readings",diary.vitals.filter(r=>r.metric==="oxygen"&&r.date===date).length,"saved readings"],
+  ["sleep","Sleep","nights",diary.sleep.filter(r=>r.date===date).length,"saved nights"],
+  ["sports","Watch workouts","sessions",diary.watchSports.filter(r=>r.start.slice(0,10)===date).length,"saved sessions"]
+ ];
+ return specs.map(([id,name,unit,saved,savedUnit])=>{
+  const pending=previews[id]?.records?.length||0;
+  return {id,name,pending,saved,status:pending?"Ready to review":saved?"Saved for selected day":"No saved data",detail:(pending?pending+" "+unit+" to compare · ":"")+(saved?saved+" "+savedUnit:"No records for selected day")};
+ });
+}
+function renderWatchReviewQueue(diary=healthDiaryLoad()){
+ const host=document.getElementById("watchReviewQueue");if(!host)return;
+ const previews={steps:healthStepPreview(),heart:healthVitalPreview("heart"),oxygen:healthVitalPreview("oxygen"),sleep:healthSleepPreview(),sports:healthSportsPreview()};
+ const rows=watchReviewModel(diary,healthDiaryDay,previews),count=rows.filter(r=>r.pending>0).length;
+ document.getElementById("watchReviewSummary").textContent=count?count+" data types ready to review · "+healthDiaryDay:"Saved records for "+healthDiaryDay+" · no new previews";
+ host.innerHTML=rows.map(r=>'<div class="watch-function-row watch-review-row"><div><strong>'+lifeEscape(r.name)+'</strong><small>'+lifeEscape(r.detail)+'</small><span class="health-watch-status" data-tone="'+(r.pending?"pending":r.saved?"connected":"neutral")+'">'+lifeEscape(r.status)+'</span></div>'+
+  (r.pending?'<button class="primary" type="button" data-watch-review="'+r.id+'" onclick="openWatchReview(this.dataset.watchReview)">Review</button>':'')+'</div>').join("");
+}
+function openWatchReview(id){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ if(id==="steps")return reviewHealthSteps();
+ if(id==="heart"||id==="oxygen")return reviewHealthVitals(id);
+ if(id==="sleep"||id==="sports"){
+  const preview=id==="sleep"?healthSleepPreview():healthSportsPreview();
+  if(!preview)return lifeToast("No preview to review. Run the matching watch test first.");
+  const host=document.getElementById(id==="sleep"?"watchSleepHistory":"watchSportsHistory");
+  const button=host?.querySelector(id==="sleep"?"[data-sleep-date]":"[data-sports-key][onclick^=review]");
+  if(!button)return lifeToast("No preview to review.");
+  button.focus({preventScroll:true});button.scrollIntoView({block:"center",behavior:"auto"});
+ }
 }
 const WATCH_TESTS=[
  ["battery","Battery","Battery percentage"],["firmware","Firmware","Device version (read only)"],

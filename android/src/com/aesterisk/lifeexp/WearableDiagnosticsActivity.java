@@ -470,7 +470,7 @@ public final class WearableDiagnosticsActivity extends Activity {
                     discoveryReport=out.toString();reportText=discoveryReport;
                     discoveryDiagnostics="Function: Service discovery\nService count: "+services.size()+"\nUTE service detected: "+(ute!=null?"yes":"no")+"\nReadable UTE capability characteristic: "+(canRead?"yes":"no");
                     capabilityDiagnostics=discoveryDiagnostics;diagnosticText=discoveryDiagnostics;report.setText(reportText);setCopyEnabled(true);
-                    recordOutcome(selectedName,canRead?"ute-ready":"inspected");closeGatt();capabilityButton.setEnabled(canRead);status.setText("Disconnected · Service discovery complete. Copy the report or read the optional UTE capability bitmap if available.");
+                    recordOutcome(selectedName,canRead?"ute-ready":"inspected");closeGatt();resumePersistentLink();capabilityButton.setEnabled(canRead);status.setText("Disconnected · Service discovery complete. Copy the report or read the optional UTE capability bitmap if available.");
                     scanButton.setEnabled(true);stopButton.setEnabled(false);
                 }catch(SecurityException e){failed("Bluetooth permission was lost.");}
             }});
@@ -536,7 +536,7 @@ public final class WearableDiagnosticsActivity extends Activity {
             "\nCapability check only: no health history requested and no write operation performed.";
         capabilityDiagnostics=discoveryDiagnostics+"\n\nFunction: UTE capability check\n20-byte capability read: verified\nLegacy step method: "+(bulkStep?"no":"yes");diagnosticText=capabilityDiagnostics;
         report.setText(reportText);setCopyEnabled(true);
-        recordOutcome(selectedName,"capabilities");closeGatt();capabilityMode=false;status.setText("Disconnected · Capability check complete. Copy this report for the next step.");
+        recordOutcome(selectedName,"capabilities");closeGatt();resumePersistentLink();capabilityMode=false;status.setText("Disconnected · Capability check complete. Copy this report for the next step.");
         scanButton.setEnabled(true);stopButton.setEnabled(false);capabilityButton.setEnabled(selectedCandidate!=null);stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);
     }
     private void subscribeForStepReply(BluetoothGatt gatt){
@@ -598,7 +598,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         diagnosticText=capabilityDiagnostics+"\n\nFunction: Legacy steps\n"+(result==null?"No results":result.diagnostics())+"\nPreview available: "+(reviewReady?"yes":"no");
         report.setText(reportText);setCopyEnabled(true);
         recordOutcome(selectedName,result!=null&&result.count()>0?"steps-preview":"steps-empty");
-        closeGatt();capabilityMode=false;status.setText(reviewReady?"Disconnected · Steps ready to review and save in Health.":"Disconnected · "+reason);scanButton.setEnabled(true);stopButton.setEnabled(false);
+        closeGatt();resumePersistentLink();capabilityMode=false;status.setText(reviewReady?"Disconnected · Steps ready to review and save in Health.":"Disconnected · "+reason);scanButton.setEnabled(true);stopButton.setEnabled(false);
         capabilityButton.setEnabled(selectedCandidate!=null);stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);
     }
     private void handleFunctionFeature(BluetoothGatt gatt,BluetoothGattCharacteristic ch,byte[] value,int result){
@@ -683,7 +683,7 @@ public final class WearableDiagnosticsActivity extends Activity {
             status.setText("Finished "+batch.completed()+"/"+batch.total()+" tests. Preparing next connection…");
             scanButton.setEnabled(false);stopButton.setEnabled(true);handler.postDelayed(nextBatchTest,700L);return;
         }
-        status.setText("Disconnected · "+reason);scanButton.setEnabled(true);stopButton.setEnabled(false);
+        resumePersistentLink();status.setText("Disconnected · "+reason);scanButton.setEnabled(true);stopButton.setEnabled(false);
     }
     private void startBatch(Candidate c){
         if(batchActive||!foreground||!hasNearby())return;
@@ -709,7 +709,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         handler.removeCallbacks(nextBatchTest);batchActive=false;batchCandidate=null;
         if(batch!=null){batch.stop();reportText=batch.report()+"\n\nStopped: "+reason;diagnosticText=batch.diagnostics();report.setText(reportText);setCopyEnabled(true);}
         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        closeGatt();status.setText(reason+" Copy partial report if needed.");scanButton.setEnabled(true);stopButton.setEnabled(false);
+        closeGatt();resumePersistentLink();status.setText(reason+" Copy partial report if needed.");scanButton.setEnabled(true);stopButton.setEnabled(false);
     }
     private static String standardLabel(String uuid){
         if(uuid.startsWith("0000180f-"))return " (Battery)";
@@ -729,7 +729,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if((flags&BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)!=0)names.add("write-no-response-capable");
         return android.text.TextUtils.join(", ",names);
     }
-    private void failed(String text){if(functionMode){finishFunction(text);return;}if(stepMode&&stepProbe!=null){finishStepProbe(text);return;}recordOutcome(selectedName,"failed");closeGatt();capabilityMode=false;status.setText(text);scanButton.setEnabled(true);stopButton.setEnabled(false);if(capabilityButton!=null)capabilityButton.setEnabled(selectedCandidate!=null&&legacyVerified);if(stepButton!=null)stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);}
+    private void failed(String text){if(functionMode){finishFunction(text);return;}if(stepMode&&stepProbe!=null){finishStepProbe(text);return;}recordOutcome(selectedName,"failed");closeGatt();resumePersistentLink();capabilityMode=false;status.setText(text);scanButton.setEnabled(true);stopButton.setEnabled(false);if(capabilityButton!=null)capabilityButton.setEnabled(selectedCandidate!=null&&legacyVerified);if(stepButton!=null)stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);}
     private void resumePersistentLink(){
         if(pausedPersistentLink){pausedPersistentLink=false;WatchLinkService.resumeAfterDiagnostics();}
     }

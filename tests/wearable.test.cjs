@@ -63,7 +63,7 @@ test("run-all has a single explicit opt-in and cancels queued next connections",
 test("persistent link has a private connected-device foreground service and no data requests",()=>{
  const service=read("android/src/com/aesterisk/lifeexp/WatchLinkService.java");
  assert.match(manifest,/FOREGROUND_SERVICE_CONNECTED_DEVICE/);assert.match(manifest,/WatchLinkService" android:exported="false" android:foregroundServiceType="connectedDevice"/);
- assert.match(service,/startForeground\(NOTICE/);assert.match(service,/BluetoothProfile.STATE_CONNECTED/);assert.match(service,/RETRIES=\{5000L,15000L,30000L\}/);assert.match(service,/START_NOT_STICKY/);
+ assert.match(service,/startForeground\(NOTICE/);assert.match(service,/BluetoothProfile.STATE_CONNECTED/);assert.match(read("android/src/com/aesterisk/lifeexp/WatchLinkRetry.java"),/RETRIES=\{5000L,15000L,30000L\}/);assert.match(service,/START_NOT_STICKY/);
  for(const method of ["writeCharacteristic","readCharacteristic","writeDescriptor","setCharacteristicNotification","createBond","removeBond","getSharedPreferences"])assert.ok(!service.includes("."+method+"("));
  assert.match(activity,/WatchLinkService.pauseForDiagnostics\(\)/);assert.match(activity,/WatchLinkService.resumeAfterDiagnostics\(\)/);assert.match(page,/id="watchLinkConnect"/);
 });
@@ -116,4 +116,14 @@ test("My Watch card is the first Health overview card",()=>{
  assert.equal((overview.match(/id="healthWatchStatus"/g)||[]).length,1);
  assert.ok(overview.indexOf('health-watch-card')<overview.indexOf('health-focus-card'));
  assert.match(overview,/onclick="setHealthTab\('watch'\)">Watch functions/);
+});
+
+test("persistent watch link resumes after individual checks and batch terminals, preserves failure until retry",()=>{
+ const service=read("android/src/com/aesterisk/lifeexp/WatchLinkService.java");
+ assert.match(service,/retry.connected\(SystemClock.elapsedRealtime\(\)\)/);
+ assert.match(service,/retry.nextDelay\(SystemClock.elapsedRealtime\(\)\)/);
+ assert.match(service,/unavailable\?"unavailable":"off"/);
+ assert.match(activity,/resumePersistentLink\(\);status.setText\("Disconnected · "\+reason\)/);
+ assert.match(activity,/closeGatt\(\);resumePersistentLink\(\);status.setText\(reason\+" Copy partial report/);
+ assert.match(activity,/closeGatt\(\);resumePersistentLink\(\);capabilityMode=false;status.setText\(reviewReady/);
 });
