@@ -86,6 +86,12 @@ final class SportsHistoryPreview {
     }
     String brief(){return size()+" closed workout summaries · provisional";}
     private static String hr(int value){return value>40&&value<200?value+" bpm":"not available";}
+    String diagnostics(){
+        return "Announced session count: "+(announced<0?"not received":announced)+"\nWorkout headers: "+headerFrames+
+            "\nSession end markers: "+endMarkers+"\nUnique closed sessions: "+size()+"\nRepeated count headers: "+duplicateCountFrames+
+            "\nDuplicate sessions: "+duplicates+"\nConflicts: "+conflicts+"\nRejected/unclosed frames: "+(rejected+(active==null?0:1))+
+            "\nOther sports frames: "+otherFrames+"\nCount/closure checks: "+(complete()?"passed":"incomplete/unverified");
+    }
     String report(){
         StringBuilder s=new StringBuilder("Sports history · provisional\nWatch-announced workouts: ").append(announced<0?"not received":announced)
             .append("\nWorkout headers: ").append(headerFrames).append("\nSession end markers: ").append(endMarkers)

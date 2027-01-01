@@ -39,6 +39,12 @@ final class LegacyStepProbe {
     int count(){return hours.size();}
     boolean reviewable(){return !hours.isEmpty()&&conflicts==0&&malformed==0&&(shortReply.equals("B2 FD")||shortReply.startsWith("B2 FD "));}
     Map<String,Integer> records(){return new LinkedHashMap<>(hours);}
+    String diagnostics(){
+        return "Unique hourly records: "+count()+"\nIgnored duplicate hours: "+duplicates+"\nConflicting duplicates: "+conflicts+
+            "\nRejected step records: "+malformed+"\nShort reply received: "+(!shortReply.isEmpty()?"yes":"no")+
+            "\nRecognized end marker: "+((shortReply.equals("B2 FD")||shortReply.startsWith("B2 FD "))?"yes":"no")+
+            "\nReady for local review: "+(reviewable()?"yes":"no");
+    }
     String summary(){
         Map<String,Long> totals=new TreeMap<>();
         Map<String,Integer> dayCounts=new TreeMap<>();

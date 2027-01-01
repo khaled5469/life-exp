@@ -78,6 +78,17 @@ final class UteReadProbe {
         }
         return false;
     }
+    /** Shareable counters only. Do not derive this by redacting the private report. */
+    String diagnostics(){
+        StringBuilder s=new StringBuilder("Function: ").append(plan.label)
+            .append("\nChannel: ").append(plan.bulk?"UTE bulk":"UTE control")
+            .append("\nMatching packets: ").append(matches).append("\nOther packets ignored: ").append(ignored)
+            .append("\nDevice reading received: ").append(reading.isEmpty()?"no":"yes");
+        if(vital!=null)s.append("\n").append(vital.diagnostics());
+        if(sleep!=null)s.append("\n").append(sleep.diagnostics());
+        if(sports!=null)s.append("\n").append(sports.diagnostics());
+        return s.toString();
+    }
     String report(){
         StringBuilder s=new StringBuilder("LIFE EXP watch function test\nFunction: ").append(plan.label).append("\nChannel: ").append(plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching response packets: ").append(matches).append("\nOther packets ignored: ").append(ignored);

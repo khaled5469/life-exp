@@ -67,3 +67,16 @@ test("persistent link has a private connected-device foreground service and no d
  for(const method of ["writeCharacteristic","readCharacteristic","writeDescriptor","setCharacteristicNotification","createBond","removeBond","getSharedPreferences"])assert.ok(!service.includes("."+method+"("));
  assert.match(activity,/WatchLinkService.pauseForDiagnostics\(\)/);assert.match(activity,/WatchLinkService.resumeAfterDiagnostics\(\)/);assert.match(page,/id="watchLinkConnect"/);
 });
+
+test("watch clipboard defaults to structured diagnostics, full copy is separately confirmed and marked sensitive",()=>{
+ assert.match(activity,/copyButton = button\("Copy diagnostics only"\)/);
+ assert.match(activity,/copyReport\(false\)/);
+ assert.match(activity,/fullCopyButton=button\("Copy full preview \(contains personal data\)"\)/);
+ assert.match(activity,/confirmFullCopy\(\)/);
+ assert.match(activity,/setPositiveButton\("Copy full preview"[\s\S]*copyReport\(true\)/);
+ assert.match(activity,/String content=full\?reportText:diagnosticText/);
+ assert.match(activity,/extras\.putBoolean\("android\.content\.extra\.IS_SENSITIVE",true\)/);
+ assert.match(activity,/batch\.finishCurrent\(requestedFunction,single,safe\)/);
+ assert.match(activity,/diagnosticText=batch\.diagnostics\(\)/);
+ assert.match(page,/Copy diagnostics only in the lab/);
+});

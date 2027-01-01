@@ -77,6 +77,15 @@ final class VitalHistoryPreview {
         int count,min=Integer.MAX_VALUE,max,sum;
         void add(int value){count++;min=Math.min(min,value);max=Math.max(max,value);sum+=value;}
     }
+    String diagnostics(){
+        StringBuilder s=new StringBuilder("Valid samples: ").append(size()).append("\nMissing/sentinel samples: ").append(missing)
+            .append("\nOut-of-range samples omitted: ").append(outOfRange).append("\nRejected frames/timestamps: ").append(ignoredFrames)
+            .append("\nDuplicate samples: ").append(duplicate).append("\nConflicting duplicates: ").append(conflict)
+            .append("\nEnd marker: ").append(end?"received":"not received");
+        if("heart".equals(metric))s.append("\nHourly summary frames: ").append(hourSummary).append("\nResting summary frames: ").append(restSummary);
+        if("oxygen".equals(metric))s.append("\nIntegrity check: ").append(end?(crcValid?"matched":"mismatch"):"not available");
+        return s.append("\nProtocol checks: ").append(integrityVerified()?"passed":"incomplete/unverified").toString();
+    }
     String report(){
         String unit="heart".equals(metric)?" bpm":"%";
         StringBuilder out=new StringBuilder("Decoded watch history · provisional\nSample interval: ").append(interval)

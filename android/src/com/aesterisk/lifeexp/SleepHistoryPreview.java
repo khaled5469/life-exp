@@ -43,6 +43,13 @@ final class SleepHistoryPreview {
     boolean ended(){return end;}
     int dayCount(){return days.size();}
     String brief(){return days.size()+" dated sleep headers · "+dataPackets+" section packets";}
+    String diagnostics(){
+        int completeSections=0,incompleteDays=0;
+        for(Day d:days.values()){completeSections+=d.sections.size()/6;if(d.sections.size()%6!=0)incompleteDays++;}
+        return "Dated header count: "+dayCount()+"\nSection packets: "+dataPackets+"\nComplete section-sized records: "+completeSections+
+            "\nDays with incomplete section bytes: "+incompleteDays+"\nDuplicate headers: "+duplicates+"\nRejected packets: "+rejects+
+            "\nEnd marker: "+(end?"received":"not received")+"\nSection payload available: "+(dataPackets>0?"yes":"no");
+    }
     String report(){
         StringBuilder out=new StringBuilder("Sleep history · provisional\nDated headers: ").append(dayCount()).append("\nSection packets: ").append(dataPackets)
             .append("\nDuplicate headers: ").append(duplicates).append("\nRejected packets: ").append(rejects).append("\nEnd marker: ").append(end?"received":"not received");

@@ -103,7 +103,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private CheckBox showOther;
     private TextView status, report;
     private LinearLayout results;
-    private Button scanButton, stopButton, copyButton, capabilityButton, stepButton, reviewButton;
+    private Button scanButton, stopButton, copyButton, fullCopyButton, capabilityButton, stepButton, reviewButton;
     private Candidate selectedCandidate;
     private boolean capabilityMode,stepMode,legacyVerified;
     private int stepPhase;
@@ -126,7 +126,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private static final UUID UTE_SERVICE = UUID.fromString("000055ff-0000-1000-8000-00805f9b34fb");
     private static final UUID UTE_BULK_SERVICE = UUID.fromString("000056ff-0000-1000-8000-00805f9b34fb");
     private static final UUID UTE_BULK_FEATURES = UUID.fromString("000034f1-0000-1000-8000-00805f9b34fb");
-    private String selectedName = "", reportText = "";
+    private String selectedName = "", reportText = "", diagnosticText = "", discoveryDiagnostics = "", capabilityDiagnostics = "";
 
     private static final class Candidate {
         final BluetoothDevice device; final String name; final String detail;
@@ -162,7 +162,9 @@ public final class WearableDiagnosticsActivity extends Activity {
         capabilityButton=button("Read UTE capabilities");capabilityButton.setEnabled(false);capabilityButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmCapabilityRead();}});root.addView(capabilityButton);
         stepButton=button("Test legacy step reading");stepButton.setEnabled(false);stepButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmStepProbe();}});root.addView(stepButton);
         reviewButton=button("Review and save steps in Health");reviewButton.setEnabled(false);reviewButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){finish();}});root.addView(reviewButton);
-        copyButton = button(batchMode?"Copy combined report":"Copy service report");copyButton.setEnabled(false);copyButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){copyReport();}});root.addView(copyButton);
+        copyButton = button("Copy diagnostics only");copyButton.setEnabled(false);copyButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){copyReport(false);}});root.addView(copyButton);
+        root.addView(label("Diagnostics include test counts and status only. Personal readings stay in the preview.",13,MUTED));
+        fullCopyButton=button("Copy full preview (contains personal data)");fullCopyButton.setEnabled(false);fullCopyButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmFullCopy();}});root.addView(fullCopyButton);
         setContentView(scroll);
     }
     private int dp(int value){return (int)(value*getResources().getDisplayMetrics().density+.5f);}
@@ -233,7 +235,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     };
     private void startScan(){
         if(!foreground||!hasNearby())return;
-        cancelCheck("Preparing scan…");candidates.clear();results.removeAllViews();report.setText("");reportText="";copyButton.setEnabled(false);capabilityButton.setEnabled(false);stepButton.setEnabled(false);legacyVerified=false;selectedCandidate=null;discoveryReport="";
+        cancelCheck("Preparing scan…");candidates.clear();results.removeAllViews();report.setText("");reportText="";diagnosticText="";discoveryDiagnostics="";capabilityDiagnostics="";setCopyEnabled(false);capabilityButton.setEnabled(false);stepButton.setEnabled(false);legacyVerified=false;selectedCandidate=null;discoveryReport="";
         try{
             if(!adapter.isEnabled()){status.setText("Turn Bluetooth on in Android settings, then retry.");return;}
             // Already-connected BLE devices and paired watch names can be listed
@@ -307,7 +309,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if(!foreground||!hasNearby()||(readSteps&&(!legacyVerified||c!=selectedCandidate)))return;
         if(!pausedPersistentLink)pausedPersistentLink=WatchLinkService.pauseForDiagnostics();
         closeGatt();functionMode=runFunction;functionPhase=0;firstFeatures=null;functionProbe=null;if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
-        if(!readCapabilities){legacyVerified=false;discoveryReport="";if(!batchActive){reportText="";report.setText("");copyButton.setEnabled(false);}selectedCandidate=c;}
+        if(!readCapabilities){legacyVerified=false;discoveryReport="";if(!batchActive){reportText="";diagnosticText="";discoveryDiagnostics="";capabilityDiagnostics="";report.setText("");setCopyEnabled(false);}selectedCandidate=c;}
         status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · ":"")+(runFunction?"Connecting for "+UteReadProbe.label(requestedFunction)+" on ":readSteps?"Rechecking legacy step capability on ":readCapabilities?"Checking UTE hardware capabilities on ":"Discovering services on ")+c.name+"…");scanButton.setEnabled(false);stopButton.setEnabled(true);
         try{
             activeGatt=c.device.connectGatt(this,false,gattCallback,BluetoothDevice.TRANSPORT_LE);
@@ -361,7 +363,9 @@ public final class WearableDiagnosticsActivity extends Activity {
                     out.append("\nUTE service: ").append(ute==null?"not detected":"detected");
                     out.append("\nRead-capable UTE bulk feature characteristic: ").append(canRead?"yes":"no");
                     out.append("\nDiscovery only. No data values were requested, no settings changed. No device address included.");
-                    discoveryReport=out.toString();reportText=discoveryReport;report.setText(reportText);copyButton.setEnabled(true);
+                    discoveryReport=out.toString();reportText=discoveryReport;
+                    discoveryDiagnostics="Function: Service discovery\nService count: "+services.size()+"\nUTE service detected: "+(ute!=null?"yes":"no")+"\nReadable UTE capability characteristic: "+(canRead?"yes":"no");
+                    capabilityDiagnostics=discoveryDiagnostics;diagnosticText=discoveryDiagnostics;report.setText(reportText);setCopyEnabled(true);
                     recordOutcome(selectedName,canRead?"ute-ready":"inspected");closeGatt();capabilityButton.setEnabled(canRead);status.setText("Disconnected · Service discovery complete. Copy the report or read the optional UTE capability bitmap if available.");
                     scanButton.setEnabled(true);stopButton.setEnabled(false);
                 }catch(SecurityException e){failed("Bluetooth permission was lost.");}
@@ -424,7 +428,8 @@ public final class WearableDiagnosticsActivity extends Activity {
         legacyVerified=!bulkStep;
         reportText=discoveryReport+"\n\nUTE capability read (20 bytes): verified\nFunction-list 8 flag 0x20: "+(bulkStep?"set (bulk step method)":"clear (legacy step method)")+
             "\nCapability check only: no health history requested and no write operation performed.";
-        report.setText(reportText);copyButton.setEnabled(true);
+        capabilityDiagnostics=discoveryDiagnostics+"\n\nFunction: UTE capability check\n20-byte capability read: verified\nLegacy step method: "+(bulkStep?"no":"yes");diagnosticText=capabilityDiagnostics;
+        report.setText(reportText);setCopyEnabled(true);
         recordOutcome(selectedName,"capabilities");closeGatt();capabilityMode=false;status.setText("Disconnected · Capability check complete. Copy this report for the next step.");
         scanButton.setEnabled(true);stopButton.setEnabled(false);capabilityButton.setEnabled(selectedCandidate!=null);stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);
     }
@@ -476,7 +481,8 @@ public final class WearableDiagnosticsActivity extends Activity {
         boolean reviewReady=reason.startsWith("Received short B2 response")&&publishStepPreview(result);
         reviewButton.setEnabled(reviewReady);
         reportText=reportText.split("\\n\\nLegacy step query",2)[0]+"\n\n"+(result==null?"Legacy step query · no results":result.summary())+"\nResult: "+reason;
-        report.setText(reportText);copyButton.setEnabled(true);
+        diagnosticText=capabilityDiagnostics+"\n\nFunction: Legacy steps\n"+(result==null?"No results":result.diagnostics())+"\nPreview available: "+(reviewReady?"yes":"no");
+        report.setText(reportText);setCopyEnabled(true);
         recordOutcome(selectedName,result!=null&&result.count()>0?"steps-preview":"steps-empty");
         closeGatt();capabilityMode=false;status.setText(reviewReady?"Disconnected · Steps ready to review and save in Health.":"Disconnected · "+reason);scanButton.setEnabled(true);stopButton.setEnabled(false);
         capabilityButton.setEnabled(selectedCandidate!=null);stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);
@@ -525,13 +531,14 @@ public final class WearableDiagnosticsActivity extends Activity {
         UteReadProbe result=functionProbe;
         String summary=result==null?"LIFE EXP watch function test\nFunction: "+UteReadProbe.label(requestedFunction):result.report();
         String single=summary+"\nResult: "+reason;
-        if(!batchActive){reportText=single;report.setText(reportText);copyButton.setEnabled(true);}
+        String safe=result==null?"Function: "+UteReadProbe.label(requestedFunction)+"\nNo verified query response":result.diagnostics();
+        if(!batchActive){reportText=single;diagnosticText=safe;report.setText(reportText);setCopyEnabled(true);}
         recordFunction(requestedFunction,result==null?"No verified response":result.summaryReading());
         recordOutcome(selectedName,result!=null&&result.matches>0?"function-preview":"failed");
         closeGatt();
         if(batchActive){
-            if(!batch.finishCurrent(requestedFunction,single)){stopBatch("Batch state mismatch; stopped safely.");return;}
-            reportText=batch.report();report.setText(reportText);copyButton.setEnabled(true);
+            if(!batch.finishCurrent(requestedFunction,single,safe)){stopBatch("Batch state mismatch; stopped safely.");return;}
+            reportText=batch.report();diagnosticText=batch.diagnostics();report.setText(reportText);setCopyEnabled(true);
             if(batch.current()==null){completeBatch();return;}
             status.setText("Finished "+batch.completed()+"/"+batch.total()+" tests. Preparing next connection…");
             scanButton.setEnabled(false);stopButton.setEnabled(true);handler.postDelayed(nextBatchTest,700L);return;
@@ -542,7 +549,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if(batchActive||!foreground||!hasNearby())return;
         batch=new WatchBatch();batchCandidate=c;batchActive=true;
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        reportText=batch.report();report.setText(reportText);copyButton.setEnabled(false);
+        reportText=batch.report();diagnosticText=batch.diagnostics();report.setText(reportText);setCopyEnabled(false);
         scanButton.setEnabled(false);stopButton.setEnabled(true);runNextBatchTest();
     }
     private void runNextBatchTest(){
@@ -554,13 +561,13 @@ public final class WearableDiagnosticsActivity extends Activity {
     private void completeBatch(){
         handler.removeCallbacks(nextBatchTest);batchActive=false;batchCandidate=null;
         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        reportText=batch.report();report.setText(reportText);copyButton.setEnabled(true);
-        status.setText("All "+batch.total()+" tests complete. Copy the combined report.");resumePersistentLink();
+        reportText=batch.report();diagnosticText=batch.diagnostics();report.setText(reportText);setCopyEnabled(true);
+        status.setText("All "+batch.total()+" tests complete. Copy diagnostics only for troubleshooting.");resumePersistentLink();
         scanButton.setEnabled(true);stopButton.setEnabled(false);
     }
     private void stopBatch(String reason){
         handler.removeCallbacks(nextBatchTest);batchActive=false;batchCandidate=null;
-        if(batch!=null){batch.stop();reportText=batch.report()+"\n\nStopped: "+reason;report.setText(reportText);copyButton.setEnabled(true);}
+        if(batch!=null){batch.stop();reportText=batch.report()+"\n\nStopped: "+reason;diagnosticText=batch.diagnostics();report.setText(reportText);setCopyEnabled(true);}
         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         closeGatt();status.setText(reason+" Copy partial report if needed.");scanButton.setEnabled(true);stopButton.setEnabled(false);
     }
@@ -592,9 +599,32 @@ public final class WearableDiagnosticsActivity extends Activity {
         if(old!=null){try{old.disconnect();}catch(SecurityException ignored){}try{old.close();}catch(SecurityException ignored){}}
     }
     private void cancelCheck(String text){stopScan();if(batchActive){stopBatch(text);resumePersistentLink();return;}if(activeGatt!=null)recordOutcome(selectedName,"cancelled");closeGatt();if(status!=null)status.setText(text);if(scanButton!=null)scanButton.setEnabled(true);if(stopButton!=null)stopButton.setEnabled(false);if(stepButton!=null)stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);resumePersistentLink();}
-    private void copyReport(){
+    private void setCopyEnabled(boolean enabled){
+        copyButton.setEnabled(enabled&&!diagnosticText.isEmpty());
+        fullCopyButton.setEnabled(enabled&&!reportText.isEmpty());
+    }
+    private void confirmFullCopy(){
         if(reportText.isEmpty())return;
+        new AlertDialog.Builder(this).setTitle("Copy personal watch preview?")
+            .setMessage("This includes dated health or workout readings and may include your watch name. Anything you paste into another app will be shared with that app. For troubleshooting, use Copy diagnostics only instead.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Copy full preview",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface dialog,int which){copyReport(true);}}).show();
+    }
+    private int buildCode(){
+        try{return getPackageManager().getPackageInfo(getPackageName(),0).versionCode;}catch(PackageManager.NameNotFoundException ignored){return 0;}
+    }
+    private void copyReport(boolean full){
+        String content=full?reportText:diagnosticText;if(content.isEmpty())return;
         ClipboardManager clipboard=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
-        if(clipboard!=null){clipboard.setPrimaryClip(ClipData.newPlainText("Wearable service report",reportText));Toast.makeText(this,"Service report copied. Share it only if you choose.",Toast.LENGTH_SHORT).show();}
+        if(clipboard!=null){
+            String title=full?"Personal watch preview":"Watch diagnostics only";
+            if(!full)content="LIFE EXP watch diagnostics only\nBuild: "+buildCode()+"\nNo personal readings or device identifiers included.\n\n"+content;
+            ClipData clip=ClipData.newPlainText(title,content);
+            if(full){
+                android.os.PersistableBundle extras=new android.os.PersistableBundle();
+                extras.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(extras);
+            }
+            clipboard.setPrimaryClip(clip);
+            Toast.makeText(this,full?"Personal preview copied. Share carefully.":"Diagnostics copied. No personal readings included.",Toast.LENGTH_SHORT).show();
+        }
     }
 }
