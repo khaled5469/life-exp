@@ -41,6 +41,7 @@ final class UteReadProbe {
     static String label(String id){Plan p=plan(id,new byte[20],new byte[20]);return p==null?"Unknown function":p.label;}
     final Plan plan;int matches,ignored,controlPackets,bulkPackets;String reading="";
     private final String liveMetric;private int liveValue=-1,liveValid;
+    private java.time.LocalDateTime liveHour;private boolean pressureEnd;
     final Map<String,Integer> shapes=new TreeMap<>();
     final VitalHistoryPreview vital;
     final SleepHistoryPreview sleep;
@@ -48,7 +49,7 @@ final class UteReadProbe {
     UteReadProbe(Plan plan){this(plan,"");}
     UteReadProbe(Plan plan,String manualAction){
         this.plan=plan;
-        liveMetric=plan.passive()&&"Heart rate".equals(manualAction)?"heart":plan.passive()&&"Blood oxygen".equals(manualAction)?"oxygen":"";
+        liveMetric=plan.passive()&&"Heart rate".equals(manualAction)?"heart":plan.passive()&&"Blood oxygen".equals(manualAction)?"oxygen":plan.passive()&&manualAction.startsWith("Steps (")?"steps":"";
         // Only the actual GT6 Pro legacy routes independently verified in the SDK.
         boolean heart="heart".equals(plan.id)&&(plan.request[0]&255)==0xF7&&(plan.request[1]&255)==0xFA;
         boolean oxygen="oxygen".equals(plan.id)&&!plan.bulk&&(plan.request[1]&255)==0xFA;
@@ -68,7 +69,20 @@ final class UteReadProbe {
     /** Exact four-byte control measurements only. Never interpret long F7/34
      * history/summary frames as live values. Do not clamp invalid sensor bytes. */
     private void acceptLive(byte[] data,boolean fromBulk){
-        if(fromBulk||data.length!=4||(data[2]&255)!=0)return;
+        if(fromBulk)return;
+        // Legacy B1 contains an hourly snapshot, not a daily total. Never add repeats.
+        if("steps".equals(liveMetric)&&data.length==18&&(data[0]&255)==0xB1){
+            try{
+                int hour=data[5]&255,steps=((data[6]&255)<<8)|(data[7]&255);
+                java.time.LocalDateTime stamp=java.time.LocalDateTime.of(((data[1]&255)<<8)|(data[2]&255),data[3]&255,data[4]&255,hour,0);
+                java.time.LocalDateTime now=java.time.LocalDateTime.now().withMinute(0).withSecond(0).withNano(0);
+                if(steps>0&&steps<65535&&!stamp.isAfter(now)&&!stamp.isBefore(now.minusHours(1))&&(liveHour==null||!stamp.isBefore(liveHour))){
+                    liveHour=stamp;liveValue=steps;liveValid++;
+                }
+            }catch(java.time.DateTimeException ignored){}
+            return;
+        }
+        if(data.length!=4||(data[2]&255)!=0)return;
         int family=data[0]&255,subtype=data[1]&255,value=data[3]&255;
         boolean hr="heart".equals(liveMetric)&&family==0xE5&&subtype==0&&value>=25&&value<=240;
         boolean ox="oxygen".equals(liveMetric)&&family==0x34&&(subtype==0||subtype==0x11)&&value>=70&&value<=100;
@@ -76,13 +90,15 @@ final class UteReadProbe {
     }
     String livePreview(){
         if(liveValue<0)return "No verified-layout reading yet";
+        if("steps".equals(liveMetric))return "Latest hourly snapshot: "+liveValue+" steps · "+liveHour.toLocalDate()+" "+String.format(Locale.ROOT,"%02d:00",liveHour.getHour())+" (provisional; not daily total)";
         return "Latest received (provisional): "+liveValue+("heart".equals(liveMetric)?" bpm":"%");
     }
     private String livePrivateReport(){
-        return livePreview()+"\nCompare with the same measurement on your watch. Not for medical use. No measurement command sent or health records saved.";
+        return livePreview()+("steps".equals(liveMetric)?"\nCompare with the same hour in your activity history, not the watch face daily total.":"\nCompare with the same measurement on your watch.")+" Not for medical use. No measurement command sent or health records saved.";
     }
     String summaryReading(){
         if(plan.passive())return matches+" notifications · "+liveValid+" decoded readings";
+        if(pressureEnd)return "History end received · readings not verified";
         if(!reading.isEmpty())return reading;
         if(vital!=null&&vital.size()>0)return vital.brief();
         if(sleep!=null&&sleep.dayCount()>0)return sleep.brief();
@@ -96,6 +112,10 @@ final class UteReadProbe {
         String shape=String.format(Locale.ROOT,"%02X / %d bytes",data[0]&255,data.length);
         if(shapes.size()<40||shapes.containsKey(shape))shapes.put(shape,shapes.getOrDefault(shape,0)+1);
         if(plan.passive()){acceptLive(data,fromBulk);return false;}
+        // Vendor C8 FD marks the end of pressure history, not a measurement.
+        if("pressure".equals(plan.id)&&!fromBulk&&(data.length==2||data.length==3)&&(data[1]&255)==0xFD){
+            pressureEnd=true;return true;
+        }
         // Command/subcommand only, never raw sensor payload.
         if("sports".equals(plan.id)&&data.length>=2){
             String subtype=String.format(Locale.ROOT,"FD subtype %02X / %d bytes",data[1]&255,data.length);
@@ -112,6 +132,10 @@ final class UteReadProbe {
         }
         return false;
     }
+    String completionReason(){
+        if(pressureEnd)return "Pressure history end marker received. No verified pressure readings.";
+        return vital==null&&sleep==null&&sports==null?"Device reading received.":"History end marker received. Review provisional values.";
+    }
     /** Shareable counters only. Do not derive this by redacting the private report. */
     String diagnostics(){
         StringBuilder s=new StringBuilder("Function: ").append(plan.label)
@@ -119,6 +143,7 @@ final class UteReadProbe {
             .append("\nMatching packets: ").append(matches).append("\nOther packets ignored: ").append(ignored)
             .append("\nDevice reading received: ").append(reading.isEmpty()&&liveValid==0?"no":"yes");
         if(plan.passive())s.append("\n").append(liveDiagnostics());
+        if("pressure".equals(plan.id))s.append("\nHistory end marker: ").append(pressureEnd?"received":"not received").append("\nPressure values decoded: 0");
         if(vital!=null)s.append("\n").append(vital.diagnostics());
         if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n").append(sleep.diagnostics());
         if(sports!=null)s.append("\n").append(sports.diagnostics());
@@ -129,6 +154,7 @@ final class UteReadProbe {
             .append("\nMatching response packets: ").append(matches).append("\nOther packets ignored: ").append(ignored);
         if(!reading.isEmpty())s.append("\nProvisional reading: ").append(reading);
         if(plan.passive())s.append("\n").append(liveDiagnostics()).append("\n\n").append(livePrivateReport());else for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
+        if("pressure".equals(plan.id))s.append("\nHistory end marker: ").append(pressureEnd?"received":"not received").append("\nNo pressure readings decoded. This is not evidence of zero readings or unsupported hardware.");
         if(vital!=null)s.append("\n\n").append(vital.report());
         if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n\n").append(sleep.report());
         if(sports!=null)s.append("\n\n").append(sports.report());

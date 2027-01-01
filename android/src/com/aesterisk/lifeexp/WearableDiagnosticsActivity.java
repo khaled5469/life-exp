@@ -133,7 +133,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private int stepPhase;
     private String requestedFunction="",manualAction="Heart rate";
     private android.widget.RadioGroup manualChoices;
-    private static final String[] MANUAL_ACTIONS={"Heart rate","Blood oxygen","Blood pressure","Stress","Breathing exercise / rate (if available)","Temperature (if available)","Steps (walk normally when safe)","Workout start/stop (optional)"};
+    private static final String[] MANUAL_ACTIONS={"Heart rate","Blood oxygen","Blood pressure","Stress","Breathing exercise / rate (if available)","Steps (walk normally when safe)","Workout start/stop (optional)"};
     private String selectedManualAction(){
         if(manualChoices==null)return MANUAL_ACTIONS[0];
         int checked=manualChoices.getCheckedRadioButtonId();
@@ -183,7 +183,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         root.addView(label("EXPERIMENTAL · USER-INITIATED",12,MUTED));
         root.addView(label("Identify Bluetooth services exposed by your own watch. An optional UTE capability check reads only hardware feature flags. A separate opt-in step query previews received step history; you can then review and save it locally. No watch settings, firmware or pairing changes. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
         if(linkPicker)root.addView(label("Choose your own watch to start a battery-conscious Bluetooth foreground connection with a Disconnect notification. Android may still stop it. No health readings are requested.",14,MUTED));
-        else if(batchMode)root.addView(label("Choose your watch once. The 10 read-only compatibility checks will run in order, with a fresh connection per test. Keep the watch nearby and this screen open. You can stop at any time and copy a partial report. It may take several minutes.",14,MUTED));
+        else if(batchMode)root.addView(label("Choose your watch once. The 9 read-only compatibility checks will run in order, with a fresh connection per test. Keep the watch nearby and this screen open. You can stop at any time and copy a partial report. It may take several minutes.",14,MUTED));
         else if("live".equals(requestedFunction)){
             root.addView(label("Choose one manual action. After LIFE EXP says Listening, perform it on your watch (if that option exists). Let the reading finish or press Stop check to copy a partial report. Repeat for another action when convenient. No sensor readings or settings will be requested by the app.",14,MUTED));
             manualChoices=new android.widget.RadioGroup(this);manualChoices.setOrientation(android.widget.RadioGroup.VERTICAL);
@@ -307,14 +307,14 @@ public final class WearableDiagnosticsActivity extends Activity {
                 }}).show();return;
         }
         if(batchMode){
-            new AlertDialog.Builder(this).setTitle("Run all ten tests on "+c.name+"?")
-                .setMessage("LIFE EXP will connect and run battery, firmware and eight health/activity history compatibility checks sequentially. No health records are saved, no watch settings are changed, and nothing is uploaded. Keep this screen open and watch nearby. Stop any time.")
+            new AlertDialog.Builder(this).setTitle("Run all nine tests on "+c.name+"?")
+                .setMessage("LIFE EXP will connect and run battery, firmware and seven health/activity history compatibility checks sequentially. No health records are saved, no watch settings are changed, and nothing is uploaded. Keep this screen open and watch nearby. Stop any time.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Run all tests",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){startBatch(c);}}).show();return;
         }
         if("live".equals(requestedFunction)){
             final String action=selectedManualAction();
             new AlertDialog.Builder(this).setTitle("Listen while you test "+action+"?")
-                .setMessage("LIFE EXP will subscribe to both watch notification channels for 75 seconds. Start the action manually on the watch after Listening appears. Protocol counts and supported provisional live heart/oxygen values are displayed privately; shareable diagnostics omit readings. No measurement command is sent or health records saved.")
+                .setMessage("LIFE EXP will subscribe to both watch notification channels for 75 seconds. Start the action manually on the watch after Listening appears. Protocol counts and supported provisional live heart/oxygen and hourly step values are displayed privately; shareable diagnostics omit readings. No measurement command is sent or health records saved.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Start listening",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){manualAction=action;connect(c,false,false,true);}}).show();return;
         }
         if(!requestedFunction.isEmpty()){
@@ -522,7 +522,7 @@ public final class WearableDiagnosticsActivity extends Activity {
                     status.setText("Listening · "+manualAction+" · "+functionProbe.matches+" notifications. Stop when finished.\n"+functionProbe.livePreview());
                 }
             }else status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · "+UteReadProbe.label(requestedFunction)+" · ":"")+"Received "+functionProbe.matches+" matching packets. Waiting…");
-            if(done)finishFunction(functionProbe.vital==null&&functionProbe.sleep==null&&functionProbe.sports==null?"Device reading received.":"History end marker received. Review provisional values.");return;
+            if(done)finishFunction(functionProbe.completionReason());return;
         }
         if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=2||stepProbe==null||!UTE_NOTIFY.equals(characteristic.getUuid()))return;
         boolean shortReply=stepProbe.accept(value);

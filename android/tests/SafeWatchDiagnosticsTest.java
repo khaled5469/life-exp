@@ -47,6 +47,21 @@ public final class SafeWatchDiagnosticsTest {
    UteReadProbe pressureOnly=new UteReadProbe(live,"Blood pressure");
    pressureOnly.accept(b(0xE5,0,0,83),false);
    check(pressureOnly.livePreview().contains("No verified-layout reading")&&pressureOnly.diagnostics().contains("Verified-layout readings received: 0"));
+   UteReadProbe liveSteps=new UteReadProbe(live,"Steps (walk normally when safe)");
+   LocalDateTime now=LocalDateTime.now();
+   byte[] b1=b(0xB1,now.getYear()>>8,now.getYear(),now.getMonthValue(),now.getDayOfMonth(),now.getHour(),4,0xD2,0,0,0,0,0,0,0,0,0,0);
+   check(!liveSteps.accept(b1,false));check(!liveSteps.accept(b1,false)); // snapshot repeated, not summed
+   check(liveSteps.livePreview().contains("1234 steps")&&!liveSteps.diagnostics().contains("1234")&&!liveSteps.summaryReading().contains("1234"));
+   check(liveSteps.livePreview().contains("not daily total"));
+   byte[] changed=b1.clone();changed[7]=(byte)0xE0;
+   liveSteps.accept(changed,false);check(liveSteps.livePreview().contains("1248 steps"));
+   byte[] wrong=b1.clone();wrong[5]=24;liveSteps.accept(wrong,false);liveSteps.accept(changed,true);
+   byte[] sentinel=b1.clone();sentinel[6]=(byte)255;sentinel[7]=(byte)255;liveSteps.accept(sentinel,false);
+   byte[] old=b1.clone();LocalDate oldDate=now.toLocalDate().minusDays(2);old[1]=(byte)(oldDate.getYear()>>8);old[2]=(byte)oldDate.getYear();old[3]=(byte)oldDate.getMonthValue();old[4]=(byte)oldDate.getDayOfMonth();liveSteps.accept(old,false);
+   check(liveSteps.livePreview().contains("1248 steps")&&liveSteps.diagnostics().contains("Verified-layout readings received: 3")&&!liveSteps.diagnostics().contains("1248"));
+   UteReadProbe pEnd=new UteReadProbe(UteReadProbe.plan("pressure",first,second));
+   check(!pEnd.accept(b(0xC8,0xFA,0),false));check(pEnd.accept(b(0xC8,0xFD,0xAB),false));
+   check(pEnd.completionReason().contains("No verified pressure readings")&&pEnd.diagnostics().contains("History end marker: received")&&pEnd.diagnostics().contains("Device reading received: no")&&!pEnd.diagnostics().contains("AB"));
    WatchBatch batch=new WatchBatch();
    check(batch.finishCurrent("battery",battery.report(),battery.diagnostics()));check(batch.finishCurrent("firmware",firmware.report(),firmware.diagnostics()));batch.stop();
    check(batch.report().contains("73%")&&batch.report().contains("FWXY"));check(!batch.diagnostics().contains("73%")&&!batch.diagnostics().contains("FWXY")&&batch.diagnostics().contains("State: Stopped; partial results"));

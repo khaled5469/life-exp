@@ -2,7 +2,7 @@ package com.aesterisk.lifeexp;
 
 /** One explicit user-approved run, with exactly one query active at a time. */
 final class WatchBatch {
-    private static final String[] IDS={"battery","firmware","heart","oxygen","pressure","sleep","breathing","stress","temperature","sports"};
+    private static final String[] IDS={"battery","firmware","heart","oxygen","pressure","sleep","breathing","stress","sports"};
     private final StringBuilder reports=new StringBuilder(),diagnostics=new StringBuilder();
     private int completed;
     private boolean stopped;
