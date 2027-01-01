@@ -169,14 +169,21 @@ public final class MainActivity extends Activity {
         private String name, mime;
         private long bytes;
         private boolean picking;
+        @JavascriptInterface public String getPersistentWatchStatus(){return WatchLinkService.statusJson();}
+        @JavascriptInterface public void openWatchLinkPicker(){
+            runOnUiThread(new Runnable(){@Override public void run(){Intent intent=new Intent(MainActivity.this,WearableDiagnosticsActivity.class);intent.putExtra("watchLink",true);startActivity(intent);}});
+        }
+        @JavascriptInterface public void disconnectWatch(){
+            runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.disconnect(MainActivity.this);}});
+        }
         @JavascriptInterface public String getWatchFunctionResults(){return WearableDiagnosticsActivity.functionResultsJson();}
         @JavascriptInterface public void openWatchFunction(final String id){
-            if(id==null||!UteReadProbe.known(id))return;
+            if(id==null||(!"all".equals(id)&&!UteReadProbe.known(id)))return;
             runOnUiThread(new Runnable(){@Override public void run(){Intent intent=new Intent(MainActivity.this,WearableDiagnosticsActivity.class);intent.putExtra("watchFunction",id);startActivity(intent);}});
         }
         @JavascriptInterface public String getStepPreview(){return WearableDiagnosticsActivity.stepPreviewJson();}
         @JavascriptInterface public boolean clearStepPreview(String token){return WearableDiagnosticsActivity.clearStepPreview(token);}
-        @JavascriptInterface public void discardStepPreview(){WearableDiagnosticsActivity.discardStepPreview();WearableDiagnosticsActivity.discardFunctionResults();}
+        @JavascriptInterface public void discardStepPreview(){WearableDiagnosticsActivity.discardStepPreview();WearableDiagnosticsActivity.discardFunctionResults();disconnectWatch();}
         @JavascriptInterface public String getWearableStatus(){
             return WearableDiagnosticsActivity.statusJson();
         }

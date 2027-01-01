@@ -94,7 +94,7 @@ function setHealthTab(tab){
  if(!["overview","nutrition","workouts","progress","watch"].includes(tab))return;
  healthTab=tab;
  if(tab==="overview")renderWatchCard();
- if(tab==="watch")renderWatchFunctions();
+ if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();}
  document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
 }
@@ -252,7 +252,7 @@ function renderStepTracker(diary=healthDiaryLoad()){
 }
 function refreshWearableReturn(){
  if(storageGet(KEY_LOGIN)!=="true")return;
- renderWatchCard();renderStepTracker();renderWatchFunctions();
+ renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();
  if(healthStepPreview()&&activeScreenId==="healthScreen")setHealthTab("overview");
 }
 async function reviewHealthSteps(){
@@ -278,18 +278,47 @@ function watchCardModel(nativeStatus,available){
  const connection=v.connection==="connected"?"Connected for check":v.connection==="connecting"?"Connecting…":"Disconnected";
  return {status:connection,name:typeof v.device==="string"&&v.device?v.device:"No watch checked",check:labels[v.outcome]||labels.none,hint:"The watch connects only while running a check. Experimental step reading is available in the Wearable Lab. No automatic health sync yet.",time:Number.isFinite(v.checkedAt)&&v.checkedAt>0?new Date(v.checkedAt).toLocaleString("en-MY"):"",tone:v.connection==="connected"?"connected":v.connection==="connecting"?"pending":"neutral"};
 }
+function watchPersistentState(){
+ const bridge=window.LifeExpAndroid,available=!!bridge&&typeof bridge.getPersistentWatchStatus==="function";
+ if(!available)return {available:false,active:false,state:"off",name:""};
+ try{const v=JSON.parse(bridge.getPersistentWatchStatus());return {available:true,active:v.active===true,state:v.state,name:typeof v.name==="string"?v.name:""}}catch(e){return {available:true,active:false,state:"off",name:""}}
+}
+function persistentWatchLabel(state){
+ return ({connected:"Connected",connecting:"Connecting…",reconnecting:"Reconnecting…",paused:"Paused for testing",unavailable:"Unavailable",off:"Disconnected"})[state]||"Disconnected";
+}
+function renderPersistentWatch(){
+ const badge=document.getElementById("watchLinkState");if(!badge)return;
+ const p=watchPersistentState();
+ badge.textContent=p.available?persistentWatchLabel(p.state):"APK only";
+ badge.dataset.tone=p.state==="connected"?"connected":p.active?"pending":"neutral";
+ document.getElementById("watchLinkDevice").textContent=p.name||"No active watch link";
+ document.getElementById("watchLinkConnect").disabled=!p.available||p.active;
+ document.getElementById("watchLinkDisconnect").disabled=!p.available||!p.active;
+}
+function keepWatchConnected(){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ const bridge=window.LifeExpAndroid;if(typeof bridge?.openWatchLinkPicker==="function")bridge.openWatchLinkPicker();
+ else lifeToast("Keep connected requires the Android APK.");
+}
+async function disconnectPersistentWatch(){
+ if(!await lifeConfirm("Disconnect LIFE EXP from this watch? Your existing readings and official watch pairing stay unchanged.","Disconnect watch?"))return;
+ try{window.LifeExpAndroid?.disconnectWatch?.()}catch(e){}
+ renderPersistentWatch();renderWatchCard();
+}
 function renderWatchCard(){
  const badge=document.getElementById("healthWatchStatus");if(!badge)return;
  const bridge=window.LifeExpAndroid,available=!!bridge&&typeof bridge.getWearableStatus==="function";
  let raw=null;
  if(available)try{raw=JSON.parse(bridge.getWearableStatus())}catch(e){}
- const m=watchCardModel(raw,available);
+ const m=watchCardModel(raw,available),link=watchPersistentState();
+ if(link.active){m.status=persistentWatchLabel(link.state);m.name=link.name||m.name;m.tone=link.state==="connected"?"connected":"pending";m.hint="Persistent Bluetooth link enabled. Diagnostic tests can temporarily pause the link."}
  badge.textContent=m.status;badge.dataset.tone=m.tone;
  document.getElementById("healthWatchName").textContent=m.name;
  document.getElementById("healthWatchCheck").textContent=m.check;
  document.getElementById("healthWatchTime").textContent=m.time?m.time+" · this app session":"";
  document.getElementById("healthWatchHint").textContent=m.hint;
  document.getElementById("healthWatchInspect").disabled=!available;
+ renderPersistentWatch();
 }
 const WATCH_TESTS=[
  ["battery","Battery","Battery percentage"],["firmware","Firmware","Device version (read only)"],
@@ -302,13 +331,15 @@ function renderWatchFunctions(){
  const bridge=window.LifeExpAndroid,available=!!bridge&&typeof bridge.openWatchFunction==="function";
  let data={};try{data=JSON.parse(bridge?.getWatchFunctionResults?.()||"{}")||{}}catch(e){}
  host.innerHTML=WATCH_TESTS.map(([id,name,detail])=>'<div class="watch-function-row"><div><strong>'+lifeEscape(name)+'</strong><small>'+lifeEscape(detail)+'</small><span class="small">'+lifeEscape(typeof data[id]==="string"?data[id]:"Not tested")+'</span></div><button type="button" class="secondary" data-watch-test="'+id+'" onclick="testWatchFunction(this.dataset.watchTest)" '+(available?"":"disabled")+'>Test</button></div>').join("");
+ const batchButton=document.getElementById("watchRunAll");if(batchButton)batchButton.disabled=!available;
  document.getElementById("watchFunctionPlatform").textContent=available?"Select one function at a time. Reports stay in this session.":"The Android APK is required for direct Bluetooth tests.";
 }
 function testWatchFunction(id){
- if(storageGet(KEY_LOGIN)!=="true"||!WATCH_TESTS.some(t=>t[0]===id))return;
+ if(storageGet(KEY_LOGIN)!=="true"||!(id==="all"||WATCH_TESTS.some(t=>t[0]===id)))return;
  const bridge=window.LifeExpAndroid;
  if(bridge&&typeof bridge.openWatchFunction==="function")bridge.openWatchFunction(id);else lifeToast("Watch tests require the Android APK.");
 }
+if(typeof window!=="undefined"&&typeof window.setInterval==="function"&&window.LifeExpAndroid)window.setInterval(()=>{if(!document.hidden&&typeof activeScreenId!=="undefined"&&activeScreenId==="healthScreen"&&storageGet(KEY_LOGIN)==="true"){renderWatchCard();}},2000);
 function openLifeWearableLab(){
  const bridge=window.LifeExpAndroid;
  if(bridge&&typeof bridge.openWearableDiagnostics==="function"){bridge.openWearableDiagnostics();return}

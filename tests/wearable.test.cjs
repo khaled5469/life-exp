@@ -50,3 +50,20 @@ test("watch card distinguishes app connection from service check, and browser fr
 test("additional watch queries are explicitly chosen and gated on both feature bitmaps",()=>{
  assert.match(activity,/connect\(c,false,false,true\)/);assert.match(activity,/UteReadProbe\.plan\(requestedFunction,firstFeatures,value\)/);assert.match(activity,/if\(!functionMode\|\|gatt!=activeGatt\|\|functionPhase!=3/);assert.match(page,/data-health-panel="watch"/);
 });
+test("run-all has a single explicit opt-in and cancels queued next connections",()=>{
+ assert.match(page,/id="watchRunAll"/);
+ assert.match(activity,/setPositiveButton\("Run all tests"/);
+ assert.match(activity,/if\(batchActive\)return/);
+ assert.match(activity,/handler\.postDelayed\(nextBatchTest,700L\)/);
+ assert.match(activity,/handler\.removeCallbacks\(nextBatchTest\)/);
+ assert.match(activity,/if\(batchActive\)\{stopBatch\(text\);resumePersistentLink\(\);return;\}/);
+ assert.match(activity,/FLAG_KEEP_SCREEN_ON/);
+});
+
+test("persistent link has a private connected-device foreground service and no data requests",()=>{
+ const service=read("android/src/com/aesterisk/lifeexp/WatchLinkService.java");
+ assert.match(manifest,/FOREGROUND_SERVICE_CONNECTED_DEVICE/);assert.match(manifest,/WatchLinkService" android:exported="false" android:foregroundServiceType="connectedDevice"/);
+ assert.match(service,/startForeground\(NOTICE/);assert.match(service,/BluetoothProfile.STATE_CONNECTED/);assert.match(service,/RETRIES=\{5000L,15000L,30000L\}/);assert.match(service,/START_NOT_STICKY/);
+ for(const method of ["writeCharacteristic","readCharacteristic","writeDescriptor","setCharacteristicNotification","createBond","removeBond","getSharedPreferences"])assert.ok(!service.includes("."+method+"("));
+ assert.match(activity,/WatchLinkService.pauseForDiagnostics\(\)/);assert.match(activity,/WatchLinkService.resumeAfterDiagnostics\(\)/);assert.match(page,/id="watchLinkConnect"/);
+});
