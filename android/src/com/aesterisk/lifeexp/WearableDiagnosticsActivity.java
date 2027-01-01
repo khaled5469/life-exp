@@ -242,7 +242,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         TextView title = label(linkPicker?"Keep watch connected":batchMode?"Run all watch tests":requestedFunction.isEmpty()?"Wearable lab":UteReadProbe.label(requestedFunction)+" test",26,FG);root.addView(title);
         root.addView(label("EXPERIMENTAL · USER-INITIATED",12,MUTED));
         root.addView(label("Identify Bluetooth services exposed by your own watch. An optional UTE capability check reads only hardware feature flags. A separate opt-in step query previews received step history; you can then review and save it locally. No watch settings, firmware or pairing changes. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
-        if(linkPicker)root.addView(label("Choose your own watch to start a battery-conscious Bluetooth foreground connection with a Disconnect notification. Android may still stop it. No health readings are requested.",14,MUTED));
+        if(linkPicker)root.addView(label("Choose your watch once for automatic reconnection and supported history sync. The selection stays private on this device. Android may stop the background connection.",14,MUTED));
         else if(batchMode)root.addView(label("Choose your watch once. The 9 read-only compatibility checks will run in order, with a fresh connection per test. Keep the watch nearby and this screen open. You can stop at any time and copy a partial report. It may take several minutes.",14,MUTED));
         else if("live".equals(requestedFunction)){
             root.addView(label("Choose one manual action. After LIFE EXP says Listening, perform it on your watch (if that option exists). Let the reading finish or press Stop check to copy a partial report. Repeat for another action when convenient. No sensor readings or settings will be requested by the app.",14,MUTED));
@@ -359,7 +359,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         stopScan();scanButton.setEnabled(true);stopButton.setEnabled(false);
         if(linkPicker){
             new AlertDialog.Builder(this).setTitle("Keep "+c.name+" connected?")
-                .setMessage("Keep a LIFE EXP Bluetooth connection active while permitted by Android, with a foreground notification. Nearby permissions are required. No measurements, settings, or firmware changes. You can disconnect any time.")
+                .setMessage("Remember this watch privately on this device and reconnect automatically when LIFE EXP opens. Read supported histories about every 10 minutes while connected; validated records save when the signed-in app is open. No new measurements or changes to watch settings. Disconnect forgets the selection and stops sync.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Connect",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
                     if(Build.VERSION.SDK_INT>=33&&!has(Manifest.permission.POST_NOTIFICATIONS)){
                         pendingLinkCandidate=c;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},REQUEST_NOTICE);
@@ -614,7 +614,8 @@ public final class WearableDiagnosticsActivity extends Activity {
             if(functionPhase!=2||!UTE_BULK_FEATURES.equals(ch.getUuid()))return;
             UteReadProbe.Plan plan=UteReadProbe.plan(requestedFunction,firstFeatures,value);
             if(plan==null){finishFunction("This firmware needs a different unimplemented query route. No query sent.");return;}
-            functionProbe=new UteReadProbe(plan,manualAction);lastLiveUiUpdate=0;
+            functionProbe=new UteReadProbe(plan,manualAction);
+            functionProbe.setFeatureSummary(WatchFeatureSummary.read(firstFeatures,value));lastLiveUiUpdate=0;
             BluetoothGattService svc=gatt.getService(plan.bulk?UTE_BULK_SERVICE:UTE_SERVICE);
             functionWrite=svc==null?null:svc.getCharacteristic(plan.bulk?UTE_BULK_FEATURES:UTE_WRITE);
             functionNotify=svc==null?null:svc.getCharacteristic(plan.bulk?UTE_BULK_NOTIFY:UTE_NOTIFY);

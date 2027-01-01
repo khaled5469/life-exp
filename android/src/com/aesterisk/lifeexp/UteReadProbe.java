@@ -43,7 +43,7 @@ final class UteReadProbe {
     }
     static boolean known(String id){return plan(id,new byte[20],new byte[20])!=null;}
     static String label(String id){Plan p=plan(id,new byte[20],new byte[20]);return p==null?"Unknown function":p.label;}
-    final Plan plan;int matches,ignored,controlPackets,bulkPackets;String reading="";
+    final Plan plan;private String featureSummary="";int matches,ignored,controlPackets,bulkPackets;String reading="";
     private final String liveMetric;private int liveValue=-1,liveValid;
     private java.time.LocalDateTime liveHour;private boolean pressureEnd,stressEnd,stressIntegrity;
     private int liveSecondary=-1,stressFrames,stressXor,stressRejected;
@@ -62,6 +62,7 @@ final class UteReadProbe {
         sleep="sleep".equals(plan.id)&&(plan.request[0]&255)==0x31?new SleepHistoryPreview(java.time.LocalDate.now()):null;
         sports="sports".equals(plan.id)&&(plan.request[0]&255)==0xFD?new SportsHistoryPreview(java.time.LocalDateTime.now(),plan.sportsEpochDuration):null;
     }
+    void setFeatureSummary(WatchFeatureSummary features){featureSummary=features==null?"":features.forTest(plan.id);}
     private String liveDiagnostics(){
         StringBuilder s=new StringBuilder("Passive observation only; no measurement command sent.")
            .append("\nControl notifications: ").append(controlPackets).append("\nBulk notifications: ").append(bulkPackets)
@@ -180,6 +181,7 @@ final class UteReadProbe {
             .append("\nChannel: ").append(plan.dualNotify()?"UTE control + bulk notifications":plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching packets: ").append(matches).append("\nOther packets ignored: ").append(ignored)
             .append("\nDevice reading received: ").append(reading.isEmpty()&&liveValid==0?"no":"yes");
+        if(!featureSummary.isEmpty())s.append("\n").append(featureSummary);
         if(plan.passive())s.append("\n").append(liveDiagnostics());
         if("stress".equals(plan.id))s.append("\n").append(stressDiagnostics());
         if("pressure".equals(plan.id))s.append("\nHistory end marker: ").append(pressureEnd?"received":"not received").append("\nPressure values decoded: 0");
@@ -191,6 +193,7 @@ final class UteReadProbe {
     String report(){
         StringBuilder s=new StringBuilder("LIFE EXP watch function test\nFunction: ").append(plan.label).append("\nChannel: ").append(plan.dualNotify()?"UTE control + bulk notifications":plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching response packets: ").append(matches).append("\nOther packets ignored: ").append(ignored);
+        if(!featureSummary.isEmpty())s.append("\n").append(featureSummary);
         if(!reading.isEmpty())s.append("\nProvisional reading: ").append(reading);
         if(plan.passive())s.append("\n").append(liveDiagnostics()).append("\n\n").append(livePrivateReport());else for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
         if("stress".equals(plan.id))s.append("\n").append(stressDiagnostics());

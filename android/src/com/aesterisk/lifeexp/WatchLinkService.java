@@ -10,6 +10,8 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
@@ -21,7 +23,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 
-/** Explicit opt-in connected-device foreground service. No characteristic data, writes, pairing or address persistence. */
+/** Opt-in remembered watch link, with verified read-only queries and a private pending inbox. */
 public final class WatchLinkService extends Service {
     private static final String CHANNEL="life-exp-watch-link";
     private static final int NOTICE=8123;
@@ -34,6 +36,16 @@ public final class WatchLinkService extends Service {
     private boolean wanted,paused,unavailable;
     private final WatchLinkRetry retry=new WatchLinkRetry();
     private String name="";
+    private static final String PREF="life_exp_watch_link_private";
+    private final WatchAutoSync sync=new WatchAutoSync(handler,new Runnable(){@Override public void run(){if(wanted&&!paused){closeLink();scheduleRetry();}}});
+    private static void forget(Context context){context.getSharedPreferences(PREF,MODE_PRIVATE).edit().clear().apply();}
+    static void restoreRemembered(Context context){
+        if(instance!=null)return;
+        android.content.SharedPreferences p=context.getSharedPreferences(PREF,MODE_PRIVATE);
+        String address=p.getString("address","");if(!BluetoothAdapter.checkBluetoothAddress(address))return;
+        Intent intent=new Intent(context,WatchLinkService.class).setAction("connect").putExtra("address",address).putExtra("name",p.getString("name","Watch")).putExtra("restore",true);
+        try{context.startForegroundService(intent);}catch(RuntimeException ignored){}
+    }
 
     static synchronized String statusJson(){
         org.json.JSONObject json=new org.json.JSONObject();
@@ -46,7 +58,7 @@ public final class WatchLinkService extends Service {
     static boolean pauseForDiagnostics(){
         WatchLinkService service=instance;
         if(service==null||!service.wanted||service.paused)return false;
-        service.paused=true;service.closeLink();service.update("paused");return true;
+        service.paused=true;service.closeLink();WatchAutoInbox.state("paused");service.update("paused");return true;
     }
     static void resumeAfterDiagnostics(){
         WatchLinkService service=instance;
@@ -58,6 +70,7 @@ public final class WatchLinkService extends Service {
         context.startForegroundService(intent);
     }
     static void disconnect(Context context){
+        WatchAutoInbox.disable();forget(context);
         WatchLinkService service=instance;
         if(service!=null){service.wanted=false;service.unavailable=false;service.closeLink();publish(false,"off","");service.stopSelf();}
         else{publish(false,"off","");context.stopService(new Intent(context,WatchLinkService.class));}
@@ -69,7 +82,7 @@ public final class WatchLinkService extends Service {
     }
     @Override public IBinder onBind(Intent i){return null;}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(intent==null||"disconnect".equals(intent.getAction())){wanted=false;unavailable=false;closeLink();publish(false,"off","");stopSelf();return START_NOT_STICKY;}
+        if(intent==null||"disconnect".equals(intent.getAction())){WatchAutoInbox.disable();forget(this);wanted=false;unavailable=false;closeLink();publish(false,"off","");stopSelf();return START_NOT_STICKY;}
         if(!"connect".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         unavailable=false;name=intent.getStringExtra("name");if(name==null)name="Watch";if(name.length()>100)name=name.substring(0,100);
         try{
@@ -79,8 +92,12 @@ public final class WatchLinkService extends Service {
             BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
             String address=intent.getStringExtra("address");
             if(adapter==null||address==null||!BluetoothAdapter.checkBluetoothAddress(address)||!adapter.isEnabled())throw new IllegalStateException();
-            closeLink();device=adapter.getRemoteDevice(address);paused=false;wanted=true;retry.reset();openLink();
-        }catch(RuntimeException e){wanted=false;unavailable=true;closeLink();publish(false,"unavailable",name);stopSelf();}
+            closeLink();device=adapter.getRemoteDevice(address);paused=false;wanted=true;retry.reset();
+            // Only a selected or explicitly remembered watch, stored in private app preferences.
+            getSharedPreferences(PREF,MODE_PRIVATE).edit().putString("address",address).putString("name",name).apply();
+            if(!intent.getBooleanExtra("restore",false)||!WatchAutoInbox.active())WatchAutoInbox.begin();
+            openLink();
+        }catch(RuntimeException e){wanted=false;unavailable=true;closeLink();WatchAutoInbox.state("retry");publish(false,"unavailable",name);stopSelf();}
         return START_NOT_STICKY;
     }
     private Notification notification(String text){
@@ -112,20 +129,37 @@ public final class WatchLinkService extends Service {
     private void scheduleRetry(){
         if(!wanted||paused)return;
         long delay=retry.nextDelay(SystemClock.elapsedRealtime());
-        if(delay<0){wanted=false;unavailable=true;publish(false,"unavailable",name);stopSelf();return;}
-        update("reconnecting");handler.postDelayed(reconnect,delay);
+        if(delay<0){wanted=false;unavailable=true;WatchAutoInbox.state("retry");publish(false,"unavailable",name);stopSelf();return;}
+        WatchAutoInbox.state("retry");update("reconnecting");handler.postDelayed(reconnect,delay);
     }
     private final BluetoothGattCallback callback=new BluetoothGattCallback(){
         @Override public void onConnectionStateChange(final BluetoothGatt client,final int status,final int newState){
             handler.post(new Runnable(){@Override public void run(){
                 if(client!=gatt||!wanted||paused)return;
                 if(status==BluetoothGatt.GATT_SUCCESS&&newState==BluetoothProfile.STATE_CONNECTED){
-                    handler.removeCallbacks(timeout);retry.connected(SystemClock.elapsedRealtime());update("connected");
+                    handler.removeCallbacks(timeout);retry.connected(SystemClock.elapsedRealtime());update("connected");sync.connected(client);
                 }else if(status!=BluetoothGatt.GATT_SUCCESS||newState==BluetoothProfile.STATE_DISCONNECTED){closeLink();scheduleRetry();}
             }});
         }
+        @Override public void onServicesDiscovered(BluetoothGatt client,int status){handler.post(new Runnable(){@Override public void run(){sync.services(client,status);}});}
+        @Override public void onCharacteristicRead(BluetoothGatt client,BluetoothGattCharacteristic ch,byte[] value,int status){
+            byte[] copy=value==null?null:value.clone();handler.post(new Runnable(){@Override public void run(){sync.readResult(client,ch,copy,status);}});
+        }
+        @Override public void onCharacteristicRead(BluetoothGatt client,BluetoothGattCharacteristic ch,int status){
+            if(Build.VERSION.SDK_INT>=33)return;byte[] value=ch.getValue(),copy=value==null?null:value.clone();
+            handler.post(new Runnable(){@Override public void run(){sync.readResult(client,ch,copy,status);}});
+        }
+        @Override public void onDescriptorWrite(BluetoothGatt client,BluetoothGattDescriptor descriptor,int status){handler.post(new Runnable(){@Override public void run(){sync.descriptorResult(client,descriptor,status);}});}
+        @Override public void onCharacteristicWrite(BluetoothGatt client,BluetoothGattCharacteristic ch,int status){handler.post(new Runnable(){@Override public void run(){sync.writeResult(client,ch,status);}});}
+        @Override public void onCharacteristicChanged(BluetoothGatt client,BluetoothGattCharacteristic ch,byte[] value){
+            byte[] copy=value==null?null:value.clone();handler.post(new Runnable(){@Override public void run(){sync.notification(client,ch,copy);}});
+        }
+        @Override public void onCharacteristicChanged(BluetoothGatt client,BluetoothGattCharacteristic ch){
+            if(Build.VERSION.SDK_INT>=33)return;byte[] value=ch.getValue(),copy=value==null?null:value.clone();
+            handler.post(new Runnable(){@Override public void run(){sync.notification(client,ch,copy);}});
+        }
     };
-    private void closeLink(){
+    private void closeLink(){sync.stop();
         handler.removeCallbacks(reconnect);handler.removeCallbacks(timeout);
         BluetoothGatt old=gatt;gatt=null;
         if(old!=null){try{old.disconnect();}catch(SecurityException ignored){}try{old.close();}catch(SecurityException ignored){}}

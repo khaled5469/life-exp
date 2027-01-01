@@ -170,10 +170,15 @@ public final class MainActivity extends Activity {
         private long bytes;
         private boolean picking;
         @JavascriptInterface public String getPersistentWatchStatus(){return WatchLinkService.statusJson();}
+        @JavascriptInterface public String getAutoWatchStatus(){return WatchAutoInbox.status();}
+        @JavascriptInterface public String getAutoWatchRecords(String type){return WatchAutoInbox.get(type);}
+        @JavascriptInterface public boolean acknowledgeAutoWatchRecords(String type,String token){return WatchAutoInbox.ack(type,token);}
+        @JavascriptInterface public void restoreWatchConnection(){runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.restoreRemembered(MainActivity.this);}});}
         @JavascriptInterface public void openWatchLinkPicker(){
             runOnUiThread(new Runnable(){@Override public void run(){Intent intent=new Intent(MainActivity.this,WearableDiagnosticsActivity.class);intent.putExtra("watchLink",true);startActivity(intent);}});
         }
         @JavascriptInterface public void disconnectWatch(){
+            WatchAutoInbox.disable();
             runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.disconnect(MainActivity.this);}});
         }
         @JavascriptInterface public String getWatchFunctionResults(){return WearableDiagnosticsActivity.functionResultsJson();}

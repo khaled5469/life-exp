@@ -140,7 +140,7 @@ function openLifeSaveData(){
  lifeOpenDialog("Save Data",'<p class="small">Move your entire LIFE EXP profile and offline records between devices. The file includes profile details and images, Personal and Business finance, calendar, meal and workout plans, tasks, receipt images, cards and preferences. Your PIN and login session are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportLifeSaveData()">Export save data</button><button type="button" class="secondary" onclick="document.getElementById(\'lifeSaveFile\').click()">Import save data</button></div><p class="small" style="margin-top:12px">Your save file is private and not encrypted. Keep it somewhere safe. On a new device, create a local account first, then import here. Import replaces existing save data, not your login. External GIF covers remain links.</p><input id="lifeSaveFile" class="hidden" type="file" accept=".json,application/json" onchange="readLifeSaveData(event)">');
 }
 async function exportLifeSaveData(){
- if(lifeSaveBusy)return;lifeSaveBusy=true;
+ if(lifeSaveBusy)return;try{autoWatchTick()}catch(e){}lifeSaveBusy=true;
  try{
   const payload=await lifeBuildSaveData(),file=new Blob([JSON.stringify(payload)],{type:"application/json"});
   if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("Save data is too large to export. Use smaller profile images.");return}
@@ -158,6 +158,8 @@ async function readLifeSaveData(event){
   try{save=lifeValidateSaveData(JSON.parse(await file.text()))}catch(error){lifeToast("Invalid or unsupported LIFE EXP save data. Nothing was changed.");return}
   const p=save.preview;
   if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events, "+p.meals+" meals and "+p.tasks+" tasks and "+p.receipts+" receipts. Import replaces existing save data and images on this device. Keep your current export first if needed. Your local login and PIN stay unchanged.","Import full save data?"))return;
+  // Imported data may belong to another profile; stop and forget the watch first.
+  try{window.LifeExpAndroid?.discardStepPreview?.()}catch(e){}
   try{await lifeRestoreSaveData(save)}catch(error){console.warn("LIFE EXP save import failed",error);lifeToast("Import failed. "+(error.message?.includes("rollback")||error.message?.includes("recover")?error.message:"Your previous data was kept."));return}
   lifeToast("Save data imported. Reloading LIFE EXP…");setTimeout(()=>location.reload(),700);
  }finally{lifeSaveBusy=false}
