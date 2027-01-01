@@ -169,9 +169,14 @@ public final class MainActivity extends Activity {
         private String name, mime;
         private long bytes;
         private boolean picking;
+        @JavascriptInterface public String getWatchFunctionResults(){return WearableDiagnosticsActivity.functionResultsJson();}
+        @JavascriptInterface public void openWatchFunction(final String id){
+            if(id==null||!UteReadProbe.known(id))return;
+            runOnUiThread(new Runnable(){@Override public void run(){Intent intent=new Intent(MainActivity.this,WearableDiagnosticsActivity.class);intent.putExtra("watchFunction",id);startActivity(intent);}});
+        }
         @JavascriptInterface public String getStepPreview(){return WearableDiagnosticsActivity.stepPreviewJson();}
         @JavascriptInterface public boolean clearStepPreview(String token){return WearableDiagnosticsActivity.clearStepPreview(token);}
-        @JavascriptInterface public void discardStepPreview(){WearableDiagnosticsActivity.discardStepPreview();}
+        @JavascriptInterface public void discardStepPreview(){WearableDiagnosticsActivity.discardStepPreview();WearableDiagnosticsActivity.discardFunctionResults();}
         @JavascriptInterface public String getWearableStatus(){
             return WearableDiagnosticsActivity.statusJson();
         }

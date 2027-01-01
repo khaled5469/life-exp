@@ -91,9 +91,10 @@ function healthWorkoutValid(e){
  return e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.title==="string"&&e.title.trim()&&e.title.length<=120&&HEALTH_WORKOUT_TYPES.includes(e.category)&&HEALTH_LEVELS.includes(e.difficulty)&&HEALTH_EQUIPMENT.includes(e.equipment)&&(e.minutes===null||(Number.isInteger(e.minutes)&&e.minutes>0&&e.minutes<=1440))&&typeof e.done==="boolean"&&(e.exercises===undefined||exerciseSelectedValid(e.exercises))&&(e.source===undefined||["manual","aolon","other"].includes(e.source))&&(e.distanceKm==null||(typeof e.distanceKm==="number"&&Number.isFinite(e.distanceKm)&&e.distanceKm>=0&&e.distanceKm<=1000))&&(e.steps==null||(Number.isInteger(e.steps)&&e.steps>=0&&e.steps<=200000))&&(e.burnedKcal==null||(Number.isInteger(e.burnedKcal)&&e.burnedKcal>=0&&e.burnedKcal<=100000))&&typeof e.notes==="string"&&e.notes.length<=1000;
 }
 function setHealthTab(tab){
- if(!["overview","nutrition","workouts","progress"].includes(tab))return;
+ if(!["overview","nutrition","workouts","progress","watch"].includes(tab))return;
  healthTab=tab;
  if(tab==="overview")renderWatchCard();
+ if(tab==="watch")renderWatchFunctions();
  document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
 }
@@ -251,7 +252,7 @@ function renderStepTracker(diary=healthDiaryLoad()){
 }
 function refreshWearableReturn(){
  if(storageGet(KEY_LOGIN)!=="true")return;
- renderWatchCard();renderStepTracker();
+ renderWatchCard();renderStepTracker();renderWatchFunctions();
  if(healthStepPreview()&&activeScreenId==="healthScreen")setHealthTab("overview");
 }
 async function reviewHealthSteps(){
@@ -273,7 +274,7 @@ async function removeHealthStepsDay(){
 }
 function watchCardModel(nativeStatus,available){
  if(!available)return {status:"APK only",name:"Wearable connection",check:"Not available in browser",hint:"Install the Android APK to check your watch. No health data is synced.",time:"",tone:"neutral"};
- const v=nativeStatus||{},labels={none:"Not checked yet",checking:"Check in progress",inspected:"Services inspected successfully","ute-ready":"UTE services detected",capabilities:"UTE capabilities verified","steps-preview":"Experimental step records received","steps-empty":"Step query returned no verified records",failed:"Could not complete check",cancelled:"Check stopped"};
+ const v=nativeStatus||{},labels={none:"Not checked yet",checking:"Check in progress",inspected:"Services inspected successfully","ute-ready":"UTE services detected",capabilities:"UTE capabilities verified","steps-preview":"Experimental step records received","steps-empty":"Step query returned no verified records","function-preview":"Watch function response received",failed:"Could not complete check",cancelled:"Check stopped"};
  const connection=v.connection==="connected"?"Connected for check":v.connection==="connecting"?"Connecting…":"Disconnected";
  return {status:connection,name:typeof v.device==="string"&&v.device?v.device:"No watch checked",check:labels[v.outcome]||labels.none,hint:"The watch connects only while running a check. Experimental step reading is available in the Wearable Lab. No automatic health sync yet.",time:Number.isFinite(v.checkedAt)&&v.checkedAt>0?new Date(v.checkedAt).toLocaleString("en-MY"):"",tone:v.connection==="connected"?"connected":v.connection==="connecting"?"pending":"neutral"};
 }
@@ -289,6 +290,24 @@ function renderWatchCard(){
  document.getElementById("healthWatchTime").textContent=m.time?m.time+" · this app session":"";
  document.getElementById("healthWatchHint").textContent=m.hint;
  document.getElementById("healthWatchInspect").disabled=!available;
+}
+const WATCH_TESTS=[
+ ["battery","Battery","Battery percentage"],["firmware","Firmware","Device version (read only)"],
+ ["heart","Heart rate","History response"],["oxygen","Blood oxygen","History response"],["pressure","Blood pressure","History response"],
+ ["sleep","Sleep","History response"],["breathing","Breathing rate","History response"],
+ ["stress","Stress","History response"],["temperature","Temperature","If firmware supports it"],["sports","Sports & workouts","History response"]
+];
+function renderWatchFunctions(){
+ const host=document.getElementById("watchFunctionList");if(!host)return;
+ const bridge=window.LifeExpAndroid,available=!!bridge&&typeof bridge.openWatchFunction==="function";
+ let data={};try{data=JSON.parse(bridge?.getWatchFunctionResults?.()||"{}")||{}}catch(e){}
+ host.innerHTML=WATCH_TESTS.map(([id,name,detail])=>'<div class="watch-function-row"><div><strong>'+lifeEscape(name)+'</strong><small>'+lifeEscape(detail)+'</small><span class="small">'+lifeEscape(typeof data[id]==="string"?data[id]:"Not tested")+'</span></div><button type="button" class="secondary" data-watch-test="'+id+'" onclick="testWatchFunction(this.dataset.watchTest)" '+(available?"":"disabled")+'>Test</button></div>').join("");
+ document.getElementById("watchFunctionPlatform").textContent=available?"Select one function at a time. Reports stay in this session.":"The Android APK is required for direct Bluetooth tests.";
+}
+function testWatchFunction(id){
+ if(storageGet(KEY_LOGIN)!=="true"||!WATCH_TESTS.some(t=>t[0]===id))return;
+ const bridge=window.LifeExpAndroid;
+ if(bridge&&typeof bridge.openWatchFunction==="function")bridge.openWatchFunction(id);else lifeToast("Watch tests require the Android APK.");
 }
 function openLifeWearableLab(){
  const bridge=window.LifeExpAndroid;

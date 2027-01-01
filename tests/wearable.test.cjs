@@ -18,9 +18,9 @@ test("diagnostic discovery does not send writes or change pairing; step query is
  assert.match(activity,/connect\(candidate,true,true\)/);
  assert.match(activity,/if\(bulkStep\)\{legacyVerified=false;failed/);
  assert.match(activity,/LegacyStepProbe\.request\(\)/);
- assert.equal((activity.match(/\.writeCharacteristic\(/g)||[]).length,2);
- assert.equal((activity.match(/\.writeDescriptor\(/g)||[]).length,2);
- assert.equal((activity.match(/\.setCharacteristicNotification\(/g)||[]).length,1);
+ assert.equal((activity.match(/\.writeCharacteristic\(/g)||[]).length,4);
+ assert.equal((activity.match(/\.writeDescriptor\(/g)||[]).length,4);
+ assert.equal((activity.match(/\.setCharacteristicNotification\(/g)||[]).length,2);
  assert.match(activity,/handler\.removeCallbacks\(stepQuietTimeout\)/);
 });
 
@@ -30,7 +30,7 @@ test("only explicit capability read is allowed on matching UTE characteristic",(
  assert.match(activity,/gatt\.readCharacteristic\(features\)/);
  assert.match(activity,/value\.length!=20/);
  assert.match(activity,/list8&0x20/);
- assert.equal((activity.match(/\.readCharacteristic\(/g)||[]).length,1);
+ assert.equal((activity.match(/\.readCharacteristic\(/g)||[]).length,3);
 });
 test("watch card distinguishes app connection from service check, and browser from APK",()=>{
  const vm=require("node:vm"),health=read("assets/health.js"),source=health.slice(health.indexOf("function watchCardModel("),health.indexOf("function renderWatchCard("));
@@ -45,4 +45,8 @@ test("watch card distinguishes app connection from service check, and browser fr
  assert.match(activity,/activeGatt=null;recordLink\("disconnected"\)/);
  assert.match(read("android/src/com/aesterisk/lifeexp/MainActivity.java"),/getWearableStatus\(\).*\{/);
  assert.match(page,/id="healthWatchStatus"/);
+});
+
+test("additional watch queries are explicitly chosen and gated on both feature bitmaps",()=>{
+ assert.match(activity,/connect\(c,false,false,true\)/);assert.match(activity,/UteReadProbe\.plan\(requestedFunction,firstFeatures,value\)/);assert.match(activity,/if\(!functionMode\|\|gatt!=activeGatt\|\|functionPhase!=3/);assert.match(page,/data-health-panel="watch"/);
 });
