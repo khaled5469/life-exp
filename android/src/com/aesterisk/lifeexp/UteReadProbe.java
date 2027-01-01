@@ -39,16 +39,19 @@ final class UteReadProbe {
     final Plan plan;int matches,ignored;String reading="";
     final Map<String,Integer> shapes=new TreeMap<>();
     final VitalHistoryPreview vital;
+    final SleepHistoryPreview sleep;
     UteReadProbe(Plan plan){
         this.plan=plan;
         // Only the actual GT6 Pro legacy routes independently verified in the SDK.
         boolean heart="heart".equals(plan.id)&&(plan.request[0]&255)==0xF7&&(plan.request[1]&255)==0xFA;
         boolean oxygen="oxygen".equals(plan.id)&&!plan.bulk&&(plan.request[1]&255)==0xFA;
         vital=heart||oxygen?new VitalHistoryPreview(plan.id,plan.interval,java.time.LocalDateTime.now()):null;
+        sleep="sleep".equals(plan.id)&&(plan.request[0]&255)==0x31?new SleepHistoryPreview(java.time.LocalDate.now()):null;
     }
     String summaryReading(){
         if(!reading.isEmpty())return reading;
         if(vital!=null&&vital.size()>0)return vital.brief();
+        if(sleep!=null&&sleep.dayCount()>0)return sleep.brief();
         return matches>0?matches+" matching packets · unverified values":"No verified response";
     }
     boolean accept(byte[] data){
@@ -56,7 +59,13 @@ final class UteReadProbe {
         matches++;
         String shape=String.format(Locale.ROOT,"%02X / %d bytes",data[0]&255,data.length);
         if(shapes.size()<40||shapes.containsKey(shape))shapes.put(shape,shapes.getOrDefault(shape,0)+1);
+        // Command/subcommand only, never raw sensor payload.
+        if("sports".equals(plan.id)&&data.length>=2){
+            String subtype=String.format(Locale.ROOT,"FD subtype %02X / %d bytes",data[1]&255,data.length);
+            if(shapes.size()<40||shapes.containsKey(subtype))shapes.put(subtype,shapes.getOrDefault(subtype,0)+1);
+        }
         if(vital!=null&&vital.accept(data))return true;
+        if(sleep!=null&&sleep.accept(data))return true;
         if("battery".equals(plan.id)&&data.length>=2&&(data[1]&255)<=100){reading=(data[1]&255)+"%";return true;}
         if("firmware".equals(plan.id)&&data.length>=3&&data[1]!=1){
             StringBuilder value=new StringBuilder();
@@ -71,6 +80,7 @@ final class UteReadProbe {
         if(!reading.isEmpty())s.append("\nProvisional reading: ").append(reading);
         for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
         if(vital!=null)s.append("\n\n").append(vital.report());
+        if(sleep!=null)s.append("\n\n").append(sleep.report());
         return s.append("\nPacket counts do not verify health values or completeness. No health data saved or uploaded.").toString();
     }
 }

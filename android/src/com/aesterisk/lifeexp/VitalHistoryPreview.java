@@ -13,7 +13,7 @@ final class VitalHistoryPreview {
     private final int interval;
     private final LocalDateTime now;
     private final TreeMap<LocalDateTime,Integer> readings=new TreeMap<>();
-    private int ignoredFrames,missing,outOfRange,duplicate,conflict,crc;
+    private int ignoredFrames,missing,outOfRange,duplicate,conflict,crc,hourSummary,restSummary;
     private boolean end,crcValid;
     VitalHistoryPreview(String metric,int interval,LocalDateTime now){
         if(!"heart".equals(metric)&&!"oxygen".equals(metric))throw new IllegalArgumentException();
@@ -48,6 +48,9 @@ final class VitalHistoryPreview {
         if("heart".equals(metric)){
             if(u(data[0])!=0xF7)return false;
             if(u(data[1])==0xFD&&data.length<=3){end=true;return true;}
+            // Recognized separate vendor summary subtypes: do not interpret as samples.
+            if(data.length==9&&u(data[1])==0x07){hourSummary++;return false;}
+            if(data.length==9&&u(data[1])==0x05){restSummary++;return false;}
             // Vendor F7 hourly batches: year, month, day, ending hour, samples.
             // Lengths 18 and 11 were observed on this physical watch.
             if(data.length!=18&&data.length!=11){ignoredFrames++;return false;}
@@ -81,6 +84,7 @@ final class VitalHistoryPreview {
             .append("\nMissing/sentinel values: ").append(missing).append("\nOut-of-range values omitted: ").append(outOfRange)
             .append("\nRejected frames/timestamps: ").append(ignoredFrames).append("\nDuplicate samples: ").append(duplicate).append("\nConflicting duplicate samples: ").append(conflict)
             .append("\nEnd marker: ").append(end?"received":"not received");
+        if("heart".equals(metric))out.append("\nSeparate hourly summary frames: ").append(hourSummary).append("\nSeparate resting summary frames: ").append(restSummary);
         if("oxygen".equals(metric))out.append("\nLegacy XOR integrity check: ").append(end?(crcValid?"matched":"mismatch"):"not available");
         TreeMap<LocalDate,Day> totals=new TreeMap<>();
         for(Map.Entry<LocalDateTime,Integer> e:readings.entrySet()){LocalDate date=e.getKey().toLocalDate();Day day=totals.get(date);if(day==null){day=new Day();totals.put(date,day);}day.add(e.getValue());}

@@ -9,6 +9,8 @@ public final class VitalHistoryPreviewTest {
   LocalDateTime now=LocalDateTime.of(2027,1,1,10,0);
   VitalHistoryPreview h=new VitalHistoryPreview("heart",5,now);byte[] f=heart(8);
   check(!h.accept(f));check(h.size()==12);h.accept(f);check(h.size()==12);
+  h.accept(new byte[]{(byte)0xF7,7,7,7,7,7,7,7,7});h.accept(new byte[]{(byte)0xF7,5,7,7,7,7,7,7,7});
+  check(h.report().contains("Separate hourly summary frames: 1"));check(h.report().contains("Separate resting summary frames: 1"));
   check(h.accept(new byte[]{(byte)0xF7,(byte)0xFD,0}));check(h.integrityVerified());
   check(h.report().contains("12 readings; min 66 bpm, max 77 bpm, mean 72 bpm"));
   check(h.report().contains("08:00"));check(h.report().contains("Duplicate samples: 12"));
