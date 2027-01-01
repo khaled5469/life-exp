@@ -1,0 +1,1 @@
+package android.app;import android.content.*;public class PendingIntent{public static final int FLAG_IMMUTABLE=1,FLAG_UPDATE_CURRENT=2;public static PendingIntent getService(Context c,int request,Intent i,int flags){return new PendingIntent();}}

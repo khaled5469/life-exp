@@ -28,12 +28,50 @@ import java.util.Map;
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/assets/index.html";
-    private static final int PICK_FILE = 1001, CREATE_FILE = 1002;
+    private static final int PICK_FILE = 1001, CREATE_FILE = 1002, WATCH_CONNECT_PERMISSION = 1003;
     private static final long MAX_EXPORT = 128L * 1024L * 1024L;
     private WebView web;
     private ValueCallback<Uri[]> chooser;
     private boolean usingCamera;
     private ExportBridge bridge;
+    private volatile boolean foreground;
+    private final Object watchDetectionLock=new Object();
+    private final java.util.concurrent.atomic.AtomicInteger watchDetectionEpoch=new java.util.concurrent.atomic.AtomicInteger();
+    private int watchPermissionEpoch=-1;
+    private volatile String watchDetectionStatus="{\"state\":\"unknown\"}";
+    private boolean watchConnectAllowed(){
+        return android.os.Build.VERSION.SDK_INT<31||checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    private void refreshConnectedDetection(int epoch){
+        synchronized(watchDetectionLock){
+            if(!foreground||epoch!=watchDetectionEpoch.get())return;
+            watchDetectionStatus=WatchLinkService.refreshDetection(this);
+        }
+    }
+    private void enableConnectedDetection(int epoch){
+        if(!foreground||epoch!=watchDetectionEpoch.get()||watchPermissionEpoch!=-1)return;
+        if(!watchConnectAllowed()){
+            watchPermissionEpoch=epoch;
+            try{requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT},WATCH_CONNECT_PERMISSION);}
+            catch(RuntimeException e){watchPermissionEpoch=-1;}
+            return;
+        }
+        synchronized(watchDetectionLock){
+            if(epoch==watchDetectionEpoch.get()&&WatchLinkService.enableDetection(this))refreshConnectedDetection(epoch);
+        }
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request!=WATCH_CONNECT_PERMISSION)return;
+        int epoch=watchPermissionEpoch;watchPermissionEpoch=-1;
+        synchronized(watchDetectionLock){
+            if(epoch<0||epoch!=watchDetectionEpoch.get())return;
+            if(watchConnectAllowed()&&WatchLinkService.enableDetection(this))refreshConnectedDetection(epoch);
+            else watchDetectionStatus="{\"state\":\"permission\"}";
+        }
+    }
+    @Override protected void onPause(){foreground=false;super.onPause();}
+
 
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
@@ -83,7 +121,7 @@ public final class MainActivity extends Activity {
         web.loadUrl(START_URL);
     }
     @Override protected void onResume(){
-        super.onResume();
+        super.onResume();foreground=true;
         if(web!=null)web.evaluateJavascript("if(typeof refreshWearableReturn==='function')refreshWearableReturn();else if(typeof renderWatchCard==='function')renderWatchCard()",null);
     }
     private boolean isLocalAppPage(Uri uri) {
@@ -98,7 +136,7 @@ public final class MainActivity extends Activity {
         if (name.isEmpty()) name = "index.html";
         // Sync build assets, not any arbitrary requested path.
         if (!name.equals("index.html") && !name.equals("manifest.json") && !name.equals("service-worker.js") &&
-            !name.matches("assets/icons/[a-zA-Z0-9_.-]+\\.(png|svg)") && !name.matches("assets/(receipt|exercises|core|health|finance-state|calendar-eva|finance|data|profile|ui)\\.js") && !name.equals("assets/app.css") &&
+            !name.matches("assets/icons/[a-zA-Z0-9_.-]+\\.(png|svg)") && !name.matches("assets/(receipt|exercises|core|health|wearable|watch-transfer|finance-state|calendar-eva|finance|data|profile|ui)\\.js") && !name.equals("assets/app.css") &&
             !name.matches("assets/ocr/(tesseract\\.min\\.js|worker\\.min\\.js|tesseract-core-lstm\\.(js|wasm)|eng\\.traineddata\\.gz)")) return notFound();
         String mime = name.endsWith(".html") ? "text/html" : name.endsWith(".json") ? "application/json" :
             name.endsWith(".js") ? "application/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".wasm") ? "application/wasm" :
@@ -169,6 +207,15 @@ public final class MainActivity extends Activity {
         private String name, mime;
         private long bytes;
         private boolean picking;
+        @JavascriptInterface public String getConnectedWatchDetection(){return watchDetectionStatus;}
+        @JavascriptInterface public void refreshConnectedWatchDetection(){
+            final int epoch=watchDetectionEpoch.get();
+            runOnUiThread(new Runnable(){@Override public void run(){refreshConnectedDetection(epoch);}});
+        }
+        @JavascriptInterface public void enableConnectedWatchDetection(){
+            final int epoch=watchDetectionEpoch.get();
+            runOnUiThread(new Runnable(){@Override public void run(){enableConnectedDetection(epoch);}});
+        }
         @JavascriptInterface public String getPersistentWatchStatus(){return WatchLinkService.statusJson();}
         @JavascriptInterface public String getAutoWatchStatus(){return WatchAutoInbox.status();}
         @JavascriptInterface public String getAutoWatchRecords(String type){return WatchAutoInbox.get(type);}
@@ -181,7 +228,10 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void disconnectWatch(){
             // Invalidate the remembered generation before returning to WebView
             // logout/import; stopping the Bluetooth service follows on the UI thread.
-            WatchLinkService.forgetSelection(MainActivity.this);
+            synchronized(watchDetectionLock){
+                watchDetectionEpoch.incrementAndGet();watchDetectionStatus="{\"state\":\"unknown\"}";
+                WatchLinkService.forgetSelection(MainActivity.this);
+            }
             runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.disconnect(MainActivity.this);}});
         }
         @JavascriptInterface public String getWatchFunctionResults(){return WearableDiagnosticsActivity.functionResultsJson();}

@@ -13,3 +13,7 @@ test("each app module and stylesheet is local, ordered, and cached for offline o
  }
  assert.match(read("assets/ui.js"),/startApp\(\);/);
 });
+test("Android WebView allowlist serves each local module",()=>{
+ const java=read("android/src/com/aesterisk/lifeexp/MainActivity.java"),m=java.match(/assets\/\(([^)]+)\)\\\\\.js/);
+ assert.ok(m);assert.deepEqual(m[1].split("|"),["receipt","exercises",...modules]);
+});

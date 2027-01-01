@@ -1580,3 +1580,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.life-select-but
   color:var(--accent)!important;background:transparent!important;border:0!important;box-shadow:none!important
 }
 .cashflow-tabs button:focus-visible,.health-tab-strip button:focus-visible,.cf-mode-switch button:focus-visible,.theme-choice:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Compact saved-day watch overview. */
+.watch-day-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.watch-day-metric{min-width:0;display:grid;gap:6px;padding:12px 10px;background:var(--panel2);border:1px solid var(--border);border-radius:10px}
+.watch-day-metric:last-child{grid-column:1/-1}
+.watch-day-metric>span,.watch-day-metric>small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.watch-day-metric>strong{font:780 clamp(19px,5vw,26px)/1.15 ui-monospace,Consolas,monospace;letter-spacing:-.04em;overflow-wrap:anywhere}
+.watch-day-nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.65fr) minmax(0,1fr);gap:5px}
+.watch-day-nav button{min-height:44px;font-size:11px;padding:8px 4px;white-space:normal;line-height:1.25}

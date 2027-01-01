@@ -160,10 +160,11 @@ function missionRefreshWatch(){
  if(storageGet(KEY_LOGIN)!=="true")return;
  const link=watchPersistentState(),auto=autoWatchSyncStatus(),connected=link.active&&link.state==="connected";
  const battery=connected&&typeof auto.results?.battery==="string"&&/^\d{1,3}%$/.test(auto.results.battery)&&Number(auto.results.battery.slice(0,-1))<=100?"Last battery "+auto.results.battery:"";
- const state=link.available?persistentWatchLabel(link.state):"APK only";
+ const detection=connectedWatchDetection();
+ const state=link.available?(!link.active&&detection.state==="detected"?"Detected by Android":persistentWatchLabel(link.state)):"APK only";
  missionSet("missionWatchName",link.name||"Aolon GT6 Pro");missionSet("missionWatchState",state);
  const badge=document.getElementById("missionWatchState");if(badge)badge.dataset.connected=String(connected);
- const detail=connected?[battery,auto.state==="syncing"?"Reading history":auto.state==="waiting"?"Auto sync enabled":auto.state==="unsupported"?"History route unverified":"Open watch controls"].filter(Boolean).join(" · "):link.available?"Open the watch hub":"Android APK required";
+ const detail=connected?[battery,auto.state==="syncing"?"Reading history":auto.state==="waiting"?"Auto sync enabled":auto.state==="unsupported"?"History route unverified":"Open watch controls"].filter(Boolean).join(" · "):link.state==="bluetooth-off"?"Turn Bluetooth on to reconnect":link.available?"Open the watch hub":"Android APK required";
  missionSet("missionWatchDetail",detail);
 }
 function renderMissionDashboard(){

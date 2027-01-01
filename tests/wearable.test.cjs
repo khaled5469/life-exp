@@ -33,7 +33,7 @@ test("only explicit capability read is allowed on matching UTE characteristic",(
  assert.equal((activity.match(/\.readCharacteristic\(/g)||[]).length,3);
 });
 test("watch card distinguishes app connection from service check, and browser from APK",()=>{
- const vm=require("node:vm"),health=read("assets/health.js"),source=health.slice(health.indexOf("function watchCardModel("),health.indexOf("function renderWatchCard("));
+ const vm=require("node:vm"),health=read("assets/wearable.js"),source=health.slice(health.indexOf("function watchCardModel("),health.indexOf("function renderWatchCard("));
  const model=vm.runInNewContext(source+"; watchCardModel");
  assert.equal(model(null,false).status,"APK only");
  assert.equal(model({connection:"disconnected",outcome:"ute-ready",device:"GT6 Pro",checkedAt:Date.now()},true).status,"Disconnected");
@@ -83,7 +83,7 @@ test("watch clipboard defaults to structured diagnostics, full copy is separatel
 });
 
 test("vitals are offered for local review only after protocol checks; logout clears pending previews",()=>{
- const main=read("android/src/com/aesterisk/lifeexp/MainActivity.java"),health=read("assets/health.js");
+ const main=read("android/src/com/aesterisk/lifeexp/MainActivity.java"),health=read("assets/wearable.js");
  assert.match(activity,/preview\.size\(\)==0\|\|!preview\.integrityVerified\(\)/);
  assert.match(main,/discardVitalPreviews\(\)/);
  assert.match(health,/Confirm ONLY if it matches/);
@@ -102,7 +102,7 @@ test("legacy sleep subscribes both verified notification channels before sending
 });
 
 test("live manual test exposes checklist, listens only and stops with safe counts",()=>{
- const probe=read("android/src/com/aesterisk/lifeexp/UteReadProbe.java"),health=read("assets/health.js");
+ const probe=read("android/src/com/aesterisk/lifeexp/UteReadProbe.java"),health=read("assets/wearable.js");
  assert.match(probe,/case "live":return new Plan\(id,"Live watch notification test",false,new byte\[0\]/);
  assert.match(activity,/MANUAL_ACTIONS=\{"Heart rate","Blood oxygen","Blood pressure","Stress"/);
  assert.match(activity,/if\(plan\.passive\(\)\)\{[\s\S]*postDelayed\(connectionTimeout,75000L\);[\s\S]*return;[\s\S]*writeCharacteristic\(/);

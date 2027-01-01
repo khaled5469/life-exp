@@ -1,6 +1,7 @@
 package android.bluetooth; import java.util.*;
 public class BluetoothGatt{
  public static final int GATT_SUCCESS=0;
+ public boolean closed;public BluetoothGattCallback callback;public void close(){closed=true;}public void disconnect(){}
  public final Map<UUID,BluetoothGattService> services=new HashMap<>();public final List<byte[]> requests=new ArrayList<>();public String operation="";public int discoveries;
  public BluetoothGattService getService(UUID u){return services.get(u);}
  public boolean discoverServices(){discoveries++;operation="discover";return true;}

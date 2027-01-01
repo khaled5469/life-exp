@@ -1,5 +1,5 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
-const health=fs.readFileSync(path.join(__dirname,"../assets/health.js"),"utf8");
+const health=fs.readFileSync(path.join(__dirname,"../assets/health.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"../assets/wearable.js"),"utf8");
 const date="2027-01-01",token="01234567-89ab-cdef-0123-456789abcdef",base={source:"ute-watch",date,observedAt:1000};
 const step=(hour,steps,at=1000)=>({...base,hour,steps,observedAt:at});
 const payload=records=>JSON.stringify({token,records});
@@ -104,4 +104,38 @@ test("shareable auto-sync report only includes whitelisted status codes and coun
  const report=vm.runInContext("autoWatchDiagnosticText(data,link,autoWatchStoredSummary(),'saved')",f.ctx);
  assert.match(report,/Battery: received/);assert.match(report,/Steps: validated · pending 2 · stored 1/);assert.match(report,/Heart rate: unknown · pending 0 · stored 0/);
  assert.doesNotMatch(report,/73%|AB281JCCV001162|77 bpm|2027-01-01|PRIVATE-WATCH-ID|5150|1999999999999|1000|88%/);
+});
+test("connected-watch recognition polls only while signed in, visible and not restoring data; permission is opt-in",()=>{
+ const f=fixture(),bridge=f.ctx.window.LifeExpAndroid;let polls=0,enabled=0;
+ bridge.refreshConnectedWatchDetection=()=>polls++;
+ bridge.enableConnectedWatchDetection=()=>enabled++;
+ bridge.getConnectedWatchDetection=()=>JSON.stringify({state:"detected",remembered:false,enabled:false,address:"PRIVATE"});
+ f.login(false);f.run();assert.equal(polls,0);
+ f.login(true);f.hidden(true);f.run();assert.equal(polls,0);
+ f.hidden(false);f.busy(true);f.run();assert.equal(polls,0);
+ f.busy(false);f.run();f.run();assert.equal(polls,1);assert.equal(enabled,0);
+ const state=vm.runInContext("connectedWatchDetection()",f.ctx);
+ assert.equal(state.state,"detected");assert.equal(state.address,undefined);
+ vm.runInContext("enableConnectedWatchDetection()",f.ctx);assert.equal(enabled,1);
+ f.login(false);vm.runInContext("enableConnectedWatchDetection()",f.ctx);assert.equal(enabled,1);
+});
+test("native auto detection uses only connected GATT devices, exact model and explicit opt-in",()=>{
+ const folder=path.join(__dirname,"../android/src/com/aesterisk/lifeexp");
+ const service=fs.readFileSync(path.join(folder,"WatchLinkService.java"),"utf8"),main=fs.readFileSync(path.join(folder,"MainActivity.java"),"utf8");
+ const part=service.slice(service.indexOf("static synchronized String refreshDetection"),service.indexOf("static synchronized String statusJson"));
+ assert.match(part,/getConnectedDevices\(BluetoothProfile.GATT\)/);
+ assert.match(part,/matches.size\(\)!=1\|\|!opted/);
+ assert.match(part,/getConnectionState\(d,BluetoothProfile.GATT\)!=BluetoothProfile.STATE_CONNECTED/);
+ assert.doesNotMatch(part,/getBondedDevices|startScan|createBond|removeBond|BLUETOOTH_SCAN/);
+ assert.match(main,/watchDetectionEpoch.incrementAndGet\(\)/);
+ assert.match(main,/requestPermissions\(new String\[\]\{android.Manifest.permission.BLUETOOTH_CONNECT\}/);
+});
+test("radio recovery checks real adapter state, pauses retries and removes receiver",()=>{
+ const service=fs.readFileSync(path.join(__dirname,"../android/src/com/aesterisk/lifeexp/WatchLinkService.java"),"utf8");
+ assert.match(service,/BluetoothAdapter.ACTION_STATE_CHANGED/);
+ assert.match(service,/a.isEnabled\(\)\?1:0/);assert.match(service,/handler.postDelayed\(radioFallback,30000L\)/);
+ assert.match(service,/if\(!wanted\|\|paused\|\|!readyRadio\(\)\)return;\s+long delay=retry.nextDelay/);
+ assert.match(service,/unregisterReceiver\(radioReceiver\)/);assert.match(service,/if\(waitingRadio\)\{waitingRadio=false;handler.removeCallbacks\(radioFallback\);retry.reset\(\);openLink\(\);\}/);
+ const f=fixture();f.ctx.link={available:true,active:true,state:"bluetooth-off"};f.ctx.data={state:"retry"};
+ assert.equal(vm.runInContext("persistentWatchLabel(link.state)",f.ctx),"Bluetooth off");assert.equal(vm.runInContext("canSyncWatchNow(data,link)",f.ctx),false);
 });
