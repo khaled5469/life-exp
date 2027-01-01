@@ -9,11 +9,20 @@ public final class SleepHistoryPreviewTest {
    p.accept(b(0x32,23,0,1,0,0));p.accept(b(0x32,60,0,0,2,0,0,15));
    p.accept(b(0x31,1,7,234,12,31,0));
    check(p.accept(b(0x31,2)));check(p.ended());check(p.dayCount()==2);
-   String s=p.report();check(s.contains("2 valid sections, 0 rejected/incomplete; state 1: 60 min; state 2: 15 min"));
+   String s=p.report();check(s.contains("2 valid sections, 0 rejected/incomplete; Deep: 60 min; Light: 15 min; reported sleep (excluding awake): 75 min"));
    check(s.contains("2026-12-31: header count 0; no sleep sections returned (not zero sleep)"));
    SleepHistoryPreview bad=new SleepHistoryPreview(LocalDate.of(2027,1,1));bad.accept(b(0x32,1));bad.accept(b(0x31,1,7,235,2,30,0));
    bad.accept(b(0x31,1,7,235,1,1,1));bad.accept(b(0x32,23,99,7,0,0,60,1));bad.accept(b(0x31,1,7,235,1,1,1));
    check(bad.report().contains("Rejected packets: 2"));check(bad.report().contains("Duplicate headers: 1"));check(bad.report().contains("0 valid sections, 2 rejected/incomplete"));
+   SleepHistoryPreview repeated=new SleepHistoryPreview(LocalDate.of(2027,1,1));
+   repeated.accept(b(0x31,1,7,235,1,1,4));
+   repeated.accept(b(0x32,23,30,1,0,0,60,23,30,1,0,0,60)); // crosses midnight and exact repeat
+   repeated.accept(b(0x32,0,10,2,0,0,20,0,30,3,0,0,10,0,40,4,0,0,50)); // overlap then awake and REM
+   repeated.accept(b(0x31,1,7,234,12,31,8)); // nonzero header with missing payload
+   repeated.accept(b(0x31,2));
+   String r=repeated.report(),d=repeated.diagnostics();
+   check(r.contains("Deep: 60 min")&&r.contains("Awake: 10 min")&&r.contains("REM: 50 min")&&r.contains("excluding awake): 110 min"));
+   check(r.contains("incomplete or uncertain")&&d.contains("Duplicate sections ignored: 1")&&d.contains("Overlapping sections omitted: 1")&&d.contains("Nonzero headers without section payload: 1")&&!d.contains("2027")&&!d.contains("60 min"));
    System.out.println("PASS: sleep headers, fragmented section payload, missing and invalid data");
  }
 }

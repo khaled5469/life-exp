@@ -11,6 +11,8 @@ final class SleepHistoryPreview {
     private final LocalDate today;
     private final TreeMap<LocalDate,Day> days=new TreeMap<>();
     private Day active;
+    // Legacy UTE stage identifiers corroborated by vendor SleepInfo constants.
+    private static final String[] STAGE={"","Deep","Light","Awake","REM"};
     private boolean end;
     private int rejects,duplicates,dataPackets;
     private static int u(byte b){return b&255;}
@@ -18,6 +20,32 @@ final class SleepHistoryPreview {
         final int headerHint;
         final ByteArrayOutputStream sections=new ByteArrayOutputStream();
         Day(int hint){headerHint=hint;}
+    }
+    private static final class DaySummary {
+        final int[] minutes=new int[5];
+        int valid,invalid,duplicate,overlap;
+    }
+    private static DaySummary summarize(Day day){
+        DaySummary summary=new DaySummary();
+        byte[] data=day.sections.toByteArray();
+        // The watch header supplies a date, but section clocks can cross midnight.
+        // Compare occupancy modulo a day without inventing absolute timestamps.
+        boolean[] occupied=new boolean[1440];
+        java.util.HashSet<String> seen=new java.util.HashSet<>();
+        for(int i=0;i+5<data.length;i+=6){
+            int hour=u(data[i]),minute=u(data[i+1]),state=u(data[i+2]),duration=(u(data[i+4])<<8)|u(data[i+5]);
+            if(hour>23||minute>59||state<1||state>4||duration<1||duration>1440){summary.invalid++;continue;}
+            int start=hour*60+minute;
+            String key=start+":"+state+":"+duration;
+            if(!seen.add(key)){summary.duplicate++;continue;}
+            boolean overlaps=false;
+            for(int m=0;m<duration;m++)if(occupied[(start+m)%1440]){overlaps=true;break;}
+            if(overlaps){summary.overlap++;continue;}
+            for(int m=0;m<duration;m++)occupied[(start+m)%1440]=true;
+            summary.valid++;summary.minutes[state]+=duration;
+        }
+        if(data.length%6!=0)summary.invalid++;
+        return summary;
     }
     SleepHistoryPreview(LocalDate today){this.today=today;}
     boolean accept(byte[] frame){
@@ -44,10 +72,17 @@ final class SleepHistoryPreview {
     int dayCount(){return days.size();}
     String brief(){return days.size()+" dated sleep headers · "+dataPackets+" section packets";}
     String diagnostics(){
-        int completeSections=0,incompleteDays=0;
-        for(Day d:days.values()){completeSections+=d.sections.size()/6;if(d.sections.size()%6!=0)incompleteDays++;}
+        int completeSections=0,incompleteDays=0,missingPayload=0,valid=0,invalid=0,duplicateSections=0,overlap=0;
+        for(Day d:days.values()){
+            completeSections+=d.sections.size()/6;
+            if(d.sections.size()%6!=0)incompleteDays++;
+            if(d.headerHint>0&&d.sections.size()==0)missingPayload++;
+            DaySummary summary=summarize(d);
+            valid+=summary.valid;invalid+=summary.invalid;duplicateSections+=summary.duplicate;overlap+=summary.overlap;
+        }
         return "Dated header count: "+dayCount()+"\nSection packets: "+dataPackets+"\nComplete section-sized records: "+completeSections+
-            "\nDays with incomplete section bytes: "+incompleteDays+"\nDuplicate headers: "+duplicates+"\nRejected packets: "+rejects+
+            "\nDays with incomplete section bytes: "+incompleteDays+"\nNonzero headers without section payload: "+missingPayload+
+            "\nValid sections: "+valid+"\nInvalid/incomplete sections: "+invalid+"\nDuplicate sections ignored: "+duplicateSections+"\nOverlapping sections omitted: "+overlap+"\nDuplicate headers: "+duplicates+"\nRejected packets: "+rejects+
             "\nEnd marker: "+(end?"received":"not received")+"\nSection payload available: "+(dataPackets>0?"yes":"no");
     }
     String report(){
@@ -57,16 +92,17 @@ final class SleepHistoryPreview {
             Day day=entry.getValue();byte[] data=day.sections.toByteArray();
             out.append("\n").append(entry.getKey()).append(": header count ").append(day.headerHint).append("; ");
             if(data.length==0){out.append("no sleep sections returned (not zero sleep)");continue;}
-            int[] minutes=new int[5];int valid=0,invalid=0;
-            for(int i=0;i+5<data.length;i+=6){
-                int hour=u(data[i]),minute=u(data[i+1]),state=u(data[i+2]),duration=(u(data[i+4])<<8)|u(data[i+5]);
-                if(hour>23||minute>59||state<1||state>4||duration<1||duration>1440){invalid++;continue;}
-                valid++;minutes[state]+=duration;
+            DaySummary summary=summarize(day);
+            out.append(summary.valid).append(" valid sections, ").append(summary.invalid).append(" rejected/incomplete");
+            if(summary.duplicate>0)out.append("; ").append(summary.duplicate).append(" duplicate sections ignored");
+            if(summary.overlap>0)out.append("; ").append(summary.overlap).append(" overlapping sections omitted");
+            if(summary.valid>0){
+                for(int state=1;state<=4;state++)if(summary.minutes[state]>0)out.append("; ").append(STAGE[state]).append(": ").append(summary.minutes[state]).append(" min");
+                out.append("; reported sleep (excluding awake): ").append(summary.minutes[1]+summary.minutes[2]+summary.minutes[4]).append(" min");
             }
-            if(data.length%6!=0)invalid++;
-            out.append(valid).append(" valid sections, ").append(invalid).append(" rejected/incomplete");
-            for(int state=1;state<=4;state++)if(minutes[state]>0)out.append("; state ").append(state).append(": ").append(minutes[state]).append(" min");
+            if(!end||summary.invalid>0||summary.duplicate>0||summary.overlap>0)out.append(" · incomplete or uncertain");
+
         }
-        return out.append("\nStage codes are provisional; compare with your watch before import. No health records saved.").toString();
+        return out.append("\nWatch-reported sleep stages are provisional, not medical measurements. Compare with your watch; completeness is not yet verified. No health records saved.").toString();
     }
 }
