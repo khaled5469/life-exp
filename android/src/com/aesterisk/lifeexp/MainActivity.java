@@ -181,9 +181,11 @@ public final class MainActivity extends Activity {
             if(id==null||(!"all".equals(id)&&!UteReadProbe.known(id)))return;
             runOnUiThread(new Runnable(){@Override public void run(){Intent intent=new Intent(MainActivity.this,WearableDiagnosticsActivity.class);intent.putExtra("watchFunction",id);startActivity(intent);}});
         }
+        @JavascriptInterface public String getVitalPreview(String metric){return WearableDiagnosticsActivity.vitalPreviewJson(metric);}
+        @JavascriptInterface public boolean clearVitalPreview(String metric,String token){return WearableDiagnosticsActivity.clearVitalPreview(metric,token);}
         @JavascriptInterface public String getStepPreview(){return WearableDiagnosticsActivity.stepPreviewJson();}
         @JavascriptInterface public boolean clearStepPreview(String token){return WearableDiagnosticsActivity.clearStepPreview(token);}
-        @JavascriptInterface public void discardStepPreview(){WearableDiagnosticsActivity.discardStepPreview();WearableDiagnosticsActivity.discardFunctionResults();disconnectWatch();}
+        @JavascriptInterface public void discardStepPreview(){WearableDiagnosticsActivity.discardStepPreview();WearableDiagnosticsActivity.discardFunctionResults();WearableDiagnosticsActivity.discardVitalPreviews();disconnectWatch();}
         @JavascriptInterface public String getWearableStatus(){
             return WearableDiagnosticsActivity.statusJson();
         }

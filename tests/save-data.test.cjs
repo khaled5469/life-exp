@@ -78,3 +78,11 @@ test("hourly watch step snapshots survive backup validation and duplicate hours 
  context.payload.data.health.steps.push({...row,observedAt:200});assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
  context.payload.data.health.steps=[{...row,hour:24}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
 });
+
+test("portable backup validates reviewed watch vital records and rejects duplicates",()=>{
+ context.payload=sample();const row={source:"ute-watch",metric:"heart",date:"2027-01-01",time:"08:00",value:80,observedAt:100};
+ context.payload.data.health.vitals=[row,{...row,metric:"oxygen",value:98}];
+ const result=vm.runInContext("lifeValidateSaveData(payload)",context);assert.equal(JSON.parse(result.local.health).vitals.length,2);
+ context.payload.data.health.vitals.push({...row,observedAt:200});assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+ context.payload.data.health.vitals=[{...row,metric:"oxygen",value:101}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+});

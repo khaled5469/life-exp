@@ -8,8 +8,8 @@ function lifeValidDate(value){
 function healthDiaryLoad(){
  try{
   const raw=JSON.parse(storageGet(HEALTH_DIARY_KEY)||"{}"),data=raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{},entries=Array.isArray(data.entries)?data.entries:[];
-  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[],steps:healthStepMerge([],Array.isArray(data.steps)?data.steps:[])};
- }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[],steps:[]}}
+  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[],steps:healthStepMerge([],Array.isArray(data.steps)?data.steps:[]),vitals:healthVitalMerge([],Array.isArray(data.vitals)?data.vitals:[])};
+ }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[],steps:[],vitals:[]}}
 }
 function healthDiarySave(data){
  if(!storageSet(HEALTH_DIARY_KEY,JSON.stringify(data))){lifeToast("Could not save your diary. Check device storage.");return false}
@@ -37,6 +37,7 @@ function renderHealthDiary(){
  renderHealthPlanning(diary);
  renderWatchCard();
  renderStepTracker(diary);
+ renderVitalTracker(diary);
 }
 function openHealthMealForm(id=null,planId=null){
  const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;
@@ -94,7 +95,7 @@ function setHealthTab(tab){
  if(!["overview","nutrition","workouts","progress","watch"].includes(tab))return;
  healthTab=tab;
  if(tab==="overview")renderWatchCard();
- if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();}
+ if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();renderVitalTracker();}
  document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
 }
@@ -229,6 +230,26 @@ function healthStepDaily(rows,date){
  const hours=rows.filter(r=>r.date===date);
  return {count:hours.length,total:hours.reduce((a,r)=>a+r.steps,0),last:hours.reduce((a,r)=>Math.max(a,r.observedAt),0)};
 }
+/* Reviewed UTE heart and oxygen records (local only, one watch). */
+function healthVitalValid(r){
+ return !!r&&r.source==="ute-watch"&&["heart","oxygen"].includes(r.metric)&&lifeValidDate(r.date)&&typeof r.time==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)&&
+  Number.isInteger(r.value)&&(r.metric==="heart"?r.value>40&&r.value<200:r.value>=70&&r.value<=100)&&Number.isSafeInteger(r.observedAt)&&r.observedAt>0&&r.observedAt<=8640000000000000;
+}
+function healthVitalKey(r){return r.metric+":"+r.date+"T"+r.time}
+function healthVitalMerge(existing,incoming){
+ const byTime=new Map();
+ for(const r of [...existing,...incoming]){
+  if(!healthVitalValid(r))continue;
+  const key=healthVitalKey(r),old=byTime.get(key);
+  if(!old||r.observedAt>=old.observedAt)byTime.set(key,{source:"ute-watch",metric:r.metric,date:r.date,time:r.time,value:r.value,observedAt:r.observedAt});
+ }
+ return [...byTime.values()].sort((a,b)=>healthVitalKey(a).localeCompare(healthVitalKey(b)));
+}
+function healthVitalDaily(rows,metric,date){
+ const items=rows.filter(r=>r.metric===metric&&r.date===date).sort((a,b)=>a.time.localeCompare(b.time));
+ if(!items.length)return {count:0,items};
+ return {count:items.length,items,min:Math.min(...items.map(r=>r.value)),max:Math.max(...items.map(r=>r.value)),mean:Math.round(items.reduce((a,r)=>a+r.value,0)/items.length),latest:items[items.length-1]};
+}
 function healthStepPreview(){
  if(storageGet(KEY_LOGIN)!=="true")return null;
  try{
@@ -252,7 +273,7 @@ function renderStepTracker(diary=healthDiaryLoad()){
 }
 function refreshWearableReturn(){
  if(storageGet(KEY_LOGIN)!=="true")return;
- renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();
+ renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();renderVitalTracker();
  if(healthStepPreview()&&activeScreenId==="healthScreen")setHealthTab("overview");
 }
 async function reviewHealthSteps(){
@@ -271,6 +292,50 @@ async function removeHealthStepsDay(){
  if(!await lifeConfirm("Remove saved watch steps for "+plannerDateText(date)+"? Other health records stay unchanged.","Remove step readings?"))return;
  const diary=healthDiaryLoad();diary.steps=diary.steps.filter(r=>r.date!==date);
  if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Step readings removed.")}
+}
+function healthVitalPreview(metric){
+ if(storageGet(KEY_LOGIN)!=="true"||!["heart","oxygen"].includes(metric))return null;
+ try{
+  const raw=window.LifeExpAndroid?.getVitalPreview?.(metric);if(!raw)return null;
+  const p=JSON.parse(raw);
+  if(p.metric!==metric||typeof p.token!=="string"||!/^[-a-f0-9]{36}$/i.test(p.token)||!Array.isArray(p.records)||!p.records.length||p.records.length>15000||!p.records.every(r=>healthVitalValid(r)&&r.metric===metric&&r.date<=lifeDateToday())||new Set(p.records.map(healthVitalKey)).size!==p.records.length)return null;
+  return p;
+ }catch(e){return null}
+}
+function healthVitalName(metric){return metric==="heart"?"Heart rate":"Blood oxygen"}
+function healthVitalUnit(metric){return metric==="heart"?" bpm":"%"}
+function renderVitalTracker(diary=healthDiaryLoad()){
+ const host=document.getElementById("watchVitalHistory");if(!host)return;
+ const rows=diary.vitals||[];
+ host.innerHTML=["heart","oxygen"].map(metric=>{
+  const day=healthVitalDaily(rows,metric,healthDiaryDay),p=healthVitalPreview(metric),unit=healthVitalUnit(metric);
+  const text=day.count?day.latest.value+unit:"No saved readings";
+  const detail=day.count?day.count+" readings · "+day.min+unit+" – "+day.max+unit+" · mean "+day.mean+unit+" · latest "+day.latest.time:"No readings saved for this day.";
+  return '<div class="panel health-watch-card"><div class="section-heading"><h2>'+healthVitalName(metric)+'</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div><strong>'+lifeEscape(text)+'</strong><p class="small">'+lifeEscape(detail)+'</p>'+
+   (p?'<button type="button" class="primary full" data-vital="'+metric+'" onclick="reviewHealthVitals(this.dataset.vital)">Compare &amp; save '+p.records.length+' readings</button><p class="small">Compare the displayed time/value with Aolon first.</p>':'')+
+   (day.count?'<details><summary class="small">View saved readings</summary><div style="max-height:240px;overflow:auto">'+day.items.map(r=>'<div class="watch-function-row"><span>'+lifeEscape(r.time)+'</span><strong>'+r.value+unit+'</strong></div>').join("")+'</div></details><button type="button" class="secondary full" data-vital="'+metric+'" onclick="removeHealthVitalsDay(this.dataset.vital)">Remove this day’s readings</button>':'')+'</div>';
+ }).join("");
+}
+async function reviewHealthVitals(metric){
+ const p=healthVitalPreview(metric);if(!p)return lifeToast("No verified protocol preview to review.");
+ const sorted=[...p.records].sort((a,b)=>healthVitalKey(a).localeCompare(healthVitalKey(b))),last=sorted[sorted.length-1],unit=healthVitalUnit(metric);
+ const compare=last.date+" "+last.time+": "+last.value+unit;
+ if(!await lifeConfirm("Compare this exact watch reading with the same date and time in Aolon: "+compare+". Confirm ONLY if it matches. Save "+sorted.length+" watch-reported readings locally? Duplicate time slots are replaced only by newer readings. No automatic upload; these estimates are not medical measurements.","Compare & save "+healthVitalName(metric)+"?"))return;
+ const current=healthVitalPreview(metric);if(!current||current.token!==p.token)return lifeToast("Preview changed. Compare again.");
+ const diary=healthDiaryLoad(),merged=healthVitalMerge(diary.vitals,p.records);
+ if(merged.length>20000)return lifeToast("The watch history storage limit is reached. Export a backup and remove older readings before importing more.");
+ diary.vitals=merged;
+ if(healthDiarySave(diary)){
+  try{window.LifeExpAndroid?.clearVitalPreview?.(metric,p.token)}catch(e){}
+  healthDiaryDay=last.date;renderHealthDiary();setHealthTab("watch");lifeToast(healthVitalName(metric)+" readings saved locally.");
+ }
+}
+async function removeHealthVitalsDay(metric){
+ if(!["heart","oxygen"].includes(metric))return;
+ const date=healthDiaryDay;
+ if(!await lifeConfirm("Remove "+healthVitalName(metric)+" readings for "+date+"? Other health records stay unchanged.","Remove readings?"))return;
+ const diary=healthDiaryLoad();diary.vitals=diary.vitals.filter(r=>r.metric!==metric||r.date!==date);
+ if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Readings removed.")}
 }
 function watchCardModel(nativeStatus,available){
  if(!available)return {status:"APK only",name:"Wearable connection",check:"Not available in browser",hint:"Install the Android APK to check your watch. No health data is synced.",time:"",tone:"neutral"};

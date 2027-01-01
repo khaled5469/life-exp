@@ -53,6 +53,30 @@ public final class WearableDiagnosticsActivity extends Activity {
     private static long lastChecked=0;
     private static String pendingStepPreview="",pendingToken="";
     private static final Map<String,String> functionResults=new LinkedHashMap<>();
+    private static final Map<String,String> pendingVitals=new LinkedHashMap<>(),vitalTokens=new LinkedHashMap<>();
+    static synchronized String vitalPreviewJson(String metric){return pendingVitals.getOrDefault(metric,"");}
+    static synchronized boolean clearVitalPreview(String metric,String token){
+        if(token==null||!token.equals(vitalTokens.get(metric)))return false;
+        pendingVitals.remove(metric);vitalTokens.remove(metric);return true;
+    }
+    private static synchronized void discardVitalPreview(String metric){pendingVitals.remove(metric);vitalTokens.remove(metric);}
+    static synchronized void discardVitalPreviews(){pendingVitals.clear();vitalTokens.clear();}
+    private static synchronized void publishVitalPreview(VitalHistoryPreview preview){
+        if(preview==null||preview.size()==0||!preview.integrityVerified())return;
+        try{
+            org.json.JSONArray rows=new org.json.JSONArray();long observed=System.currentTimeMillis();
+            for(Map.Entry<java.time.LocalDateTime,Integer> entry:preview.records().entrySet()){
+                java.time.LocalDateTime stamp=entry.getKey();
+                org.json.JSONObject r=new org.json.JSONObject();
+                r.put("source","ute-watch");r.put("metric",preview.metric);r.put("date",stamp.toLocalDate().toString());
+                r.put("time",String.format(Locale.ROOT,"%02d:%02d",stamp.getHour(),stamp.getMinute()));
+                r.put("value",entry.getValue());r.put("observedAt",observed);rows.put(r);
+            }
+            String token=UUID.randomUUID().toString();org.json.JSONObject payload=new org.json.JSONObject();
+            payload.put("token",token);payload.put("metric",preview.metric);payload.put("records",rows);
+            pendingVitals.put(preview.metric,payload.toString());vitalTokens.put(preview.metric,token);
+        }catch(org.json.JSONException e){discardVitalPreview(preview.metric);}
+    }
     static synchronized String functionResultsJson(){return new org.json.JSONObject(functionResults).toString();}
     private static synchronized void recordFunction(String id,String value){functionResults.put(id,value);}
     static synchronized String stepPreviewJson(){return pendingStepPreview;}
@@ -308,7 +332,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private void connect(Candidate c,boolean readCapabilities,boolean readSteps,boolean runFunction){
         if(!foreground||!hasNearby()||(readSteps&&(!legacyVerified||c!=selectedCandidate)))return;
         if(!pausedPersistentLink)pausedPersistentLink=WatchLinkService.pauseForDiagnostics();
-        closeGatt();functionMode=runFunction;functionPhase=0;firstFeatures=null;functionProbe=null;if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
+        closeGatt();if(runFunction)discardVitalPreview(requestedFunction);functionMode=runFunction;functionPhase=0;firstFeatures=null;functionProbe=null;if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
         if(!readCapabilities){legacyVerified=false;discoveryReport="";if(!batchActive){reportText="";diagnosticText="";discoveryDiagnostics="";capabilityDiagnostics="";report.setText("");setCopyEnabled(false);}selectedCandidate=c;}
         status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · ":"")+(runFunction?"Connecting for "+UteReadProbe.label(requestedFunction)+" on ":readSteps?"Rechecking legacy step capability on ":readCapabilities?"Checking UTE hardware capabilities on ":"Discovering services on ")+c.name+"…");scanButton.setEnabled(false);stopButton.setEnabled(true);
         try{
@@ -529,6 +553,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private void finishFunction(String reason){
         UteReadProbe result=functionProbe;
+        if(result!=null&&result.vital!=null)publishVitalPreview(result.vital);
         String summary=result==null?"LIFE EXP watch function test\nFunction: "+UteReadProbe.label(requestedFunction):result.report();
         String single=summary+"\nResult: "+reason;
         String safe=result==null?"Function: "+UteReadProbe.label(requestedFunction)+"\nNo verified query response":result.diagnostics();
@@ -547,7 +572,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private void startBatch(Candidate c){
         if(batchActive||!foreground||!hasNearby())return;
-        batch=new WatchBatch();batchCandidate=c;batchActive=true;
+        discardVitalPreviews();batch=new WatchBatch();batchCandidate=c;batchActive=true;
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         reportText=batch.report();diagnosticText=batch.diagnostics();report.setText(reportText);setCopyEnabled(false);
         scanButton.setEnabled(false);stopButton.setEnabled(true);runNextBatchTest();

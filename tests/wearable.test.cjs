@@ -80,3 +80,13 @@ test("watch clipboard defaults to structured diagnostics, full copy is separatel
  assert.match(activity,/diagnosticText=batch\.diagnostics\(\)/);
  assert.match(page,/Copy diagnostics only in the lab/);
 });
+
+test("vitals are offered for local review only after protocol checks; logout clears pending previews",()=>{
+ const main=read("android/src/com/aesterisk/lifeexp/MainActivity.java"),health=read("assets/health.js");
+ assert.match(activity,/preview\.size\(\)==0\|\|!preview\.integrityVerified\(\)/);
+ assert.match(main,/discardVitalPreviews\(\)/);
+ assert.match(health,/Confirm ONLY if it matches/);
+ assert.match(health,/current\.token!==p\.token/);
+ assert.match(health,/if\(healthDiarySave\(diary\)\)[\s\S]*clearVitalPreview/);
+ assert.match(page,/id="watchVitalHistory"/);
+});

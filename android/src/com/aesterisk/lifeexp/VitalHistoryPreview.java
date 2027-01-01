@@ -66,6 +66,7 @@ final class VitalHistoryPreview {
         return false;
     }
     int size(){return readings.size();}
+    Map<LocalDateTime,Integer> records(){return new TreeMap<>(readings);}
     boolean ended(){return end;}
     boolean integrityVerified(){return end&&("heart".equals(metric)||crcValid)&&conflict==0&&ignoredFrames==0;}
     String brief(){
