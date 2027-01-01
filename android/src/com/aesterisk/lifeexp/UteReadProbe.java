@@ -40,6 +40,7 @@ final class UteReadProbe {
     final Map<String,Integer> shapes=new TreeMap<>();
     final VitalHistoryPreview vital;
     final SleepHistoryPreview sleep;
+    final SportsHistoryPreview sports;
     UteReadProbe(Plan plan){
         this.plan=plan;
         // Only the actual GT6 Pro legacy routes independently verified in the SDK.
@@ -47,11 +48,13 @@ final class UteReadProbe {
         boolean oxygen="oxygen".equals(plan.id)&&!plan.bulk&&(plan.request[1]&255)==0xFA;
         vital=heart||oxygen?new VitalHistoryPreview(plan.id,plan.interval,java.time.LocalDateTime.now()):null;
         sleep="sleep".equals(plan.id)&&(plan.request[0]&255)==0x31?new SleepHistoryPreview(java.time.LocalDate.now()):null;
+        sports="sports".equals(plan.id)&&(plan.request[0]&255)==0xFD?new SportsHistoryPreview(java.time.LocalDateTime.now()):null;
     }
     String summaryReading(){
         if(!reading.isEmpty())return reading;
         if(vital!=null&&vital.size()>0)return vital.brief();
         if(sleep!=null&&sleep.dayCount()>0)return sleep.brief();
+        if(sports!=null&&sports.size()>0)return sports.brief();
         return matches>0?matches+" matching packets · unverified values":"No verified response";
     }
     boolean accept(byte[] data){
@@ -66,6 +69,7 @@ final class UteReadProbe {
         }
         if(vital!=null&&vital.accept(data))return true;
         if(sleep!=null&&sleep.accept(data))return true;
+        if(sports!=null&&sports.accept(data))return true;
         if("battery".equals(plan.id)&&data.length>=2&&(data[1]&255)<=100){reading=(data[1]&255)+"%";return true;}
         if("firmware".equals(plan.id)&&data.length>=3&&data[1]!=1){
             StringBuilder value=new StringBuilder();
@@ -81,6 +85,7 @@ final class UteReadProbe {
         for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
         if(vital!=null)s.append("\n\n").append(vital.report());
         if(sleep!=null)s.append("\n\n").append(sleep.report());
+        if(sports!=null)s.append("\n\n").append(sports.report());
         return s.append("\nPacket counts do not verify health values or completeness. No health data saved or uploaded.").toString();
     }
 }

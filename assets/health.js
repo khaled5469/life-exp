@@ -324,7 +324,7 @@ const WATCH_TESTS=[
  ["battery","Battery","Battery percentage"],["firmware","Firmware","Device version (read only)"],
  ["heart","Heart rate","Provisional history readings"],["oxygen","Blood oxygen","Provisional history readings"],["pressure","Blood pressure","History response"],
  ["sleep","Sleep","History response"],["breathing","Breathing rate","History response"],
- ["stress","Stress","History response"],["temperature","Temperature","If firmware supports it"],["sports","Sports & workouts","History response"]
+ ["stress","Stress","History response"],["temperature","Temperature","If firmware supports it"],["sports","Sports & workouts","Provisional workout summaries"]
 ];
 function renderWatchFunctions(){
  const host=document.getElementById("watchFunctionList");if(!host)return;

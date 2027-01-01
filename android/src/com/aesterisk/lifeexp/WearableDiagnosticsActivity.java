@@ -463,7 +463,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if(functionMode&&foreground&&gatt==activeGatt&&functionPhase==4&&functionProbe!=null&&functionNotify!=null&&functionNotify.getUuid().equals(characteristic.getUuid())){
             boolean done=functionProbe.accept(value);
             status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · "+UteReadProbe.label(requestedFunction)+" · ":"")+"Received "+functionProbe.matches+" matching packets. Waiting…");
-            if(done)finishFunction(functionProbe.vital==null&&functionProbe.sleep==null?"Device reading received.":"History end marker received. Review provisional values.");return;
+            if(done)finishFunction(functionProbe.vital==null&&functionProbe.sleep==null&&functionProbe.sports==null?"Device reading received.":"History end marker received. Review provisional values.");return;
         }
         if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=2||stepProbe==null||!UTE_NOTIFY.equals(characteristic.getUuid()))return;
         boolean shortReply=stepProbe.accept(value);
