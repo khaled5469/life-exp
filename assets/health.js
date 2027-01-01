@@ -276,46 +276,117 @@ function mergeAutoWatchType(diary,type,records){
  const merged=spec[1](diary[spec[0]],records);if(merged.length>spec[2])return false;
  diary[spec[0]]=merged;return true;
 }
-let autoWatchRestoreAt=0,autoWatchRetryAt=0,autoWatchSaveMessage="";
+let autoWatchRestoreAt=0,autoWatchRetryAt=0,autoWatchSaveMessage="",autoWatchSaveOutcome="not-attempted";
 function autoWatchTick(){
- if(storageGet(KEY_LOGIN)!=="true"){autoWatchRestoreAt=0;return false}
+ if(storageGet(KEY_LOGIN)!=="true"){autoWatchRestoreAt=0;autoWatchRetryAt=0;autoWatchSaveMessage="";autoWatchSaveOutcome="not-attempted";return false}
  if(document.hidden||typeof lifeSaveBusy!=="undefined"&&lifeSaveBusy)return false;
  const bridge=window.LifeExpAndroid;
  if(typeof bridge?.getAutoWatchRecords!=="function")return false;
  if(Date.now()>=autoWatchRestoreAt){autoWatchRestoreAt=Date.now()+5*60*1000;try{bridge.restoreWatchConnection?.()}catch(e){}}
  if(Date.now()<autoWatchRetryAt)return false;
- let accepted=[],payloads=[];
+ let accepted=[],payloads=[],invalid=false;
  for(const type of AUTO_WATCH_TYPES){
-  try{const raw=bridge.getAutoWatchRecords(type);if(raw){const p=autoWatchPayload(type,raw);if(p)payloads.push([type,p]);else autoWatchSaveMessage="A pending snapshot could not be validated."}}catch(e){}
+  try{const raw=bridge.getAutoWatchRecords(type);if(raw){const p=autoWatchPayload(type,raw);if(p)payloads.push([type,p]);else{invalid=true;autoWatchSaveOutcome="invalid-pending";autoWatchSaveMessage="A pending snapshot could not be validated."}}}catch(e){}
  }
- if(!payloads.length)return false;
+ if(!payloads.length){if(invalid)autoWatchRetryAt=Date.now()+30000;return false;}
  // A damaged diary must not be silently replaced by an empty fallback.
  try{const raw=storageGet(HEALTH_DIARY_KEY);if(raw!==null){const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw Error("diary")}}
- catch(e){autoWatchSaveMessage="Could not read local diary. Automatic save paused.";autoWatchRetryAt=Date.now()+30000;return false}
+ catch(e){autoWatchSaveOutcome="diary-unreadable";autoWatchSaveMessage="Could not read local diary. Automatic save paused.";autoWatchRetryAt=Date.now()+30000;return false}
  const diary=healthDiaryLoad();
  for(const [type,p] of payloads){
   if(mergeAutoWatchType(diary,type,p.records))accepted.push([type,p.token]);
-  else autoWatchSaveMessage="Storage limit reached. Back up and remove older history.";
+  else{autoWatchSaveOutcome="storage-limit";autoWatchSaveMessage="Storage limit reached. Back up and remove older history.";}
  }
  if(!accepted.length){autoWatchRetryAt=Date.now()+30000;return false}
- if(!healthDiarySave(diary)){autoWatchSaveMessage="Local save failed; pending readings retained.";autoWatchRetryAt=Date.now()+30000;return false}
+ if(!healthDiarySave(diary)){autoWatchSaveOutcome="save-failed";autoWatchSaveMessage="Local save failed; pending readings retained.";autoWatchRetryAt=Date.now()+30000;return false}
  // Token only acknowledged AFTER the durable diary write. A newer native
  // snapshot is retained and has the same natural-key dedup on the next tick.
- for(const [type,token] of accepted){try{bridge.acknowledgeAutoWatchRecords(type,token)}catch(e){}}
- if(accepted.length===payloads.length)autoWatchSaveMessage="Saved locally · "+new Date().toLocaleTimeString("en-MY");
- if(accepted.length!==payloads.length)autoWatchRetryAt=Date.now()+30000;
+ let acked=0;
+ for(const [type,token] of accepted){try{if(bridge.acknowledgeAutoWatchRecords(type,token)===true)acked++}catch(e){}}
+ if(acked!==accepted.length){autoWatchSaveOutcome="saved-pending-ack";autoWatchSaveMessage="Saved locally; some snapshots await acknowledgement.";}
+ else if(invalid||accepted.length!==payloads.length){autoWatchSaveOutcome="partially-saved";autoWatchSaveMessage="Some history saved; other pending snapshots need attention.";}
+ else{autoWatchSaveOutcome="saved";autoWatchSaveMessage="Saved locally · "+new Date().toLocaleTimeString("en-MY");}
+ if(acked!==accepted.length||accepted.length!==payloads.length||invalid)autoWatchRetryAt=Date.now()+30000;
  return true;
+}
+function autoWatchSyncStatus(){
+ try{return JSON.parse(window.LifeExpAndroid?.getAutoWatchStatus?.()||"{}")||{}}catch(e){return {}}
+}
+let autoWatchManualRequestAt=0;
+function canSyncWatchNow(data=autoWatchSyncStatus(),link=watchPersistentState()){
+ return storageGet(KEY_LOGIN)==="true"&&!document.hidden&&!lifeSaveBusy&&
+  data.enabled===true&&data.state==="waiting"&&link.active&&link.state==="connected"&&
+  typeof window.LifeExpAndroid?.requestAutoWatchSync==="function"&&Date.now()>=autoWatchManualRequestAt;
+}
+function syncWatchNow(){
+ if(!canSyncWatchNow())return;
+ autoWatchManualRequestAt=Date.now()+2000;
+ try{window.LifeExpAndroid.requestAutoWatchSync()}catch(e){autoWatchManualRequestAt=0;lifeToast("Could not request a sync. Try again.")}
+ renderAutoWatchStatus();
+}
+const AUTO_WATCH_LABELS={battery:"Battery",firmware:"Firmware",steps:"Steps",heart:"Heart rate",oxygen:"Blood oxygen",sleep:"Sleep",sports:"Workouts"};
+const AUTO_WATCH_OUTCOMES=["received","validated","no-verified-data","incomplete","route-unverified","storage-limit","storage-error"];
+let autoWatchStoredCache={raw:undefined,summary:null};
+function autoWatchStoredSummary(){
+ const raw=storageGet(HEALTH_DIARY_KEY),today=lifeDateToday();
+ if(autoWatchStoredCache.summary&&autoWatchStoredCache.raw===raw&&autoWatchStoredCache.day===today)return autoWatchStoredCache.summary;
+ let readable=true;
+ try{if(raw!==null){const data=JSON.parse(raw);if(!data||typeof data!=="object"||Array.isArray(data))throw Error("diary")}}catch(e){readable=false}
+ const metrics={};
+ if(readable){
+  const d=healthDiaryLoad();
+  const sets={steps:d.steps.filter(r=>r.date<=today).map(r=>r.date+" "+String(r.hour).padStart(2,"0")+":00"),
+   heart:d.vitals.filter(r=>r.metric==="heart"&&r.date<=today).map(r=>r.date+" "+r.time),
+   oxygen:d.vitals.filter(r=>r.metric==="oxygen"&&r.date<=today).map(r=>r.date+" "+r.time),
+   sleep:d.sleep.filter(r=>r.date<=today).map(r=>r.date),
+   sports:d.watchSports.filter(r=>r.start.slice(0,10)<=today).map(r=>r.start.replace("T"," ").slice(0,16))};
+  for(const [type,records] of Object.entries(sets))metrics[type]={count:records.length,latest:records.reduce((last,r)=>r>last?r:last,"")};
+ }
+ return (autoWatchStoredCache={raw,day:today,summary:{readable,metrics}}).summary;
+}
+function autoWatchPendingCount(data,type){
+ const n=data?.pending?.[type];return Number.isSafeInteger(n)&&n>=0&&n<=20000?n:0;
+}
+function autoWatchDiagnosticText(data,link,saved,saveOutcome){
+ const states=["off","waiting","syncing","paused","retry","unsupported"],links=["off","connecting","connected","reconnecting","paused","unavailable"];
+ const saves=["not-attempted","invalid-pending","diary-unreadable","storage-limit","save-failed","partially-saved","saved-pending-ack","saved"];
+ const safe=(value,allowed)=>allowed.includes(value)?value:"unknown";
+ const lines=["LIFE EXP automatic sync diagnostics","No readings, dates, device identifiers, battery levels or firmware text included.",
+  "Link: "+(link.available?safe(link.state,links):"APK required"),"Auto sync: "+safe(data.state,states),"Cycle ended in this session: "+(Number.isSafeInteger(data.lastCompleted)&&data.lastCompleted>0?"yes":"no"),"Last local save attempt this session: "+safe(saveOutcome,saves),"Stored history counts may include earlier manual or imported records."];
+ for(const [type,label] of Object.entries(AUTO_WATCH_LABELS)){
+  const outcome=safe(data.outcomes?.[type],AUTO_WATCH_OUTCOMES),pending=autoWatchPendingCount(data,type);
+  const count=saved?.metrics?.[type]?.count;
+  lines.push(label+": "+outcome+(AUTO_WATCH_TYPES.includes(type)?" · pending "+pending+" · stored "+(saved?.readable&&Number.isSafeInteger(count)&&count>=0?count:"unknown"):""));
+ }
+ return lines.join("\n");
+}
+function showAutoWatchDiagnostics(){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ const text=autoWatchDiagnosticText(autoWatchSyncStatus(),watchPersistentState(),autoWatchStoredSummary(),autoWatchSaveOutcome);
+ lifeOpenDialog("Sync diagnostics",'<p class="small">Preview and copy this report to troubleshoot sync. No readings or device identifiers are included.</p><textarea id="autoWatchDiagnosticText" readonly rows="13" aria-label="Sync diagnostics report">'+lifeEscape(text)+'</textarea><div class="life-dialog-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Close</button><button type="button" class="primary" onclick="copyAutoWatchDiagnostics()">Copy report</button></div>');
+}
+async function copyAutoWatchDiagnostics(){
+ const text=document.getElementById("autoWatchDiagnosticText");if(!text||storageGet(KEY_LOGIN)!=="true")return;
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text.value);lifeToast("Diagnostics copied.");return}}catch(e){}
+ text.focus();text.select();try{if(document.execCommand("copy")){lifeToast("Diagnostics copied.");return}}catch(e){}
+ lifeToast("Report selected. Use your device’s Copy command.");
 }
 function renderAutoWatchStatus(){
  const host=document.getElementById("watchAutoSyncStatus"),list=document.getElementById("watchAutoSyncResults");if(!host||!list)return;
- let data={};try{data=JSON.parse(window.LifeExpAndroid?.getAutoWatchStatus?.()||"{}")||{}}catch(e){}
+ const data=autoWatchSyncStatus();
  const labels={waiting:"Automatic sync enabled · approximately every 10 minutes",syncing:"Reading supported watch history…",paused:"Paused for manual test",retry:"Waiting for watch connection",unsupported:"This watch's automatic history route could not be verified",off:"Select your watch to enable auto reconnect and sync"};
  host.textContent=autoWatchSaveMessage?autoWatchSaveMessage+" · "+(labels[data.state]||labels.off):(labels[data.state]||labels.off);
- const names={battery:"Battery",firmware:"Firmware",steps:"Steps",heart:"Heart rate",oxygen:"Blood oxygen",sleep:"Sleep",sports:"Workouts"};
- list.innerHTML=Object.entries(names).map(([type,label])=>{
-  const pending=Number.isSafeInteger(data.pending?.[type])&&data.pending[type]>0?data.pending[type]+" pending · ":"";
+ const button=document.getElementById("watchSyncNow"),last=document.getElementById("watchLastAutoCycle");
+ if(button){button.disabled=!canSyncWatchNow(data);button.textContent=data.state==="syncing"?"Syncing…":Date.now()<autoWatchManualRequestAt?"Requested…":"Sync now"}
+ if(last){const at=data.lastCompleted;last.textContent=Number.isSafeInteger(at)&&at>0&&at<=Date.now()?"Last cycle ended · "+new Date(at).toLocaleString("en-MY")+" (check individual results below)":"No completed cycle this session."}
+ const saved=autoWatchStoredSummary();
+ const summary=document.getElementById("watchStoredHistoryNote");if(summary)summary.textContent=saved.readable?"Stored history includes earlier manual and imported watch records.":"Local history could not be read.";
+ list.innerHTML=Object.entries(AUTO_WATCH_LABELS).map(([type,label])=>{
+  const count=autoWatchPendingCount(data,type),pending=count?count+" pending · ":"";
   const result=typeof data.results?.[type]==="string"?data.results[type]:"Not synced";
-  return '<div class="watch-function-row"><div><strong>'+lifeEscape(label)+'</strong><small>'+lifeEscape(pending+result)+'</small></div></div>';
+  const local=saved.metrics[type];
+  const stored=AUTO_WATCH_TYPES.includes(type)?'<small>'+lifeEscape(!saved.readable?'Stored history unavailable':local?.count?local.count+' stored · Latest record '+local.latest:'No saved records')+'</small>':'';
+  return '<div class="watch-function-row"><div><strong>'+lifeEscape(label)+'</strong><small>'+lifeEscape(pending+result)+'</small>'+stored+'</div></div>';
  }).join("");
 }
 function renderStepTracker(diary=healthDiaryLoad()){
@@ -535,7 +606,7 @@ function renderPersistentWatch(){
  badge.textContent=p.available?persistentWatchLabel(p.state):"APK only";
  badge.dataset.tone=p.state==="connected"?"connected":p.active?"pending":"neutral";
  document.getElementById("watchLinkDevice").textContent=p.state==="unavailable"?"Connection ended. Select your watch again.":p.name||"No active watch link";
- const connect=document.getElementById("watchLinkConnect");connect.disabled=!p.available||p.active;connect.textContent=p.state==="unavailable"?"Try again":"Select watch & enable auto sync";
+ const connect=document.getElementById("watchLinkConnect");connect.disabled=!p.available||p.active;connect.textContent=p.state==="unavailable"?"Try again":p.active?"Automatic connection enabled":"Select watch & enable auto sync";
  document.getElementById("watchLinkDisconnect").disabled=!p.available||(!p.active&&p.state!=="unavailable");
  renderAutoWatchStatus();
 }
@@ -548,7 +619,7 @@ async function disconnectPersistentWatch(){
  if(!await lifeConfirm("Disconnect and forget this watch? Automatic reconnection and sync stop. Saved readings and official watch pairing stay unchanged. Any pending unsaved readings are discarded.","Disconnect watch?"))return;
  autoWatchTick();
  try{window.LifeExpAndroid?.disconnectWatch?.()}catch(e){}
- autoWatchSaveMessage="";
+ autoWatchSaveMessage="";autoWatchSaveOutcome="not-attempted";
  renderPersistentWatch();renderWatchCard();
 }
 function renderWatchCard(){
@@ -629,6 +700,8 @@ if(typeof window!=="undefined"&&typeof window.setInterval==="function"&&window.L
  const saved=autoWatchTick();
  if(typeof activeScreenId!=="undefined"&&activeScreenId==="healthScreen"&&storageGet(KEY_LOGIN)==="true"){
   if(saved)renderHealthDiary();else renderWatchCard();
+ }else if(typeof activeScreenId!=="undefined"&&activeScreenId==="dashboardScreen"&&storageGet(KEY_LOGIN)==="true"){
+  if(saved)renderMissionDashboard();else missionRefreshWatch();
  }
 },2000);
 function openLifeWearableLab(){

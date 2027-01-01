@@ -45,3 +45,63 @@ test("native auto cycle allows only supported read routes and has no pairing or 
  assert.match(src,/probe\.vital==null/);assert.match(src,/probe\.sleep==null/);assert.match(src,/probe\.sports==null/);
  assert.match(src,/phase==6&&writeAck/);assert.match(src,/client|g==link/);assert.doesNotMatch(src,/createBond|removeBond|setPin|setPairingConfirmation/);
 });
+
+test("remembered watch queue is private, generation scoped, and invalidated synchronously on disconnect",()=>{
+ const folder=path.join(__dirname,"../android/src/com/aesterisk/lifeexp");
+ const service=fs.readFileSync(path.join(folder,"WatchLinkService.java"),"utf8"),main=fs.readFileSync(path.join(folder,"MainActivity.java"),"utf8");
+ const manifest=fs.readFileSync(path.join(__dirname,"../android/AndroidManifest.xml"),"utf8");
+ const spool=fs.readFileSync(path.join(folder,"WatchAutoSpool.java"),"utf8"),inbox=fs.readFileSync(path.join(folder,"WatchAutoInbox.java"),"utf8");
+ assert.match(service,/getNoBackupFilesDir\(\)/);assert.match(manifest,/android:allowBackup="false"/);
+ assert.match(service,/generation.equals\(preferences.getString\("generation",""\)\)/);
+ assert.match(service,/clear\(\).commit\(\);\s*WatchAutoInbox.disable\(spoolDirectory\(context\)\)/);
+ assert.match(main,/disconnectWatch\(\)\{[\s\S]{0,400}forgetSelection\(MainActivity.this\)/);
+ assert.match(spool,/StandardCopyOption.ATOMIC_MOVE/);assert.match(spool,/owner.equals\(body.optString\("owner",""\)\)/);
+ assert.match(inbox,/spool.write\(type,p.token,p.rows\)[\s\S]{0,220}batches.put\(type,p\)/);
+ assert.match(inbox,/spool.delete\(type\)[\s\S]{0,50}batches.remove\(type\)/);
+});
+
+
+test("Sync now requires a connected idle opted-in watch and no local save operation",()=>{
+ const f=fixture(),bridge=f.ctx.window.LifeExpAndroid;let requested=0,state="waiting",active=true,link="connected";
+ bridge.getAutoWatchStatus=()=>JSON.stringify({enabled:true,state});
+ bridge.getPersistentWatchStatus=()=>JSON.stringify({active,state:link});
+ bridge.requestAutoWatchSync=()=>requested++;
+ f.ctx.document.getElementById=()=>null;
+ const can=()=>vm.runInContext("canSyncWatchNow()",f.ctx);
+ const run=()=>vm.runInContext("syncWatchNow()",f.ctx);
+ assert.equal(can(),true);state="syncing";run();assert.equal(requested,0);
+ state="waiting";link="paused";assert.equal(can(),false);link="connected";
+ f.busy(true);assert.equal(can(),false);f.busy(false);
+ f.login(false);assert.equal(can(),false);f.login(true);f.hidden(true);assert.equal(can(),false);f.hidden(false);
+ run();run();assert.equal(requested,1);assert.equal(can(),false);
+});
+
+test("saved history evidence reflects the diary, deduplication, and acknowledgement failure",()=>{
+ const f=fixture(),bridge=f.ctx.window.LifeExpAndroid;
+ bridge.acknowledgeAutoWatchRecords=()=>false;
+ f.pending.steps=payload([step(7,200,2000),step(8,300,2000)]);
+ assert.equal(f.run(),true);
+ assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"saved-pending-ack");
+ const summary=vm.runInContext("autoWatchStoredSummary()",f.ctx);
+ assert.equal(summary.metrics.steps.count,2);assert.equal(summary.metrics.steps.latest,date+" 08:00");
+ assert.equal(summary.metrics.heart.count,0);assert.ok(f.pending.steps);
+ vm.runInContext("autoWatchRetryAt=0",f.ctx);
+ bridge.acknowledgeAutoWatchRecords=(type)=>{delete f.pending[type];return true};
+ assert.equal(f.run(),true);assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"saved");
+ assert.equal(vm.runInContext("autoWatchStoredSummary().metrics.steps.count",f.ctx),2);
+});
+test("a failed write never becomes saved evidence, and an invalid parallel payload stays partial",()=>{
+ const f=fixture();f.pending.steps=payload([step(8,300)]);f.fail(true);
+ assert.equal(f.run(),false);assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"save-failed");
+ assert.equal(vm.runInContext("autoWatchStoredSummary().metrics.steps.count",f.ctx),1);
+ f.fail(false);vm.runInContext("autoWatchRetryAt=0",f.ctx);f.pending.heart="invalid";
+ assert.equal(f.run(),true);assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"partially-saved");assert.equal(vm.runInContext("autoWatchStoredSummary().metrics.steps.count",f.ctx),2);
+});
+test("shareable auto-sync report only includes whitelisted status codes and counts, never values or identifiers",()=>{
+ const f=fixture();
+ f.ctx.data={state:"waiting",lastCompleted:1999999999999,results:{battery:"73%",firmware:"AB281JCCV001162",heart:"77 bpm",steps:"2027-01-01 5150 steps"},outcomes:{battery:"received",firmware:"received",steps:"validated",heart:"77 bpm",sleep:"incomplete"},pending:{steps:2,heart:-1,oxygen:"88%"}};
+ f.ctx.link={available:true,state:"connected",name:"PRIVATE-WATCH-ID"};
+ const report=vm.runInContext("autoWatchDiagnosticText(data,link,autoWatchStoredSummary(),'saved')",f.ctx);
+ assert.match(report,/Battery: received/);assert.match(report,/Steps: validated · pending 2 · stored 1/);assert.match(report,/Heart rate: unknown · pending 0 · stored 0/);
+ assert.doesNotMatch(report,/73%|AB281JCCV001162|77 bpm|2027-01-01|PRIVATE-WATCH-ID|5150|1999999999999|1000|88%/);
+});

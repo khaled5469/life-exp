@@ -39,10 +39,10 @@ public final class MainActivity extends Activity {
         super.onCreate(savedState);
         File[] staleExports=getCacheDir().listFiles();
         if(staleExports!=null)for(File f:staleExports)if(f.isFile()&&f.getName().startsWith("life-exp-export-")&&f.getName().endsWith(".tmp"))f.delete();
-        getWindow().setStatusBarColor(Color.rgb(14,21,19));
-        getWindow().setNavigationBarColor(Color.rgb(14,21,19));
+        getWindow().setStatusBarColor(Color.rgb(11,18,32));
+        getWindow().setNavigationBarColor(Color.rgb(11,18,32));
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(14,21,19));
+        web.setBackgroundColor(Color.rgb(11,18,32));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -173,12 +173,15 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String getAutoWatchStatus(){return WatchAutoInbox.status();}
         @JavascriptInterface public String getAutoWatchRecords(String type){return WatchAutoInbox.get(type);}
         @JavascriptInterface public boolean acknowledgeAutoWatchRecords(String type,String token){return WatchAutoInbox.ack(type,token);}
+        @JavascriptInterface public void requestAutoWatchSync(){runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.syncNow();}});}
         @JavascriptInterface public void restoreWatchConnection(){runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.restoreRemembered(MainActivity.this);}});}
         @JavascriptInterface public void openWatchLinkPicker(){
             runOnUiThread(new Runnable(){@Override public void run(){Intent intent=new Intent(MainActivity.this,WearableDiagnosticsActivity.class);intent.putExtra("watchLink",true);startActivity(intent);}});
         }
         @JavascriptInterface public void disconnectWatch(){
-            WatchAutoInbox.disable();
+            // Invalidate the remembered generation before returning to WebView
+            // logout/import; stopping the Bluetooth service follows on the UI thread.
+            WatchLinkService.forgetSelection(MainActivity.this);
             runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.disconnect(MainActivity.this);}});
         }
         @JavascriptInterface public String getWatchFunctionResults(){return WearableDiagnosticsActivity.functionResultsJson();}
@@ -203,7 +206,7 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void setSystemBars(final boolean light) {
             runOnUiThread(new Runnable(){@Override public void run(){
-                int color=light?Color.rgb(245,247,244):Color.rgb(14,21,19);
+                int color=light?Color.rgb(238,243,248):Color.rgb(11,18,32);
                 getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
                 View decor=getWindow().getDecorView();
                 int flags=decor.getSystemUiVisibility();

@@ -30,10 +30,15 @@ final class WatchAutoSync {
     private static UUID uuid(String n){return UUID.fromString("0000"+n+"-0000-1000-8000-00805f9b34fb");}
     private boolean valid(BluetoothGatt g){return g!=null&&g==link&&WatchAutoInbox.active();}
     void connected(BluetoothGatt g){stop();link=g;if(WatchAutoInbox.active())handler.postDelayed(start,1000);}
+    /** Called on the GATT handler thread; never queue a second overlapping cycle. */
+    boolean syncNow(){
+        if(!valid(link)||phase!=0||!WatchAutoInbox.waiting())return false;
+        handler.removeCallbacks(start);start.run();return true;
+    }
     void stop(){handler.removeCallbacks(start);handler.removeCallbacks(deadline);handler.removeCallbacks(next);handler.removeCallbacks(stepQuiet);link=null;phase=0;steps=null;probe=null;first=null;second=null;}
     private final Runnable start=new Runnable(){@Override public void run(){
         if(!valid(link))return;
-        index=0;phase=1;WatchAutoInbox.state("syncing");
+        index=0;phase=1;WatchAutoInbox.started();
         try{if(!link.discoverServices()){failSetup();return;}arm(18000);}
         catch(RuntimeException e){failSetup();}
     }};
@@ -112,7 +117,7 @@ final class WatchAutoSync {
             if(!sent){failSetup();return;}arm(25000);
         }catch(RuntimeException e){failSetup();}
     }
-    private void skip(String message){WatchAutoInbox.result(IDS[index],message);advance();}
+    private void skip(String message){WatchAutoInbox.result(IDS[index],message,"route-unverified");advance();}
     void writeResult(BluetoothGatt g,BluetoothGattCharacteristic ch,int status){
         if(!valid(g)||phase!=6||!WRITE.equals(ch.getUuid()))return;
         if(status!=BluetoothGatt.GATT_SUCCESS){failSetup();return;}
@@ -133,15 +138,15 @@ final class WatchAutoSync {
     private void finish(boolean terminal){
         if(!valid(link)||phase!=6)return;
         String id=IDS[index];
-        if(!terminal){WatchAutoInbox.result(id,"No complete response; nothing saved");advance();return;}
+        if(!terminal){WatchAutoInbox.result(id,"No complete response; nothing saved","incomplete");advance();return;}
         if("battery".equals(id)||"firmware".equals(id)){
-            WatchAutoInbox.result(id,probe.reading.isEmpty()?"No verified response":probe.reading);
+            WatchAutoInbox.result(id,probe.reading.isEmpty()?"No verified response":probe.reading,probe.reading.isEmpty()?"no-verified-data":"received");
         }else{
             long at=System.currentTimeMillis();LocalDateTime now=LocalDateTime.now();
             Map<String,JSONObject> rows=steps!=null?WatchAutoRecords.steps(steps,now,at):WatchAutoRecords.history(probe,now,at);
             int max="steps".equals(id)?2400:"sleep".equals(id)?92:"sports".equals(id)?200:15000;
-            if(rows.isEmpty())WatchAutoInbox.result(id,"No verified records; nothing saved");
-            else if(WatchAutoInbox.offer(id,rows,max))WatchAutoInbox.result(id,rows.size()+" validated records received");
+            if(rows.isEmpty())WatchAutoInbox.result(id,"No verified records; nothing saved","no-verified-data");
+            else if(WatchAutoInbox.offer(id,rows,max))WatchAutoInbox.result(id,rows.size()+" validated records received","validated");
         }
         advance();
     }

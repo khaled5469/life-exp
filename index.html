@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0e1513">
+<meta name="theme-color" content="#0b1220">
 <title>LIFE EXP</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
@@ -15,28 +15,29 @@
 
 <!-- LOGIN -->
 <section id="loginScreen" class="screen">
-<div class="container" style="max-width:420px;padding-top:12vh">
-  <div class="panel">
-    <h1 style="text-align:center">LIFE EXP</h1>
-    <p style="text-align:center">Your journey. Your progress.</p>
-    <div id="loginForm">
-      <h2>Welcome back</h2>
-      <div class="field"><label>Username</label><input id="loginUsername" autocomplete="username" placeholder="Your username"></div>
-      <div class="field"><label>PIN</label><input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter your PIN"></div>
-      <button class="primary full" onclick="login()">Login</button>
-      <p class="small" style="text-align:center;margin-top:18px">New here? <a href="#" onclick="showRegister();return false" style="color:var(--accent)">Create account</a></p>
-    </div>
-    <div id="registerForm" class="hidden">
-      <h2>Create account</h2>
-      <div class="field"><label>Username</label><input id="newUsername" autocomplete="username" placeholder="Create username"></div>
-      <div class="field"><label>PIN (4–6 digits)</label><input id="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="Create PIN"></div>
-      <div class="field"><label>Confirm PIN</label><input id="confirmPin" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN"></div>
-      <button class="primary full" onclick="register()">Create account</button>
-      <p class="small" style="text-align:center;margin-top:18px">Already registered? <a href="#" onclick="showLogin();return false" style="color:var(--accent)">Login</a></p>
-    </div>
-    <p id="authMessage" class="small"></p>
+ <div class="container mc-auth-shell">
+  <div class="mc-auth-brand"><span class="mc-brand-logo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="8" width="24" height="24" rx="6"/><path d="M1 13h7m-7 7h7m-7 7h7m24-14h7m-7 7h7m-7 7h7M13 1v7m7-7v7m7-7v7m-14 24v7m7-7v7m7-7v7M12 20h4l2-5 4 10 2-5h4"/></svg></span><span>LIFE EXP <small>PERSONAL OS</small></span></div>
+  <div class="mc-auth-welcome"><span class="mc-kicker">YOUR LIFE / ONE PLACE</span><h1>Take control of<br>your day.</h1><p>Your money, health and plans, organized privately on your device.</p><svg class="mc-auth-circuit" viewBox="0 0 150 136" aria-hidden="true"><g opacity=".35"><path d="M0 18h36l21 22h93M0 104h34l24-28h92M80 0v35m38-35v35M85 99v36m38-36v36"/><rect x="53" y="38" width="85" height="54" rx="8"/><rect x="61" y="46" width="69" height="38" rx="5"/></g><path class="mission-wave" d="M66 65h12l5-12 7 23 8-13h26"/><path class="mission-pulse" d="M0 18h36l21 22h93M0 104h34l24-28h92"/></svg></div>
+  <div class="panel mc-auth-card">
+   <div id="loginForm">
+    <span class="mc-kicker">LOCAL SIGN IN</span><h2>Welcome back</h2>
+    <div class="field"><label for="loginUsername">Username</label><input id="loginUsername" autocomplete="username" placeholder="Your username"></div>
+    <div class="field"><label for="loginPin">PIN</label><input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="Enter your PIN"></div>
+    <button type="button" class="primary full" onclick="login()">Login <span aria-hidden="true">›</span></button>
+    <p class="mc-auth-switch">New here? <a href="#" onclick="showRegister();return false">Create account</a></p>
+   </div>
+   <div id="registerForm" class="hidden">
+    <span class="mc-kicker">LOCAL ACCOUNT</span><h2>Create account</h2>
+    <div class="field"><label for="newUsername">Username</label><input id="newUsername" autocomplete="username" placeholder="Create username"></div>
+    <div class="field"><label for="newPin">PIN (4–6 digits)</label><input id="newPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="Create PIN"></div>
+    <div class="field"><label for="confirmPin">Confirm PIN</label><input id="confirmPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="Confirm PIN"></div>
+    <button type="button" class="primary full" onclick="register()">Create account <span aria-hidden="true">›</span></button>
+    <p class="mc-auth-switch">Already registered? <a href="#" onclick="showLogin();return false">Login</a></p>
+   </div>
+   <p id="authMessage" class="small" role="status" aria-live="polite"></p>
   </div>
-</div>
+  <div class="mc-auth-foot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg> Offline access · No cloud account required</div>
+ </div>
 </section>
 
 <!-- PROFILE VIEW -->
@@ -86,6 +87,11 @@
     </div>
   </div>
   <input class="profile-cover-file" id="profileCoverGifInput" type="file" accept="image/*" onchange="handleCoverGifChange(event)" aria-label="Upload profile cover photo or picture">
+  <div class="mc-profile-body"><div class="mc-page-label"><span class="mc-kicker">IDENTITY / LOCAL PROFILE</span><button type="button" class="secondary" onclick="editProfile()">Edit profile</button></div>
+   <div class="mc-profile-grid"><div class="panel"><span class="mc-kicker">AGE</span><strong id="mcProfileAge">—</strong><small>Years</small></div><div class="panel"><span class="mc-kicker">LOCATION</span><strong id="mcProfileLocation">—</strong><small>Profile location</small></div><div class="panel"><span class="mc-kicker">HEIGHT</span><strong id="mcProfileHeight">—</strong><small>cm</small></div><div class="panel"><span class="mc-kicker">WEIGHT</span><strong id="mcProfileWeight">—</strong><small>kg</small></div></div>
+   <div class="panel mc-profile-goals"><div class="section-heading"><h2>My life goals</h2></div><p id="mcProfileGoals">No goals recorded.</p><div class="section-heading"><h2>Achievements</h2></div><p id="mcProfileAchievements">No achievements recorded.</p></div>
+   <button type="button" class="secondary full" onclick="openSettingsTab()">Open settings <span aria-hidden="true">›</span></button>
+  </div>
 
 </div>
 </section>
@@ -100,7 +106,7 @@
     </div>
   </div>
   <div class="panel">
-    <h1 id="editorTitle">Create Your Profile</h1>
+    <p class="mc-kicker">IDENTITY / PERSONAL DETAILS</p><h1 id="editorTitle">Create Your Profile</h1>
     <p>Tell us a little about yourself.</p>
     <button type="button" id="profileSetupImport" class="secondary full hidden" style="margin-bottom:16px" onclick="openLifeSaveData()">Import existing save data</button>
     <div class="field">
@@ -128,34 +134,40 @@
 
 <!-- DASHBOARD -->
 <section id="dashboardScreen" class="screen">
-<div class="container">
-  <div class="topbar">
-    <button type="button" class="profile-button" onclick="openProfileTab()" aria-label="Open profile">
-      <div class="avatar" id="dashAvatar">👨🏻</div>
-      <span class="profile-name-label"><strong id="dashName">My Profile</strong></span>
-    </button>
-    <div class="row">
-     </div>
+ <div class="container mission-shell">
+  <header class="mission-header">
+   <div><p class="mission-kicker" id="missionDate">LIFE EXP</p><h1>LIFE CONTROL</h1></div>
+   <button type="button" class="mission-profile" onclick="openProfileTab()" aria-label="Open profile"><div class="avatar" id="dashAvatar">👨🏻</div><span id="dashName">My Profile</span></button>
+  </header>
+  <button type="button" class="mission-hero" onclick="openEvaBriefing()">
+   <svg class="mission-circuit" viewBox="0 0 160 126" aria-hidden="true"><g class="mission-traces"><path d="M0 18h40l22 21h96M0 107h33l26-28h99M109 0v29m20 0V0M80 97v29m64-30v30"/><rect x="57" y="39" width="91" height="49" rx="5"/><rect x="65" y="47" width="75" height="33" rx="3"/></g><path class="mission-wave" d="M69 63h10l6-12 7 25 7-16 6 3h30"/><path class="mission-pulse" d="M0 18h40l22 21h96M0 107h33l26-28h99"/></svg>
+   <span class="mission-kicker mission-online">EVA · LOCAL ASSISTANT</span><strong id="missionHeadline">Your day, organized.</strong><span id="missionBrief">Your local briefing is ready.</span><span class="mission-link">Open briefing <span aria-hidden="true">›</span></span>
+  </button>
+  <button type="button" class="mission-watch" onclick="missionOpenHealth('watch')">
+   <span class="mission-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="4"/><path d="m9 6 1-4h4l1 4m-6 12 1 4h4l1-4m-3-9v3l2 1"/></svg></span>
+   <span class="mission-watch-copy"><strong id="missionWatchName">Aolon GT6 Pro</strong><small id="missionWatchDetail">Open watch controls</small></span>
+   <span id="missionWatchState" class="mission-badge">Not connected</span>
+  </button>
+  <div class="mission-section"><h2>LIVE TELEMETRY</h2><button type="button" onclick="missionOpenHealth('overview')">View health <span aria-hidden="true">›</span></button></div>
+  <div class="mission-grid">
+   <button class="mission-tile" type="button" onclick="missionOpenHealth('overview')"><span class="mission-tile-top"><span>01 / STEPS</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 14c-2 0-3-2-3-5s1-5 3-5 3 2 3 5-1 5-3 5Zm0 2v3m8-1c-2 0-3-2-3-5s1-5 3-5 3 2 3 5-1 5-3 5Zm0 2v2"/></svg></span><strong id="missionSteps">—</strong><small id="missionStepsNote">No saved steps today</small><div class="mission-bar" id="missionStepsBar" hidden><i></i></div></button>
+   <button class="mission-tile" type="button" onclick="missionOpenHealth('watch')"><span class="mission-tile-top"><span>02 / HEART</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4-4.8 8-8.8 11-4-3-8.8-7-8.8-11A5.2 5.2 0 0 1 12 4.8a5.2 5.2 0 0 1 8.8 3.8Z"/><path d="M4 11h4l2-3 3 6 2-3h5"/></svg></span><strong id="missionHeart">—</strong><small id="missionHeartNote">No saved reading</small><svg id="missionHeartChart" class="mission-chart" viewBox="0 0 120 26" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+   <button class="mission-tile" type="button" onclick="missionOpenHealth('nutrition')"><span class="mission-tile-top"><span>03 / ENERGY</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h7l-1 8 8-12h-7z"/></svg></span><strong id="missionKcal">—</strong><small id="missionKcalNote">No meals logged today</small><div class="mission-bar" id="missionKcalBar" hidden><i></i></div></button>
+   <button class="mission-tile" type="button" onclick="missionOpenHealth('watch')"><span class="mission-tile-top"><span>04 / SLEEP</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Z"/></svg></span><strong id="missionSleep">—</strong><small id="missionSleepNote">No saved sleep</small><div class="mission-bar mission-sleep-bar" id="missionSleepBar" hidden><i></i><i></i><i></i></div></button>
   </div>
-  <div class="panel">
-    <p class="small">YOUR JOURNEY</p><h1>Build a better you.</h1>
-    <p>Manage your money, improve your health and make progress every day.</p>
-  </div>
-  <div class="section-heading"><h2>Your Life</h2></div>
-  <div class="card-grid">
-    <button type="button" class="dashboard-card" onclick="openEvaBriefing()"><div class="card-icon">✦</div><h3>EVA</h3><p>Your daily actions and briefing, powered by local records.</p></button>
-    <button type="button" class="dashboard-card" onclick="openFinanceTab()"><div class="card-icon">💰</div><h3>Finance</h3><p>Manage your money, expenses and financial goals.</p></button>
-    <button type="button" class="dashboard-card" onclick="openHealthTab()"><div class="card-icon">❤️</div><h3>Health</h3><p>Track your calories, weight and physical progress.</p></button>
-    <button type="button" class="dashboard-card" onclick="openCalendarTab()"><div class="card-icon">🗓️</div><h3>Calendar</h3><p>Plan your days, save events and keep track of what matters.</p></button>
-  </div>
-  <p class="small" style="text-align:center;margin-top:35px">LIFE EXP · LEVEL UP YOUR REAL LIFE</p>
-</div>
+  <div class="mission-section"><h2>FINANCE STATUS</h2><button type="button" onclick="openFinanceTab()">Details <span aria-hidden="true">›</span></button></div>
+  <button type="button" class="mission-balance" onclick="missionOpenFinance()"><span class="mission-balance-copy"><span class="mission-kicker">PERSONAL · ACTIVE ACCOUNTS TODAY</span><strong id="missionBalance">—</strong><small id="missionCashflow">No transactions this month</small></span><svg class="mission-chart mission-finance-chart" id="missionFinanceChart" viewBox="0 0 120 45" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+  <div class="mission-section"><h2>NEXT ACTIONS</h2><button type="button" onclick="openCalendarTab()">Agenda <span aria-hidden="true">›</span></button></div>
+  <div class="mission-agenda" id="missionAgenda"></div>
+  <div class="mission-actions"><button type="button" onclick="missionQuickExpense(false)"><span aria-hidden="true">＋</span> Expense</button><button type="button" onclick="missionQuickExpense(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h8"/></svg> Receipt</button><button type="button" onclick="missionQuickMeal()"><span aria-hidden="true">＋</span> Meal</button></div>
+  <p class="mission-foot">LOCAL DATA · OFFLINE FIRST</p>
+ </div>
 </section>
 
 <section id="evaScreen" class="screen">
   <div class="container cashflow-container">
     <div class="cashflow-header"><button type="button" class="back-button cashflow-back-icon" onclick="showDashboard()" aria-label="Back to Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div><p class="small" style="margin-bottom:5px">EXECUTIVE VIRTUAL ASSISTANT</p><h1 style="margin:0">EVA</h1></div></div>
-    <div class="panel"><p class="small" id="evaBriefDate"></p><h2>Your day, organized.</h2><p class="small">Local planning and a rules-based briefing. No connected AI, paid service or automatic actions.</p><div id="evaFocusSummary" class="eva-focus-stats"></div></div>
+    <div class="panel mc-eva-hero"><span class="mc-kicker">EVA / LOCAL BRIEFING</span><p class="small" id="evaBriefDate"></p><h2>Your day, organized.</h2><p class="small">Local planning and a rules-based briefing. No connected AI, paid service or automatic actions.</p><div id="evaFocusSummary" class="eva-focus-stats"></div></div>
     <div class="cashflow-panel"><div class="section-heading"><h2>Action center</h2><button type="button" class="primary" onclick="openEvaTaskForm()">＋ Task</button></div><p class="small">Plan, prioritize and complete your own tasks.</p><div class="health-tab-strip eva-task-tabs" role="group" aria-label="Task filter"><button type="button" id="evaOpenTasksTab" class="active" onclick="setEvaTaskFilter(false)">Open tasks</button><button type="button" id="evaDoneTasksTab" onclick="setEvaTaskFilter(true)">Completed</button></div><div id="evaTaskList" class="cashflow-list" style="margin-top:12px"></div></div>
     <div class="cashflow-panel"><div class="section-heading"><h2>Finances</h2></div><div id="evaFinanceBrief" class="cashflow-list"></div></div>
     <div class="cashflow-panel"><div class="section-heading"><h2>Next 7 days</h2><button type="button" class="secondary" onclick="openCalendarTab()">Calendar</button></div><div id="evaCalendarBrief" class="cashflow-list"></div></div>
@@ -166,7 +178,7 @@
 <!-- CALENDAR SCREEN -->
 <section id="calendarScreen" class="screen">
  <div class="container">
-  <div class="topbar"><h1 style="margin:0">Calendar</h1></div>
+  <div class="topbar mc-page-head"><div><p class="mc-kicker">LIFE CONTROL / SCHEDULE</p><h1 style="margin:0">Calendar</h1></div><span class="mc-head-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4m-8 8h2m4 0h2"/></svg></span></div>
   <div class="calendar-month-card">
    <div class="calendar-month-head"><button type="button" class="secondary" onclick="shiftMainCalendar(-1)" aria-label="Previous month">‹</button><strong id="mainCalendarMonth"></strong><button type="button" class="secondary" onclick="shiftMainCalendar(1)" aria-label="Next month">›</button></div>
    <div id="mainCalendarGrid" class="calendar-grid"></div>
@@ -177,21 +189,14 @@
 </section>
 <!-- FINANCE SCREEN -->
 <section id="financeScreen" class="screen">
-  <div class="container" style="max-width:760px">
-    <div class="topbar"><h1 style="margin:0">Finance</h1></div>
-    <button type="button" class="dashboard-card finance-cashflow-card" onclick="openCashFlow()">
-      <div class="card-icon">💸</div><h3>Cash Flow</h3>
-      <p>Track income, expenses, accounts, budgets and financial reports.</p>
-    </button>
-    <button type="button" class="dashboard-card finance-cashflow-card" onclick="openPlanner()" style="margin-top:12px">
-      <div class="card-icon">🗓️</div><h3>Financial Planner</h3>
-      <p>Plan paydays, upcoming payments and your projected cash balance.</p>
-    </button>
-    <button type="button" class="dashboard-card finance-cashflow-card" onclick="openDebtScreen()" style="margin-top:12px">
-      <div class="card-icon">📉</div><h3>Debt</h3>
-      <p>Track outstanding debts, repayment progress and payment due dates.</p>
-    </button>
-  </div>
+ <div class="container" style="max-width:760px">
+  <div class="topbar mc-page-head"><div><p class="mc-kicker">LIFE CONTROL / MONEY</p><h1 style="margin:0">Finance</h1></div><span class="mc-head-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6M15.5 12h.1"/></svg></span></div>
+  <div class="panel mc-finance-overview"><div class="section-heading"><div><p class="mc-kicker">FINANCIAL STATUS</p><h2>Recorded active accounts</h2></div><button type="button" class="secondary" id="mcFinanceMask" onclick="mcToggleFinanceMask()">Hide balances</button></div><div class="mc-finance-grid"><button type="button" onclick="mcFinanceAccounts('personal')"><span>PERSONAL</span><strong id="mcPersonalBalance">—</strong><small id="mcPersonalAccounts">Local ledger</small></button><button type="button" onclick="mcFinanceAccounts('business')"><span>BUSINESS</span><strong id="mcBusinessBalance">—</strong><small id="mcBusinessAccounts">Local ledger</small></button></div><p class="small">Recorded balances, not a live bank connection.</p></div>
+  <div class="mc-page-label"><span class="mc-kicker">FINANCE MODULES</span></div>
+  <button type="button" class="mc-module-card" onclick="openCashFlow()"><span class="mc-module-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M5 16l5-6 4 3 5-7M15 6h4v4"/></svg></span><span class="mc-module-copy"><span class="mc-kicker">01 / LEDGER</span><strong>Cash Flow</strong><small>Transactions, accounts, budgets and reports.</small></span><span class="mc-module-arrow">›</span></button>
+  <button type="button" class="mc-module-card" onclick="openPlanner()"><span class="mc-module-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4m-8 8h2m4 0h2"/></svg></span><span class="mc-module-copy"><span class="mc-kicker">02 / FORECAST</span><strong>Financial Planner</strong><small>Paydays, upcoming payments and projected cash.</small></span><span class="mc-module-arrow">›</span></button>
+  <button type="button" class="mc-module-card" onclick="openDebtScreen()"><span class="mc-module-icon mc-warm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-4-2-3 2-3-2-4 2zM9 9h6m-6 4h6"/></svg></span><span class="mc-module-copy"><span class="mc-kicker">03 / LIABILITIES</span><strong>Debt</strong><small>Outstanding balances, due dates and repayments.</small></span><span class="mc-module-arrow">›</span></button>
+ </div>
 </section>
 
 <section id="plannerScreen" class="screen">
@@ -366,7 +371,7 @@
 <!-- HEALTH SCREEN -->
 <section id="healthScreen" class="screen">
   <div class="container health-container" style="max-width:760px">
-    <div class="health-topline"><div><p class="small health-eyebrow">YOUR WELLBEING</p><h1>Health</h1></div><span id="healthDateCaption" class="health-date-caption">Today</span></div>
+    <div class="health-topline"><div><p class="small health-eyebrow mc-kicker">LIFE CONTROL / WELLBEING</p><h1>Health</h1></div><span id="healthDateCaption" class="health-date-caption">Today</span></div>
       <div class="health-diary-date"><button type="button" class="secondary" onclick="healthDiaryShift(-1)" aria-label="Previous day">‹</button><input id="healthDiaryDate" type="date" aria-label="Diary date" onchange="healthDiaryChooseDate()"><button type="button" class="secondary" onclick="healthDiaryShift(1)" aria-label="Next day">›</button></div>
     <div id="healthWeekStrip" class="health-week-strip" aria-label="Choose a date in this week"></div>
     <div class="health-tab-strip" role="tablist" aria-label="Health sections"><button type="button" role="tab" aria-selected="true" data-health-tab="overview" class="active" onclick="setHealthTab('overview')">Overview</button><button type="button" role="tab" aria-selected="false" data-health-tab="nutrition" onclick="setHealthTab('nutrition')">Nutrition</button><button type="button" role="tab" aria-selected="false" data-health-tab="workouts" onclick="setHealthTab('workouts')">Workouts</button><button type="button" role="tab" aria-selected="false" data-health-tab="progress" onclick="setHealthTab('progress')">Progress</button><button type="button" role="tab" aria-selected="false" data-health-tab="watch" onclick="setHealthTab('watch')">Watch</button></div>
@@ -375,7 +380,7 @@
       <div class="section-heading"><div class="health-watch-title"><span class="health-watch-icon" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M8 6l1-4h6l1 4M8 18l1 4h6l1-4M12 9v3l2 1M18 11h2"/></svg></span><div><h2>My Watch</h2><p class="small" id="healthWatchName">No watch checked</p></div></div><span id="healthWatchStatus" class="health-watch-status" role="status">Disconnected</span></div>
       <div class="health-watch-details"><span class="small">Last check</span><strong id="healthWatchCheck">Not checked yet</strong><small id="healthWatchTime"></small></div>
       <p id="healthWatchHint" class="small">The watch connects only while running a check. Automatic health sync is not available yet.</p>
-      <button id="healthWatchInspect" type="button" class="secondary" onclick="openLifeWearableLab()">Check watch connection</button><button type="button" class="secondary" onclick="setHealthTab('watch')">Watch functions</button>
+      <div class="mc-watch-actions"><button id="healthWatchInspect" type="button" class="secondary" onclick="openLifeWearableLab()">Check connection</button><button type="button" class="secondary" onclick="setHealthTab('watch')">Watch functions</button></div>
     </div>
       <div class="panel health-focus-card"><div class="section-heading"><div><p class="small">DAILY SNAPSHOT</p><h2>Make progress, your way.</h2></div></div><button type="button" class="health-focus-stat" onclick="setHealthTab('nutrition')"><span>Calories logged</span><strong id="healthTodayKcal">0 kcal</strong><small id="healthTodayKcalNote">No daily target</small></button><div class="health-focus-grid"><button type="button" onclick="setHealthTab('nutrition')"><span>Meals logged / planned</span><strong id="healthTodayPlans">0 / 0</strong><small>Meal planner ›</small></button><button type="button" onclick="setHealthTab('workouts')"><span>Workouts completed</span><strong id="healthTodayWorkouts">0 / 0</strong><small id="healthTodayEnergy">Workout planner ›</small></button></div><button type="button" class="health-focus-stat" onclick="setHealthTab('progress')"><span>Water logged</span><strong id="healthTodayWater">0 ml</strong><small id="healthTodayWaterNote">No daily target</small></button></div>
     <div class="panel health-step-card">
@@ -415,20 +420,19 @@
     <div data-health-panel="workouts" class="hidden">
       <div class="panel"><div class="section-heading"><h2>Exercise library</h2><button type="button" class="secondary" onclick="exerciseOpenLibrary()">Browse exercises</button></div><p class="small">Built-in activities for home or gym. Make your own workout with sets, reps and duration.</p></div>
       <div class="panel health-planner-card"><div class="section-heading"><div><h2>Workout planner</h2><p id="healthWorkoutSummary" class="small" style="margin:4px 0 0"></p></div><button type="button" class="primary" onclick="openHealthWorkoutForm()">＋ Plan</button></div><p class="small">Create your own activities, record equipment and exercises, and mark sessions complete.</p><div id="healthWorkoutList" class="cashflow-list"></div></div>
-      <div class="panel"><div class="section-heading"><h2>Wearable lab</h2><button type="button" class="secondary" onclick="openLifeWearableLab()">Inspect watch</button></div><p class="small">Android-only Bluetooth service check and opt-in experimental step preview. No automatic sync or watch settings changes.</p></div>
+      <div class="panel"><div class="section-heading"><h2>Wearable lab</h2><button type="button" class="secondary" onclick="openLifeWearableLab()">Inspect watch</button></div><p class="small">Android-only diagnostic checks and opt-in supported history sync. No watch settings changes.</p></div>
       <p class="cashflow-footer-note">Personal planning and logging only; reported workout energy is not a medical or automatic calorie estimate.</p>
     </div>
     <div data-health-panel="watch" class="hidden">
-      <div class="panel watch-hub"><p class="health-eyebrow small">WEARABLE HUB</p><h2>Aolon Watch GT6 Pro</h2><p class="small">Direct Bluetooth compatibility tests. Steps have been verified on the physical watch. Other functions are experimental.</p><button type="button" class="primary full" onclick="openLifeWearableLab()">Read & save steps</button><p class="small" id="watchFunctionPlatform"></p></div>
-      <div class="panel health-watch-card"><div class="section-heading"><div><h2>Keep connected</h2><p class="small" id="watchLinkDevice">No active watch link</p></div><span id="watchLinkState" class="health-watch-status" role="status">Disconnected</span></div><p class="small">Select your watch once. LIFE EXP remembers it privately, reconnects when you open the app and reads supported history approximately every 10 minutes while connected. Pending readings save when the signed-in app is open. Android may stop the link. Manual tests temporarily pause sync.</p><button id="watchLinkConnect" type="button" class="primary full" onclick="keepWatchConnected()">Select watch &amp; enable auto sync</button><button id="watchLinkDisconnect" type="button" class="secondary full" onclick="disconnectPersistentWatch()">Disconnect watch</button></div>
-      <div class="panel"><div class="section-heading"><h2>Automatic sync</h2></div><p class="small" id="watchAutoSyncStatus" role="status">Select your watch to begin.</p><div id="watchAutoSyncResults"></div><p class="small">Watch-reported estimates; not medical measurements. Unverified blood pressure, stress and breathing remain manual diagnostics. No data is uploaded.</p></div>
+      <div class="panel health-watch-card mc-watch-hero"><p class="mc-kicker">DEVICE CONTROL / WEARABLE</p><div class="section-heading"><div><h2>Keep connected</h2><p class="small" id="watchLinkDevice">No active watch link</p></div><span id="watchLinkState" class="health-watch-status" role="status">Disconnected</span></div><p class="small">Select once. Reconnect automatically and save supported watch history locally.</p><details class="mc-watch-explainer"><summary>How automatic sync works</summary><p class="small">LIFE EXP remembers your selection privately, reconnects when you open the app and reads supported history approximately every 10 minutes while connected. Validated readings wait privately on this device, even after an app restart, and save to your diary when the signed-in app is open. Android may stop the link. Manual tests temporarily pause sync.</p></details><button id="watchLinkConnect" type="button" class="primary full" onclick="keepWatchConnected()">Select watch &amp; enable auto sync</button><button id="watchLinkDisconnect" type="button" class="secondary full" onclick="disconnectPersistentWatch()">Disconnect watch</button></div>
+      <div class="panel"><div class="section-heading"><h2>Automatic sync</h2><button id="watchSyncNow" type="button" class="secondary" onclick="syncWatchNow()" disabled>Sync now</button></div><p class="small" id="watchAutoSyncStatus" role="status">Select your watch to begin.</p><p class="small" id="watchLastAutoCycle">No completed cycle this session.</p><p class="small" id="watchStoredHistoryNote">Stored history includes earlier manual and imported watch records.</p><div id="watchAutoSyncResults"></div><button type="button" class="secondary full" onclick="showAutoWatchDiagnostics()">Sync diagnostics</button><p class="small">Watch-reported estimates; not medical measurements. Unverified blood pressure, stress and breathing remain manual diagnostics. No data is uploaded.</p></div>
       <div class="panel"><div class="section-heading"><h2>Review &amp; saved data</h2></div><p id="watchReviewSummary" class="small" role="status"></p><div id="watchReviewQueue"></div><p class="small">Only validated local previews are eligible for review. Saved records stay on this device. Missing data is not a zero reading.</p></div>
-      <div class="panel"><h2>Test watch functions</h2><button id="watchRunAll" type="button" class="primary full" style="margin:8px 0" onclick="testWatchFunction('all')">Run all 9 tests</button><p class="small">Body temperature is not a GT6 Pro health feature confirmed for this device; the watch displays weather temperature. The combined run uses one watch selection, runs tests sequentially, and produces one report. Each test requests only the selected information. Battery and firmware show provisional readings. Heart rate and blood oxygen show provisional readings. Sleep uses both verified notification channels to retrieve headers and sections; sport tests preview available workout summaries. Other tests summarize packets. Review eligible heart, oxygen, sleep and workout previews against Aolon before saving locally. Copy diagnostics only in the lab to help improve compatibility without sharing your readings.</p><div id="watchFunctionList"></div></div>
+      <div class="panel watch-hub"><p class="mc-kicker">MANUAL / COMPATIBILITY LAB</p><h2>Manual step reading</h2><p class="small">Direct legacy steps have been verified on your model; other tests remain experimental.</p><button type="button" class="secondary full" onclick="openLifeWearableLab()">Read &amp; save steps</button><p class="small" id="watchFunctionPlatform"></p></div><div class="panel"><h2>Test watch functions</h2><button id="watchRunAll" type="button" class="primary full" style="margin:8px 0" onclick="testWatchFunction('all')">Run all 9 tests</button><p class="small">Body temperature is not a GT6 Pro health feature confirmed for this device; the watch displays weather temperature. The combined run uses one watch selection, runs tests sequentially, and produces one report. Each test requests only the selected information. Battery and firmware show provisional readings. Heart rate and blood oxygen show provisional readings. Sleep uses both verified notification channels to retrieve headers and sections; sport tests preview available workout summaries. Other tests summarize packets. Review eligible heart, oxygen, sleep and workout previews against Aolon before saving locally. Copy diagnostics only in the lab to help improve compatibility without sharing your readings.</p><div id="watchFunctionList"></div></div>
       <div class="panel"><h2>Live Watch Test</h2><p class="small">Choose one measurement and start it manually on your watch while LIFE EXP listens. No measurement commands or settings changes. Supported heart/oxygen, hourly step and experimental pressure/stress readings are previewed privately; shared diagnostics only contain counts.</p><button id="watchLiveTest" type="button" class="primary full" onclick="testWatchFunction('live')">Start live notification test</button><p id="watchLiveResult" class="small">Not tested</p></div>
       <div id="watchVitalHistory"></div>
       <div id="watchSleepHistory"></div>
       <div id="watchSportsHistory"></div>
-      <div class="panel"><h2>Other watch features</h2><p class="small">Other capabilities remain unverified or are not controlled by LIFE EXP.</p><div class="watch-pending-list"><span>Automatic live health sync</span><span>Naps &amp; sleep score</span><span>Automatic calorie integration</span><span>PAI & fitness goals</span><span>Weather, calendar & alarms</span><span>Bluetooth calls & messages</span><span>Media, remote controls & find phone</span><span>Watch faces & device settings</span><span>Compass, stopwatch & timer</span></div><p class="small">Blood glucose availability is unverified; no medical-grade measurements are claimed. Keep the official app installed. No firmware changes or automatic background sync.</p></div>
+      <div class="panel"><h2>Other watch features</h2><p class="small">Other capabilities remain unverified or are not controlled by LIFE EXP.</p><div class="watch-pending-list"><span>Automatic live health sync</span><span>Naps &amp; sleep score</span><span>Automatic calorie integration</span><span>PAI & fitness goals</span><span>Weather, calendar & alarms</span><span>Bluetooth calls & messages</span><span>Media, remote controls & find phone</span><span>Watch faces & device settings</span><span>Compass, stopwatch & timer</span></div><p class="small">Blood glucose availability is unverified; no medical-grade measurements are claimed. Keep the official app installed. No firmware changes; only verified history routes are eligible for automatic sync.</p></div>
     </div>
     <div data-health-panel="progress" class="hidden">
       <div class="panel health-planner-card"><div class="section-heading"><h2>Water diary</h2><button type="button" class="secondary" onclick="editHealthWaterTarget()">Set target</button></div><p class="small">Manually log drinking water for the selected day. Your optional target is personal, not a recommendation.</p><div class="health-diary-summary"><span>Water logged</span><strong id="healthWaterTotal">0 ml</strong><small id="healthWaterTargetNote"></small><div id="healthWaterProgress" class="debt-progress hidden"><span id="healthWaterProgressFill"></span></div></div><div class="water-quick-add"><button type="button" class="secondary" onclick="addHealthWater(250)">＋ 250 ml</button><button type="button" class="secondary" onclick="addHealthWater(500)">＋ 500 ml</button><button type="button" class="secondary" onclick="openHealthWaterForm()">Custom</button></div><div id="healthWaterList" class="cashflow-list"></div></div>
@@ -518,12 +522,12 @@
 <section id="settingsScreen" class="screen">
 <div class="container" style="max-width:600px">
   <div class="topbar">
-    <h1 style="margin:0">Settings</h1>
+    <div><p class="mc-kicker">LIFE CONTROL / SYSTEM</p><h1 style="margin:0">Settings</h1></div>
     <button type="button" class="icon-button signout" onclick="logout()" aria-label="Sign out" title="Sign out">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
     </button>
   </div>
-  <p class="small">PERSONAL SETTINGS</p>
+  <p class="mc-kicker">01 / PERSONAL SETTINGS</p>
   <button type="button" class="settings-list-item" onclick="editProfileFromSettings()">
     <span class="settings-list-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 11.5-5.4M16 19l2 2 4-4M15 16l4-4 3 3-4 4-3 1z"/></svg>
@@ -553,6 +557,7 @@
       </button>
     </div>
   </section>
+  <p class="mc-kicker mc-settings-group">02 / DATA &amp; BACKUP</p>
   <button type="button" class="settings-list-item" onclick="openLifeSaveData()">
     <span class="settings-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h12l4 4v10H4zM8 5v6h8V5M8 19v-5h8v5"/></svg></span>
     <span class="settings-list-copy"><strong>Save Data</strong><small>Export or import your full offline profile.</small></span>
@@ -563,13 +568,14 @@
     <span class="settings-list-copy"><strong>Finance Backup</strong><small>Export or restore private local records.</small></span>
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
+  <p class="mc-kicker mc-settings-group">03 / APP STATUS</p>
   <button type="button" class="settings-list-item hidden" id="lifePwaUpdate" onclick="lifePwaCheckUpdate()">
     <span class="settings-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 5.3M20 4v7h-7M4 13v7h7"/></svg></span>
     <span class="settings-list-copy"><strong id="lifePwaUpdateTitle">Check for update</strong><small id="lifePwaUpdateStatus">Keep your offline app current.</small></span>
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027222</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027223</div>
   </div>
 </div>
 </section>

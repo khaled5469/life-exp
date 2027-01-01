@@ -92,6 +92,8 @@ function showScreen(id,options={}){
 
   target.classList.add("active");
   activeScreenId=id;
+  if(id==="dashboardScreen"&&typeof renderMissionDashboard==="function")renderMissionDashboard();
+  if(id==="financeScreen"&&typeof renderMcFinanceHub==="function")renderMcFinanceHub();
   updateBottomNavigation(id);
   window.scrollTo(0,0);
 }

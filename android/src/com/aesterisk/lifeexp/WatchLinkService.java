@@ -22,6 +22,8 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import java.io.File;
+import java.util.UUID;
 
 /** Opt-in remembered watch link, with verified read-only queries and a private pending inbox. */
 public final class WatchLinkService extends Service {
@@ -38,12 +40,25 @@ public final class WatchLinkService extends Service {
     private String name="";
     private static final String PREF="life_exp_watch_link_private";
     private final WatchAutoSync sync=new WatchAutoSync(handler,new Runnable(){@Override public void run(){if(wanted&&!paused){closeLink();scheduleRetry();}}});
-    private static void forget(Context context){context.getSharedPreferences(PREF,MODE_PRIVATE).edit().clear().apply();}
+    private static File spoolDirectory(Context context){return new File(context.getNoBackupFilesDir(),"watch-auto-v1");}
+    static void forgetSelection(Context context){forget(context);}
+    private static void forget(Context context){
+        // Invalidate queued connection intents before removing the private inbox.
+        context.getSharedPreferences(PREF,MODE_PRIVATE).edit().clear().commit();
+        WatchAutoInbox.disable(spoolDirectory(context));
+    }
     static void restoreRemembered(Context context){
         if(instance!=null)return;
         android.content.SharedPreferences p=context.getSharedPreferences(PREF,MODE_PRIVATE);
         String address=p.getString("address","");if(!BluetoothAdapter.checkBluetoothAddress(address))return;
-        Intent intent=new Intent(context,WatchLinkService.class).setAction("connect").putExtra("address",address).putExtra("name",p.getString("name","Watch")).putExtra("restore",true);
+        String generation=p.getString("generation","");
+        // Build 222 remembered the selected watch but had no durable inbox.
+        if(!WatchAutoSpool.validToken(generation)){
+            generation=UUID.randomUUID().toString();
+            WatchAutoInbox.disable(spoolDirectory(context));
+            if(!p.edit().putString("generation",generation).commit())return;
+        }
+        Intent intent=new Intent(context,WatchLinkService.class).setAction("connect").putExtra("address",address).putExtra("name",p.getString("name","Watch")).putExtra("generation",generation);
         try{context.startForegroundService(intent);}catch(RuntimeException ignored){}
     }
 
@@ -55,6 +70,11 @@ public final class WatchLinkService extends Service {
     private static synchronized void publish(boolean active,String status,String name){
         enabled=active;state=status;deviceName=name;
     }
+    // MainActivity posts this to the same main looper that serializes GATT.
+    static void syncNow(){
+        WatchLinkService service=instance;
+        if(service!=null&&service.wanted&&!service.paused&&"connected".equals(state))service.sync.syncNow();
+    }
     static boolean pauseForDiagnostics(){
         WatchLinkService service=instance;
         if(service==null||!service.wanted||service.paused)return false;
@@ -65,9 +85,16 @@ public final class WatchLinkService extends Service {
         if(service!=null&&service.wanted&&service.paused){service.paused=false;service.retry.reset();service.update("connecting");service.handler.postDelayed(service.reconnect,700L);}
     }
     static void connect(Context context,BluetoothDevice device,String name){
+        String address=device.getAddress(),generation=UUID.randomUUID().toString();
+        if(!BluetoothAdapter.checkBluetoothAddress(address))throw new IllegalArgumentException("Invalid watch");
+        // Explicit selection always starts a new generation, even for the
+        // same address, so pending data cannot cross a changed watch.
+        forget(context);
+        if(!context.getSharedPreferences(PREF,MODE_PRIVATE).edit().putString("address",address)
+            .putString("name",name==null?"Watch":name).putString("generation",generation).commit())throw new IllegalStateException("Could not remember watch");
         Intent intent=new Intent(context,WatchLinkService.class).setAction("connect");
-        intent.putExtra("address",device.getAddress());intent.putExtra("name",name);
-        context.startForegroundService(intent);
+        intent.putExtra("address",address);intent.putExtra("name",name);intent.putExtra("generation",generation);
+        try{context.startForegroundService(intent);}catch(RuntimeException e){forget(context);throw e;}
     }
     static void disconnect(Context context){
         WatchAutoInbox.disable();forget(context);
@@ -84,18 +111,26 @@ public final class WatchLinkService extends Service {
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent==null||"disconnect".equals(intent.getAction())){WatchAutoInbox.disable();forget(this);wanted=false;unavailable=false;closeLink();publish(false,"off","");stopSelf();return START_NOT_STICKY;}
         if(!"connect".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
-        unavailable=false;name=intent.getStringExtra("name");if(name==null)name="Watch";if(name.length()>100)name=name.substring(0,100);
         try{
             startForeground(NOTICE,notification("Connecting to your watch"));
+            // Restore or selection may have been posted before sign-out or
+            // disconnect. Never allow a stale intent to revive a forgotten link.
+            android.content.SharedPreferences preferences=getSharedPreferences(PREF,MODE_PRIVATE);
+            String generation=intent.getStringExtra("generation");
+            if(!WatchAutoSpool.validToken(generation)||!generation.equals(preferences.getString("generation",""))
+                ||!preferences.getString("address","").equals(intent.getStringExtra("address"))){
+                // An existing newer link belongs to another generation; leave it alone.
+                if(!wanted){stopSelf();}else update(state);
+                return START_NOT_STICKY;
+            }
+            unavailable=false;name=intent.getStringExtra("name");if(name==null)name="Watch";if(name.length()>100)name=name.substring(0,100);
+            WatchAutoInbox.begin(spoolDirectory(this),generation);
             if(Build.VERSION.SDK_INT>=31&&checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)throw new SecurityException();
             BluetoothManager manager=(BluetoothManager)getSystemService(Context.BLUETOOTH_SERVICE);
             BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
             String address=intent.getStringExtra("address");
             if(adapter==null||address==null||!BluetoothAdapter.checkBluetoothAddress(address)||!adapter.isEnabled())throw new IllegalStateException();
             closeLink();device=adapter.getRemoteDevice(address);paused=false;wanted=true;retry.reset();
-            // Only a selected or explicitly remembered watch, stored in private app preferences.
-            getSharedPreferences(PREF,MODE_PRIVATE).edit().putString("address",address).putString("name",name).apply();
-            if(!intent.getBooleanExtra("restore",false)||!WatchAutoInbox.active())WatchAutoInbox.begin();
             openLink();
         }catch(RuntimeException e){wanted=false;unavailable=true;closeLink();WatchAutoInbox.state("retry");publish(false,"unavailable",name);stopSelf();}
         return START_NOT_STICKY;

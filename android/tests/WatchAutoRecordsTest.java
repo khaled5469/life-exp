@@ -44,6 +44,20 @@ public final class WatchAutoRecordsTest {
         check(!WatchAutoInbox.offer("steps",WatchAutoRecords.steps(steps(day,10,100),now,at+3),2));
         check(WatchAutoInbox.ack("steps",third.getString("token")));check(WatchAutoInbox.get("steps").isEmpty());
         WatchAutoInbox.offer("steps",rows,3);WatchAutoInbox.disable();check(WatchAutoInbox.get("steps").isEmpty()&&!WatchAutoInbox.active());
+        // Persist each real decoder's natural key through a fresh inbox session.
+        java.io.File directory=java.nio.file.Files.createTempDirectory("watch-auto-all-types").toFile();
+        String owner="33333333-3333-3333-3333-333333333333";
+        try{
+            WatchAutoInbox.begin(directory,owner);
+            check(WatchAutoInbox.offer("steps",rows,2400));
+            check(WatchAutoInbox.offer("heart",WatchAutoRecords.history(heart,now,at),15000));
+            check(WatchAutoInbox.offer("oxygen",WatchAutoRecords.history(oxygen,now,at),15000));
+            check(WatchAutoInbox.offer("sleep",WatchAutoRecords.history(sleep,now,at),92));
+            check(WatchAutoInbox.offer("sports",WatchAutoRecords.history(sports,now,at),200));
+            WatchAutoInbox.disable();WatchAutoInbox.begin(directory,owner);
+            for(String type:WatchAutoSpool.TYPES)check(!WatchAutoInbox.get(type).isEmpty());
+        }finally{WatchAutoInbox.disable(directory);directory.delete();}
+
         System.out.println("PASS: all supported history conversion, incomplete rejection, deduplicated pending data, token-safe acknowledgement and logout");
     }
 }

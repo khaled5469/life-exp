@@ -175,8 +175,8 @@ public final class WearableDiagnosticsActivity extends Activity {
     private static final int REQUEST_NEARBY = 6031, REQUEST_NOTICE=6032;
     private Candidate pendingLinkCandidate;
     private static final long SCAN_MS = 12000L, CONNECTION_MS = 18000L;
-    private static final int BG = Color.rgb(14,21,19), PANEL = Color.rgb(32,46,40);
-    private static final int FG = Color.rgb(237,246,241), MUTED = Color.rgb(178,195,186);
+    private static final int BG = Color.rgb(11,18,32), PANEL = Color.rgb(19,31,48);
+    private static final int FG = Color.rgb(237,245,255), MUTED = Color.rgb(158,177,201);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, Candidate> candidates = new LinkedHashMap<>();
     private BluetoothManager manager;
@@ -240,7 +240,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         scroll.addView(root);
         Button back = button("‹ Back to LIFE EXP");back.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){finish();}});root.addView(back);
         TextView title = label(linkPicker?"Keep watch connected":batchMode?"Run all watch tests":requestedFunction.isEmpty()?"Wearable lab":UteReadProbe.label(requestedFunction)+" test",26,FG);root.addView(title);
-        root.addView(label("EXPERIMENTAL · USER-INITIATED",12,MUTED));
+        root.addView(label("MISSION CONTROL / EXPERIMENTAL · USER-INITIATED",12,Color.rgb(101,242,198)));
         root.addView(label("Identify Bluetooth services exposed by your own watch. An optional UTE capability check reads only hardware feature flags. A separate opt-in step query previews received step history; you can then review and save it locally. No watch settings, firmware or pairing changes. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
         if(linkPicker)root.addView(label("Choose your watch once for automatic reconnection and supported history sync. The selection stays private on this device. Android may stop the background connection.",14,MUTED));
         else if(batchMode)root.addView(label("Choose your watch once. The 9 read-only compatibility checks will run in order, with a fresh connection per test. Keep the watch nearby and this screen open. You can stop at any time and copy a partial report. It may take several minutes.",14,MUTED));
@@ -256,7 +256,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         stopButton = button("Stop check");stopButton.setEnabled(false);stopButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){cancelCheck("Check stopped.");}});root.addView(stopButton);
         status = label("Ready. Bluetooth permission is requested only when you start a check.",14,MUTED);root.addView(status);
         results = new LinearLayout(this);results.setOrientation(LinearLayout.VERTICAL);root.addView(results);
-        report = label("",13,FG);report.setTextIsSelectable(true);root.addView(report);
+        report = label("",13,FG);report.setTextIsSelectable(true);report.setTypeface(android.graphics.Typeface.MONOSPACE);root.addView(report);
         capabilityButton=button("Read UTE capabilities");capabilityButton.setEnabled(false);capabilityButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmCapabilityRead();}});root.addView(capabilityButton);
         stepButton=button("Test legacy step reading");stepButton.setEnabled(false);stepButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){confirmStepProbe();}});root.addView(stepButton);
         reviewButton=button("Review and save steps in Health");reviewButton.setEnabled(false);reviewButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){finish();}});root.addView(reviewButton);
@@ -269,7 +269,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private TextView label(String value,int size,int color){
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setPadding(dp(4),dp(8),dp(4),dp(8));return t;
     }
-    private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextColor(FG);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PANEL));b.setMinHeight(dp(48));return b;}
+    private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextColor(new android.content.res.ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{MUTED,FG}));b.setBackgroundTintList(new android.content.res.ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{BG,PANEL}));b.setMinHeight(dp(48));return b;}
     @Override protected void onStart(){super.onStart();foreground=true;}
     @Override protected void onStop(){foreground=false;cancelCheck("Check stopped when leaving the screen.");candidates.clear();results.removeAllViews();selectedCandidate=null;legacyVerified=false;capabilityButton.setEnabled(false);stepButton.setEnabled(false);reviewButton.setEnabled(false);super.onStop();}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);stopScan();closeGatt();resumePersistentLink();super.onDestroy();}

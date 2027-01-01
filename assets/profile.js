@@ -174,6 +174,9 @@ function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
 /* ADD PROFILE CARDS */
 function renderProfile(){
   updateIdentityHeaders();
+  const p=getProfile(),age=lifeValidDate(p.dateOfBirth)?calculateProfileAge(p.dateOfBirth):null;
+  const values={mcProfileAge:age??"—",mcProfileLocation:p.location||"—",mcProfileHeight:Number(p.height)>0?p.height:"—",mcProfileWeight:Number(p.weight)>0?p.weight:"—",mcProfileGoals:p.goals||"No goals recorded.",mcProfileAchievements:p.achievements||"No achievements recorded."};
+  for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=value}
   initializeProfileCards();
   renderCustomCards();
 }
@@ -502,7 +505,7 @@ function updateThemeIcon(){
 function updateThemeColor(){
   const light=document.body.classList.contains("light");
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute("content",light?"#f5f7f4":"#0e1513");
+  if(meta)meta.setAttribute("content",light?"#eef3f8":"#0b1220");
   try{if(window.LifeExpAndroid&&typeof window.LifeExpAndroid.setSystemBars==="function")window.LifeExpAndroid.setSystemBars(light)}catch(error){console.warn("Android theme update unavailable",error)}
 }
 function applyThemeAppearance(light){

@@ -120,3 +120,125 @@ function renderEvaBriefing(){
  document.getElementById("evaHealthBrief").textContent=kcal(brief.calories)+" logged today"+(brief.target?" · "+kcal(brief.target)+" chosen target":"")+" · "+brief.health.plannedDone+"/"+brief.health.plans.length+" planned meals logged · "+brief.health.workoutDone+"/"+brief.health.workouts.length+" workouts completed"+(brief.health.burnedCount?" · "+kcal(brief.health.burnedKcal)+" workout energy reported":"")+" · "+healthWaterSum(healthDiaryLoad(),brief.today).toLocaleString("en-MY")+" ml water logged.";
 }
 
+
+/* Mission Control, read-only real-data summary. Missing watch readings stay unknown. */
+function missionDashboardData(space,diary,tasks,events,today){
+ const validTx=(space.transactions||[]).filter(t=>lifeValidDate(t.date)&&Number.isFinite(t.amount)&&t.amount>0&&["income","expense"].includes(t.type));
+ const cents=t=>Math.round(t.amount*100)*(t.type==="income"?1:-1);
+ const week=Array.from({length:7},(_,i)=>plannerPlusDays(today,i-6));
+ let running=0;const netSeries=week.map(date=>{running+=validTx.filter(t=>t.date===date).reduce((sum,t)=>sum+cents(t),0);return running/100});
+ const month=validTx.filter(t=>t.date.slice(0,7)===today.slice(0,7)&&t.date<=today);
+ const todayMeals=diary.entries.filter(e=>e.date===today);
+ const heart=diary.vitals.filter(r=>r.metric==="heart"&&r.date<=today&&(r.date<today||r.time<=new Date().toTimeString().slice(0,5))).sort((a,b)=>(a.date+"T"+a.time).localeCompare(b.date+"T"+b.time));
+ const latestHeart=heart.at(-1)||null;
+ const lastSleep=diary.sleep.filter(r=>r.date<=today).sort((a,b)=>a.date.localeCompare(b.date)).at(-1)||null;
+ const step=healthStepDaily(diary.steps,today);
+ const end=plannerPlusDays(today,6),taskGroups=evaTaskGroups(tasks,today,end);
+ const due=[...taskGroups.overdue,...taskGroups.today,...taskGroups.upcoming].map(t=>({kind:"task",date:t.date,title:t.title,detail:t.priority+" priority · "+t.area}));
+ const schedule=events.filter(e=>lifeValidDate(e.date)&&e.date>=today&&e.date<=end).map(e=>({kind:e.generated?"debt":"event",date:e.date,title:String(e.title),detail:String(e.notes||e.time||"Calendar event"),scope:e.scope}));
+ const agenda=[...due,...schedule].sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));
+ const active=(space.accounts||[]).filter(a=>!a.archived);
+ const balance=active.reduce((sum,a)=>sum+Math.round(cfAccountStats(space,a,today).balance*100),0)/100;
+ return {today,step,heart:latestHeart,heartSeries:latestHeart?heart.filter(r=>r.date===latestHeart.date).slice(-24).map(r=>r.value):[],sleep:lastSleep,calories:todayMeals.reduce((sum,e)=>sum+e.kcal,0),mealCount:todayMeals.length,target:diary.target,accountCount:active.length,balance,monthNet:month.reduce((sum,t)=>sum+cents(t),0)/100,monthCount:month.length,netSeries:validTx.some(t=>t.date>=week[0]&&t.date<=today)?netSeries:[],agenda,taskCount:taskGroups.overdue.length+taskGroups.today.length,overdueCount:taskGroups.overdue.length,eventCount:schedule.length};
+}
+function missionSet(id,value){const e=document.getElementById(id);if(e&&e.textContent!==String(value))e.textContent=value}
+function missionChart(id,series,height){
+ const svg=document.getElementById(id);if(!svg)return;
+ const values=series.filter(Number.isFinite);
+ if(values.length<2){svg.replaceChildren();return}
+ const min=Math.min(...values),max=Math.max(...values),span=max-min;
+ const points=values.map((v,i)=>(2+i*116/(values.length-1)).toFixed(2)+","+(span?height-3-(v-min)/span*(height-6):height/2).toFixed(2)).join(" ");
+ if(svg.firstElementChild?.getAttribute("points")===points)return;
+ const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");line.setAttribute("points",points);svg.replaceChildren(line);
+}
+function missionBar(id,parts){
+ const el=document.getElementById(id);if(!el)return;
+ el.hidden=!parts?.length;
+ if(!el.hidden)el.querySelectorAll("i").forEach((i,n)=>i.style.width=Math.min(100,Math.max(0,parts[n]||0))+"%");
+}
+function missionRefreshWatch(){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ const link=watchPersistentState(),auto=autoWatchSyncStatus(),connected=link.active&&link.state==="connected";
+ const battery=connected&&typeof auto.results?.battery==="string"&&/^\d{1,3}%$/.test(auto.results.battery)&&Number(auto.results.battery.slice(0,-1))<=100?"Last battery "+auto.results.battery:"";
+ const state=link.available?persistentWatchLabel(link.state):"APK only";
+ missionSet("missionWatchName",link.name||"Aolon GT6 Pro");missionSet("missionWatchState",state);
+ const badge=document.getElementById("missionWatchState");if(badge)badge.dataset.connected=String(connected);
+ const detail=connected?[battery,auto.state==="syncing"?"Reading history":auto.state==="waiting"?"Auto sync enabled":auto.state==="unsupported"?"History route unverified":"Open watch controls"].filter(Boolean).join(" · "):link.available?"Open the watch hub":"Android APK required";
+ missionSet("missionWatchDetail",detail);
+}
+function renderMissionDashboard(){
+ if(storageGet(KEY_LOGIN)!=="true"||!document.getElementById("missionDate"))return;
+ const today=lifeDateToday(),d=missionDashboardData(cfLoad().personal,healthDiaryLoad(),evaTaskLoad(),[...calendarLoadEvents(),...calendarDebtEvents()],today);
+ const fmt=n=>Number(n).toLocaleString("en-MY"),date=v=>new Date(v+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short"});
+ missionSet("missionDate","SYSTEM / "+new Date(today+"T12:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}).toUpperCase());
+ missionSet("missionHeadline",d.overdueCount?"Attention needed.":d.taskCount?"Ready for today.":"Your day, organized.");
+ missionSet("missionBrief",d.taskCount+" task"+(d.taskCount===1?"":"s")+" due or overdue · "+d.eventCount+" event"+(d.eventCount===1?"":"s")+" in the next 7 days.");
+ missionSet("missionSteps",d.step.count?fmt(d.step.total):"—");missionSet("missionStepsNote",d.step.count?d.step.count+"/24 hours reported today":"No saved steps today");
+ missionBar("missionStepsBar",d.step.count?[d.step.count/24*100]:[]); // coverage, not a step goal
+ missionSet("missionHeart",d.heart?d.heart.value+" bpm":"—");missionSet("missionHeartNote",d.heart?"Saved · "+date(d.heart.date)+" "+d.heart.time:"No saved reading");missionChart("missionHeartChart",d.heartSeries,26);
+ missionSet("missionKcal",d.mealCount?fmt(Math.round(d.calories))+" kcal":"—");
+ missionSet("missionKcalNote",d.target?(d.mealCount?fmt(d.target)+" kcal target":"No meals · "+fmt(d.target)+" kcal target"):(d.mealCount?"Logged today · No target":"No meals logged today"));
+ missionBar("missionKcalBar",d.target&&d.mealCount?[d.calories/d.target*100]:[]);
+ missionSet("missionSleep",d.sleep?healthSleepDuration(d.sleep):"—");missionSet("missionSleepNote",d.sleep?"Watch-reported · "+date(d.sleep.date):"No saved sleep");
+ const asleep=d.sleep?d.sleep.deep+d.sleep.light+d.sleep.rem:0;
+ missionBar("missionSleepBar",asleep?[d.sleep.deep/asleep*100,d.sleep.light/asleep*100,d.sleep.rem/asleep*100]:[]);
+ const masked=cfAccountAmountsHidden;
+ missionSet("missionBalance",d.accountCount?cfDisplayAccountMoney(d.balance):"—");
+ missionSet("missionCashflow",masked?"Balances hidden":d.monthCount?"Month net "+(d.monthNet>=0?"+":"−")+cfMoney(Math.abs(d.monthNet))+(d.netSeries.length?" · 7-day net trend":""):"No transactions this month");
+ missionChart("missionFinanceChart",masked?[]:d.netSeries,45);
+ const agenda=document.getElementById("missionAgenda");
+ if(agenda){
+  const rows=d.agenda.slice(0,3).map(item=>{
+   const debt=item.kind==="debt",task=item.kind==="task",when=item.date<today?"Overdue · "+date(item.date):item.date===today?"Today":date(item.date);
+   const detail=debt&&masked?(item.scope==="business"?"Business":"Personal")+" debt · Balance hidden":item.detail;
+   return '<button type="button" data-mission-kind="'+item.kind+'" data-mission-date="'+item.date+'" data-mission-scope="'+(item.scope==="business"?"business":"personal")+'" onclick="missionOpenAction(this)"><span aria-hidden="true">'+(task?"✓":debt?"$":"▦")+'</span><span><strong>'+lifeEscape(item.title)+'</strong><small>'+lifeEscape(when+" · "+detail)+'</small></span></button>';
+  }).join("")||'<p class="mission-empty">No tasks, bills or events due in the next 7 days. Open EVA to plan your day.</p>';
+  if(agenda.innerHTML!==rows)agenda.innerHTML=rows;
+ }
+ missionRefreshWatch();
+}
+function missionOpenAction(button){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ const {missionKind:kind,missionDate:date,missionScope:scope}=button.dataset;
+ if(kind==="task")openEvaBriefing();
+ else if(kind==="debt")openCalendarDebt(scope);
+ else if(lifeValidDate(date)){mainCalendarSelected=date;openCalendarTab()}
+}
+function missionOpenHealth(tab){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ healthDiaryDay=lifeDateToday();healthTab=tab;openHealthTab();
+}
+function missionOpenFinance(){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ cfScope="personal";openCashFlow();setCashFlowTab("accounts");
+}
+function missionQuickExpense(receipt){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ cfScope="personal";openCashFlow();openCashFlowTransactionForm(null,"expense");
+ if(receipt)document.querySelector(".receipt-form-card")?.scrollIntoView({block:"nearest"});
+}
+function missionQuickMeal(){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ missionOpenHealth("nutrition");openHealthMealForm();
+}
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden&&typeof activeScreenId!=="undefined"&&activeScreenId==="dashboardScreen")renderMissionDashboard();
+});
+
+/* Finance hub displays local records only, with the same privacy toggle as Accounts. */
+function renderMcFinanceHub(){
+ if(storageGet(KEY_LOGIN)!=="true"||!document.getElementById("mcPersonalBalance"))return;
+ const data=cfLoad();
+ for(const [scope,label] of [["personal","Personal"],["business","Business"]]){
+  const overview=cfAccountOverview(data[scope]);
+  missionSet("mc"+label+"Balance",overview.active.length?cfDisplayAccountMoney(overview.net):"—");
+  missionSet("mc"+label+"Accounts",overview.active.length+" active account"+(overview.active.length===1?"":"s"));
+ }
+ const button=document.getElementById("mcFinanceMask");
+ if(button){button.textContent=cfAccountAmountsHidden?"Show balances":"Hide balances";button.setAttribute("aria-pressed",String(cfAccountAmountsHidden))}
+}
+function mcToggleFinanceMask(){cfToggleAccountAmounts();renderMcFinanceHub()}
+function mcFinanceAccounts(scope){
+ if(storageGet(KEY_LOGIN)!=="true"||!["personal","business"].includes(scope))return;
+ cfScope=scope;openCashFlow();setCashFlowTab("accounts");
+}
