@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK
+on:
+  push:
+    branches: [apk-release-build226]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble and verify signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo 'bc99ee1f13d97930f49b61ff4b46e277449df67b46b8b9ea4388eb73987cd660  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '89a47855a16da7e208937b60d085ae7658851f9c169ed151dd932400765d8219  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-226 LIFE-EXP.apk -R "$GH_REPO" --target 459445edc95b9ec39b531c00ad435fb2f882cad8 --title 'LIFE EXP alpha build 226' --notes 'Five data-integrity improvements: automatic watch saves, reviewed watch saves/removals, watch-only JSON merge, scoped manual health writes and verified full save portability. 128 web tests and 14 Android host tests passed. Same signer and version 226; export a private backup before updating. Actual watch auto sync and physical Android validation remain pending.' --latest
