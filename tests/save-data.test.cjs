@@ -12,7 +12,7 @@ vm.runInContext(section("function cfValidateBackup(payload)","async function rea
 vm.runInContext(section("/* EVA ACTION CENTER */","/* EVA LOCAL BRIEFING */"),context);
 vm.runInContext(section("function cfTransactionLinked(","function cfAccountStats("),context);
 vm.runInContext(section("/* HEALTH PROGRESS */","function healthDateInputValue("),context);
-vm.runInContext(section("function healthStepValid(","function healthStepPreview("),context);
+vm.runInContext(section("function healthStepValid(","function healthStepPreview(")+section("/* Reviewed watch-reported sleep","function watchCardModel("),context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,"..","assets","receipt.js"),"utf8"),context);
 vm.runInContext(section("/* PORTABLE SAVE DATA */","/* LOGIN AND REGISTRATION */"),context);
 const space=()=>({transactions:[],accounts:[],debts:[],budgets:[],categories:{income:[],expense:[]}});
@@ -85,4 +85,13 @@ test("portable backup validates reviewed watch vital records and rejects duplica
  const result=vm.runInContext("lifeValidateSaveData(payload)",context);assert.equal(JSON.parse(result.local.health).vitals.length,2);
  context.payload.data.health.vitals.push({...row,observedAt:200});assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
  context.payload.data.health.vitals=[{...row,metric:"oxygen",value:101}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+});
+
+test("portable backup preserves reviewed sleep and rejects duplicate or impossible nights",()=>{
+ context.payload=sample();const row={source:"ute-watch",date:"2027-01-01",deep:30,light:180,awake:10,rem:50,observedAt:100};
+ context.payload.data.health.sleep=[row];
+ assert.equal(JSON.parse(vm.runInContext("lifeValidateSaveData(payload)",context).local.health).sleep[0].deep,30);
+ context.payload.data.health.sleep.push({...row,observedAt:200});assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+ context.payload.data.health.sleep=[{...row,light:1440}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+ context.payload.data.health.sleep=[{...row,deep:0,light:0,rem:0}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
 });

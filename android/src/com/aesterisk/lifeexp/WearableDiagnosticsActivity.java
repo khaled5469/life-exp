@@ -60,7 +60,36 @@ public final class WearableDiagnosticsActivity extends Activity {
         pendingVitals.remove(metric);vitalTokens.remove(metric);return true;
     }
     private static synchronized void discardVitalPreview(String metric){pendingVitals.remove(metric);vitalTokens.remove(metric);}
-    static synchronized void discardVitalPreviews(){pendingVitals.clear();vitalTokens.clear();}
+    static synchronized void discardVitalPreviews(){pendingVitals.clear();vitalTokens.clear();discardSleepPreview();}
+    // Process-only pending review. Never include these records in shared diagnostics.
+    private static String sleepToken="";
+    private static final Map<String,org.json.JSONObject> pendingSleep=new LinkedHashMap<>();
+    static synchronized void discardSleepPreview(){pendingSleep.clear();sleepToken="";}
+    static synchronized String sleepPreviewJson(){
+        if(pendingSleep.isEmpty())return "";
+        try{
+            org.json.JSONObject payload=new org.json.JSONObject();
+            payload.put("token",sleepToken);payload.put("records",new org.json.JSONArray(pendingSleep.values()));
+            return payload.toString();
+        }catch(org.json.JSONException e){return "";}
+    }
+    static synchronized boolean clearSleepDay(String token,String date){
+        if(token==null||!token.equals(sleepToken)||!pendingSleep.containsKey(date))return false;
+        pendingSleep.remove(date);if(pendingSleep.isEmpty())sleepToken="";return true;
+    }
+    private static synchronized void publishSleepPreview(SleepHistoryPreview preview){
+        discardSleepPreview();
+        try{
+            long observed=System.currentTimeMillis();
+            for(Map.Entry<java.time.LocalDate,int[]> entry:preview.reviewableDays().entrySet()){
+                String date=entry.getKey().toString();int[] m=entry.getValue();
+                org.json.JSONObject r=new org.json.JSONObject();
+                r.put("source","ute-watch");r.put("date",date);r.put("deep",m[1]);r.put("light",m[2]);r.put("awake",m[3]);r.put("rem",m[4]);r.put("observedAt",observed);
+                pendingSleep.put(date,r);
+            }
+            if(!pendingSleep.isEmpty())sleepToken=UUID.randomUUID().toString();
+        }catch(org.json.JSONException e){discardSleepPreview();}
+    }
     private static synchronized void publishVitalPreview(VitalHistoryPreview preview){
         if(preview==null||preview.size()==0||!preview.integrityVerified())return;
         try{
@@ -352,7 +381,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private void connect(Candidate c,boolean readCapabilities,boolean readSteps,boolean runFunction){
         if(!foreground||!hasNearby()||(readSteps&&(!legacyVerified||c!=selectedCandidate)))return;
         if(!pausedPersistentLink)pausedPersistentLink=WatchLinkService.pauseForDiagnostics();
-        closeGatt();if(runFunction)discardVitalPreview(requestedFunction);functionMode=runFunction;functionPhase=0;firstFeatures=null;functionProbe=null;if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
+        closeGatt();if(runFunction){discardVitalPreview(requestedFunction);if("sleep".equals(requestedFunction))discardSleepPreview();}functionMode=runFunction;functionPhase=0;firstFeatures=null;functionProbe=null;if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
         if(!readCapabilities){legacyVerified=false;discoveryReport="";if(!batchActive){reportText="";diagnosticText="";discoveryDiagnostics="";capabilityDiagnostics="";report.setText("");setCopyEnabled(false);}selectedCandidate=c;}
         status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · ":"")+(runFunction?"Connecting for "+UteReadProbe.label(requestedFunction)+" on ":readSteps?"Rechecking legacy step capability on ":readCapabilities?"Checking UTE hardware capabilities on ":"Discovering services on ")+c.name+"…");scanButton.setEnabled(false);stopButton.setEnabled(true);
         try{
@@ -606,6 +635,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private void finishFunction(String reason){
         UteReadProbe result=functionProbe;
         if(result!=null&&result.vital!=null)publishVitalPreview(result.vital);
+        if(result!=null&&result.sleep!=null)publishSleepPreview(result.sleep);
         String summary=result==null?"LIFE EXP watch function test\nFunction: "+UteReadProbe.label(requestedFunction):result.report();
         String single=summary+"\nResult: "+reason;
         String safe=result==null?"Function: "+UteReadProbe.label(requestedFunction)+"\nNo verified query response":result.diagnostics();

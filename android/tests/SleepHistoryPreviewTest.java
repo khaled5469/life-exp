@@ -29,6 +29,20 @@ public final class SleepHistoryPreviewTest {
    check(reason.diagnostics().contains("Zero-duration sections: 1")&&reason.diagnostics().contains("Structurally clean days: 0"));
    SleepHistoryPreview clean=new SleepHistoryPreview(LocalDate.of(2027,1,1));clean.accept(b(0x31,1,7,235,1,1,1));clean.accept(b(0x32,22,0,1,0,0,30));clean.accept(b(0x31,2));
    check(clean.diagnostics().contains("Structurally clean days: 1")&&!clean.diagnostics().contains("30 min"));
+   // Structurally valid nights only: incomplete, future, missing and awake-only omitted.
+   SleepHistoryPreview nights=new SleepHistoryPreview(LocalDate.of(2027,1,1));
+   nights.accept(b(0x31,1,7,234,12,28,2));nights.accept(b(0x32,22,0,1,0,0,30,22,30,2,0,0,0));
+   nights.accept(b(0x31,1,7,234,12,29,0));
+   nights.accept(b(0x31,1,7,234,12,30,4));nights.accept(b(0x32,22,0,1,0,0,30,22,30,2,0,0,60,23,30,3,0,0,10,23,40,4,0,0,50));
+   nights.accept(b(0x31,1,7,234,12,31,1));nights.accept(b(0x32,22,0,3,0,0,30));
+   nights.accept(b(0x31,1,7,235,1,1,1));nights.accept(b(0x32,22,0,2,0,0,30));
+   nights.accept(b(0x31,1,7,235,1,2,1));nights.accept(b(0x32,22,0,2,0,0,30));
+   check(nights.reviewableDays().isEmpty());nights.accept(b(0x31,2));
+   check(nights.reviewableDays().size()==2);
+   int[] totals=nights.reviewableDays().get(LocalDate.of(2026,12,30));
+   check(totals[1]==30&&totals[2]==60&&totals[3]==10&&totals[4]==50);
+   totals[1]=999;check(nights.reviewableDays().get(LocalDate.of(2026,12,30))[1]==30);
+   check(bad.reviewableDays().isEmpty()&&repeated.reviewableDays().isEmpty());
    System.out.println("PASS: sleep headers, fragmented section payload, missing and invalid data");
  }
 }

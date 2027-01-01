@@ -77,6 +77,16 @@ final class SleepHistoryPreview {
     private boolean clean(Day day,DaySummary summary){
         return end&&rejects==0&&duplicates==0&&day.headerHint>0&&day.headerHint==summary.valid&&summary.invalid==0&&summary.duplicate==0&&summary.overlap==0;
     }
+    /** Only nonfuture, structurally clean nights with actual sleep, not missing days. */
+    Map<LocalDate,int[]> reviewableDays(){
+        Map<LocalDate,int[]> result=new TreeMap<>();
+        for(Map.Entry<LocalDate,Day> entry:days.entrySet()){
+            Day day=entry.getValue();DaySummary summary=summarize(day);
+            if(!entry.getKey().isAfter(today)&&clean(day,summary)&&summary.minutes[1]+summary.minutes[2]+summary.minutes[4]>0)
+                result.put(entry.getKey(),summary.minutes.clone());
+        }
+        return result;
+    }
     String diagnostics(){
         int completeSections=0,incompleteDays=0,missingPayload=0,valid=0,invalid=0,duplicateSections=0,overlap=0;
         int invalidClock=0,invalidStage=0,zeroDuration=0,invalidDuration=0,trailing=0,cleanDays=0,countMismatch=0;

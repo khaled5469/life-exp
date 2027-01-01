@@ -183,6 +183,8 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public String getVitalPreview(String metric){return WearableDiagnosticsActivity.vitalPreviewJson(metric);}
         @JavascriptInterface public boolean clearVitalPreview(String metric,String token){return WearableDiagnosticsActivity.clearVitalPreview(metric,token);}
+        @JavascriptInterface public String getSleepPreview(){return WearableDiagnosticsActivity.sleepPreviewJson();}
+        @JavascriptInterface public boolean clearSleepDay(String token,String date){return WearableDiagnosticsActivity.clearSleepDay(token,date);}
         @JavascriptInterface public String getStepPreview(){return WearableDiagnosticsActivity.stepPreviewJson();}
         @JavascriptInterface public boolean clearStepPreview(String token){return WearableDiagnosticsActivity.clearStepPreview(token);}
         @JavascriptInterface public void discardStepPreview(){WearableDiagnosticsActivity.discardStepPreview();WearableDiagnosticsActivity.discardFunctionResults();WearableDiagnosticsActivity.discardVitalPreviews();disconnectWatch();}

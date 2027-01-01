@@ -8,8 +8,8 @@ function lifeValidDate(value){
 function healthDiaryLoad(){
  try{
   const raw=JSON.parse(storageGet(HEALTH_DIARY_KEY)||"{}"),data=raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{},entries=Array.isArray(data.entries)?data.entries:[];
-  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[],steps:healthStepMerge([],Array.isArray(data.steps)?data.steps:[]),vitals:healthVitalMerge([],Array.isArray(data.vitals)?data.vitals:[])};
- }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[],steps:[],vitals:[]}}
+  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[],steps:healthStepMerge([],Array.isArray(data.steps)?data.steps:[]),vitals:healthVitalMerge([],Array.isArray(data.vitals)?data.vitals:[]),sleep:healthSleepMerge([],Array.isArray(data.sleep)?data.sleep:[])};
+ }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[],steps:[],vitals:[],sleep:[]}}
 }
 function healthDiarySave(data){
  if(!storageSet(HEALTH_DIARY_KEY,JSON.stringify(data))){lifeToast("Could not save your diary. Check device storage.");return false}
@@ -37,7 +37,7 @@ function renderHealthDiary(){
  renderHealthPlanning(diary);
  renderWatchCard();
  renderStepTracker(diary);
- renderVitalTracker(diary);
+ renderVitalTracker(diary);renderSleepTracker(diary);
 }
 function openHealthMealForm(id=null,planId=null){
  const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;
@@ -95,7 +95,7 @@ function setHealthTab(tab){
  if(!["overview","nutrition","workouts","progress","watch"].includes(tab))return;
  healthTab=tab;
  if(tab==="overview")renderWatchCard();
- if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();renderVitalTracker();}
+ if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();}
  document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
 }
@@ -273,7 +273,7 @@ function renderStepTracker(diary=healthDiaryLoad()){
 }
 function refreshWearableReturn(){
  if(storageGet(KEY_LOGIN)!=="true")return;
- renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();renderVitalTracker();
+ renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();
  if(healthStepPreview()&&activeScreenId==="healthScreen")setHealthTab("overview");
 }
 async function reviewHealthSteps(){
@@ -336,6 +336,58 @@ async function removeHealthVitalsDay(metric){
  if(!await lifeConfirm("Remove "+healthVitalName(metric)+" readings for "+date+"? Other health records stay unchanged.","Remove readings?"))return;
  const diary=healthDiaryLoad();diary.vitals=diary.vitals.filter(r=>r.metric!==metric||r.date!==date);
  if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Readings removed.")}
+}
+/* Reviewed watch-reported sleep totals, not a medical sleep assessment. */
+function healthSleepValid(r){
+ return !!r&&r.source==="ute-watch"&&lifeValidDate(r.date)&&["deep","light","awake","rem"].every(k=>Number.isInteger(r[k])&&r[k]>=0&&r[k]<=1440)&&r.deep+r.light+r.rem>0&&r.deep+r.light+r.awake+r.rem<=1440&&Number.isSafeInteger(r.observedAt)&&r.observedAt>0&&r.observedAt<=8640000000000000;
+}
+function healthSleepMerge(existing,incoming){
+ const byDate=new Map();
+ for(const r of [...existing,...incoming]){
+  if(!healthSleepValid(r))continue;
+  const old=byDate.get(r.date);
+  if(!old||r.observedAt>=old.observedAt)byDate.set(r.date,{source:"ute-watch",date:r.date,deep:r.deep,light:r.light,awake:r.awake,rem:r.rem,observedAt:r.observedAt});
+ }
+ return [...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
+function healthSleepPreview(){
+ if(storageGet(KEY_LOGIN)!=="true")return null;
+ try{
+  const raw=window.LifeExpAndroid?.getSleepPreview?.();if(!raw)return null;
+  const p=JSON.parse(raw);
+  if(typeof p.token!=="string"||!/^[-a-f0-9]{36}$/i.test(p.token)||!Array.isArray(p.records)||!p.records.length||p.records.length>92||!p.records.every(r=>healthSleepValid(r)&&r.date<=lifeDateToday())||new Set(p.records.map(r=>r.date)).size!==p.records.length)return null;
+  return p;
+ }catch(e){return null}
+}
+function healthSleepDuration(r){const n=r.deep+r.light+r.rem;return Math.floor(n/60)+"h "+n%60+"m"}
+function healthSleepDetail(r){return "Deep "+r.deep+" min · Light "+r.light+" min · REM "+r.rem+" min · Awake "+r.awake+" min"}
+function renderSleepTracker(diary=healthDiaryLoad()){
+ const host=document.getElementById("watchSleepHistory");if(!host)return;
+ const saved=diary.sleep.find(r=>r.date===healthDiaryDay),preview=healthSleepPreview();
+ const pending=preview?[...preview.records].reverse():[];
+ host.innerHTML='<div class="panel health-watch-card"><div class="section-heading"><h2>Sleep</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div><strong>'+(saved?healthSleepDuration(saved):"No saved sleep")+'</strong><p class="small">'+(saved?healthSleepDetail(saved):"No sleep saved for this date. Missing data is not zero sleep.")+'</p>'+
+  (saved?'<button type="button" class="secondary full" onclick="removeHealthSleepDay()">Remove this night</button>':'')+
+  (pending.length?'<p class="small">Review each night separately against Aolon. Incomplete nights are excluded.</p>'+pending.map(r=>'<div class="watch-function-row"><div><strong>'+lifeEscape(r.date)+' · '+healthSleepDuration(r)+'</strong><p class="small">'+healthSleepDetail(r)+'</p></div></div><button type="button" class="primary full" data-sleep-date="'+r.date+'" onclick="reviewHealthSleep(this.dataset.sleepDate)">Compare &amp; save '+r.date+'</button>').join(""):'')+
+  '<p class="small">Watch-reported sleep stages are estimates, not medical measurements.</p></div>';
+}
+async function reviewHealthSleep(date){
+ const p=healthSleepPreview(),r=p?.records.find(v=>v.date===date);if(!r)return lifeToast("No reviewable sleep night.");
+ if(!await lifeConfirm("Compare "+date+" with Aolon: "+healthSleepDuration(r)+" asleep (excluding awake). "+healthSleepDetail(r)+". Confirm ONLY if all displayed totals match. Save this night locally? Newer records replace only the same date.","Compare & save sleep?"))return;
+ const current=healthSleepPreview(),checked=current?.records.find(v=>v.date===date);
+ if(!current||current.token!==p.token||!checked||JSON.stringify(checked)!==JSON.stringify(r))return lifeToast("Preview changed. Compare again.");
+ const diary=healthDiaryLoad(),merged=healthSleepMerge(diary.sleep,[r]);
+ if(merged.length>3650)return lifeToast("Sleep storage limit reached. Back up and remove older nights.");
+ diary.sleep=merged;
+ if(healthDiarySave(diary)){
+  try{window.LifeExpAndroid?.clearSleepDay?.(p.token,date)}catch(e){}
+  healthDiaryDay=date;renderHealthDiary();setHealthTab("watch");lifeToast("Watch sleep saved locally.");
+ }
+}
+async function removeHealthSleepDay(){
+ const date=healthDiaryDay;
+ if(!await lifeConfirm("Remove the saved sleep night for "+date+"? All other health records stay unchanged.","Remove sleep?"))return;
+ const diary=healthDiaryLoad();diary.sleep=diary.sleep.filter(r=>r.date!==date);
+ if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Sleep removed.")}
 }
 function watchCardModel(nativeStatus,available){
  if(!available)return {status:"APK only",name:"Wearable connection",check:"Not available in browser",hint:"Install the Android APK to check your watch. No health data is synced.",time:"",tone:"neutral"};
