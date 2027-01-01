@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK
+on:
+  push:
+    branches: [apk-release-build225]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble and verify signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '01e9efc2cf87b85949b5992f541b4ddf87a416d8cf5dc6da6589e45b39f30a4a  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '0e9a5005b5d17b876364ae45aeac5aed3833a94a503378189a4ec303866aa56d  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-225 LIFE-EXP.apk -R "$GH_REPO" --target f0c378b3422d4bfecc5f7ede57374be146cf1a8a --title 'LIFE EXP alpha build 225' --notes 'Five saved-watch history improvements: hourly steps, sleep stage totals and 7-night view, heart and oxygen time-stamped plots, seven-day workout sessions, and private selected-day CSV. 100 web tests and 14 host Android tests/harnesses passed. Same Android signing key as build 224; export a backup before updating. Physical watch validation is pending. Watch data is not a medical measurement.' --latest
