@@ -95,3 +95,11 @@ test("portable backup preserves reviewed sleep and rejects duplicate or impossib
  context.payload.data.health.sleep=[{...row,light:1440}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
  context.payload.data.health.sleep=[{...row,deep:0,light:0,rem:0}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
 });
+
+test("portable backup validates reviewed watch workouts, including unknown duration and duplicate rejection",()=>{
+ context.payload=sample();const row={source:"ute-watch",start:"2027-01-01T08:00:00",mode:3,spanSeconds:null,durationSeconds:null,steps:0,kcal:150,distanceMeters:0,jumps:100,avgHr:90,minHr:70,maxHr:110,observedAt:100};
+ context.payload.data.health.watchSports=[row];
+ assert.equal(JSON.parse(vm.runInContext("lifeValidateSaveData(payload)",context).local.health).watchSports[0].durationSeconds,null);
+ context.payload.data.health.watchSports.push({...row,observedAt:200});assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+ context.payload.data.health.watchSports=[{...row,durationSeconds:100}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+});

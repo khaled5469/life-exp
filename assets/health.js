@@ -8,8 +8,8 @@ function lifeValidDate(value){
 function healthDiaryLoad(){
  try{
   const raw=JSON.parse(storageGet(HEALTH_DIARY_KEY)||"{}"),data=raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{},entries=Array.isArray(data.entries)?data.entries:[];
-  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[],steps:healthStepMerge([],Array.isArray(data.steps)?data.steps:[]),vitals:healthVitalMerge([],Array.isArray(data.vitals)?data.vitals:[]),sleep:healthSleepMerge([],Array.isArray(data.sleep)?data.sleep:[])};
- }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[],steps:[],vitals:[],sleep:[]}}
+  return {...data,target:Number.isFinite(data.target)&&data.target>0?data.target:null,entries:entries.filter(e=>e&&typeof e.id==="string"&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0),plans:Array.isArray(data.plans)?data.plans.filter(healthPlanValid):[],workouts:Array.isArray(data.workouts)?data.workouts.filter(healthWorkoutValid):[],water:Array.isArray(data.water)?data.water.filter(healthWaterValid):[],waterTarget:healthWaterTargetValid(data.waterTarget)?data.waterTarget:null,weights:Array.isArray(data.weights)?data.weights.filter(healthWeightValid):[],steps:healthStepMerge([],Array.isArray(data.steps)?data.steps:[]),vitals:healthVitalMerge([],Array.isArray(data.vitals)?data.vitals:[]),sleep:healthSleepMerge([],Array.isArray(data.sleep)?data.sleep:[]),watchSports:healthSportsMerge([],Array.isArray(data.watchSports)?data.watchSports:[])};
+ }catch(e){return {target:null,entries:[],plans:[],workouts:[],water:[],waterTarget:null,weights:[],steps:[],vitals:[],sleep:[],watchSports:[]}}
 }
 function healthDiarySave(data){
  if(!storageSet(HEALTH_DIARY_KEY,JSON.stringify(data))){lifeToast("Could not save your diary. Check device storage.");return false}
@@ -37,7 +37,7 @@ function renderHealthDiary(){
  renderHealthPlanning(diary);
  renderWatchCard();
  renderStepTracker(diary);
- renderVitalTracker(diary);renderSleepTracker(diary);
+ renderVitalTracker(diary);renderSleepTracker(diary);renderSportsTracker(diary);
 }
 function openHealthMealForm(id=null,planId=null){
  const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;
@@ -95,7 +95,7 @@ function setHealthTab(tab){
  if(!["overview","nutrition","workouts","progress","watch"].includes(tab))return;
  healthTab=tab;
  if(tab==="overview")renderWatchCard();
- if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();}
+ if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();renderSportsTracker();}
  document.querySelectorAll("[data-health-tab]").forEach(b=>{const active=b.dataset.healthTab===tab;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
 }
@@ -273,7 +273,7 @@ function renderStepTracker(diary=healthDiaryLoad()){
 }
 function refreshWearableReturn(){
  if(storageGet(KEY_LOGIN)!=="true")return;
- renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();
+ renderWatchCard();renderStepTracker();renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();renderSportsTracker();
  if(healthStepPreview()&&activeScreenId==="healthScreen")setHealthTab("overview");
 }
 async function reviewHealthSteps(){
@@ -388,6 +388,72 @@ async function removeHealthSleepDay(){
  if(!await lifeConfirm("Remove the saved sleep night for "+date+"? All other health records stay unchanged.","Remove sleep?"))return;
  const diary=healthDiaryLoad();diary.sleep=diary.sleep.filter(r=>r.date!==date);
  if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Sleep removed.")}
+}
+/* Watch workout history stays separate from manual workout/energy totals. */
+const WATCH_SPORT_NAMES=["","Running","Cycling","Jump rope","Swimming","Badminton","Table tennis","Tennis","Climbing","Walking","Basketball","Football","Baseball","Volleyball","Cricket","Rugby","Hockey","Dance","Spinning","Yoga","Sit-ups"];
+function healthSportsName(mode){return WATCH_SPORT_NAMES[mode]||"Watch activity "+mode}
+function healthSportsKey(r){return r.start+"|"+r.mode}
+function healthSportsValid(r){
+ const bounded=(v,lo,hi)=>v===null||Number.isInteger(v)&&v>=lo&&v<=hi;
+ return !!r&&r.source==="ute-watch"&&typeof r.start==="string"&&/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(r.start)&&lifeValidDate(r.start.slice(0,10))&&Number.isInteger(r.mode)&&r.mode>=1&&r.mode<=254&&
+  bounded(r.spanSeconds,1,86400)&&bounded(r.durationSeconds,1,86400)&&(r.durationSeconds===null||r.spanSeconds!==null&&r.durationSeconds<=r.spanSeconds)&&
+  bounded(r.steps,0,16777214)&&bounded(r.kcal,0,65534)&&bounded(r.distanceMeters,0,254990)&&bounded(r.jumps,0,65534)&&(r.mode===3||r.jumps===null)&&
+  bounded(r.avgHr,41,199)&&bounded(r.minHr,41,199)&&bounded(r.maxHr,41,199)&&((r.avgHr===null&&r.minHr===null&&r.maxHr===null)||(r.avgHr!==null&&r.minHr!==null&&r.maxHr!==null&&r.minHr<=r.avgHr&&r.avgHr<=r.maxHr))&&
+  [r.spanSeconds,r.steps,r.kcal,r.distanceMeters,r.jumps,r.avgHr].some(v=>v!==null)&&Number.isSafeInteger(r.observedAt)&&r.observedAt>0&&r.observedAt<=8640000000000000;
+}
+function healthSportsMerge(existing,incoming){
+ const bySession=new Map();
+ for(const r of [...existing,...incoming]){
+  if(!healthSportsValid(r))continue;
+  const key=healthSportsKey(r),old=bySession.get(key);
+  if(!old||r.observedAt>=old.observedAt)bySession.set(key,{source:"ute-watch",start:r.start,mode:r.mode,spanSeconds:r.spanSeconds,durationSeconds:r.durationSeconds,steps:r.steps,kcal:r.kcal,distanceMeters:r.distanceMeters,jumps:r.jumps,avgHr:r.avgHr,minHr:r.minHr,maxHr:r.maxHr,observedAt:r.observedAt});
+ }
+ return [...bySession.values()].sort((a,b)=>healthSportsKey(a).localeCompare(healthSportsKey(b)));
+}
+function healthSportsPreview(){
+ if(storageGet(KEY_LOGIN)!=="true")return null;
+ try{
+  const raw=window.LifeExpAndroid?.getSportsPreview?.();if(!raw)return null;
+  const p=JSON.parse(raw);
+  if(typeof p.token!=="string"||!/^[-a-f0-9]{36}$/i.test(p.token)||!Array.isArray(p.records)||!p.records.length||p.records.length>200||!p.records.every(r=>healthSportsValid(r)&&r.start.slice(0,10)<=lifeDateToday())||new Set(p.records.map(healthSportsKey)).size!==p.records.length)return null;
+  return p;
+ }catch(e){return null}
+}
+function healthSportsDetail(r){
+ const time=n=>Math.floor(n/60)+" min "+n%60+" sec";
+ const fmt=(n,unit)=>n===null?"Unavailable":n.toLocaleString("en-MY")+" "+unit;
+ let detail=r.durationSeconds!==null?"Recorded duration "+time(r.durationSeconds):r.spanSeconds!==null?"Clock span "+time(r.spanSeconds):"Duration unavailable";
+ detail+=" · Steps "+fmt(r.steps,"steps")+" · Energy "+fmt(r.kcal,"kcal")+" · Distance "+(r.distanceMeters===null?"Unavailable":(r.distanceMeters/1000).toFixed(2)+" km");
+ if(r.mode===3)detail+=" · Jumps "+fmt(r.jumps,"jumps");
+ detail+=" · Heart rate "+(r.avgHr===null?"Unavailable":r.avgHr+" bpm avg ("+r.minHr+"–"+r.maxHr+")");
+ return detail;
+}
+function renderSportsTracker(diary=healthDiaryLoad()){
+ const host=document.getElementById("watchSportsHistory");if(!host)return;
+ const saved=diary.watchSports.filter(r=>r.start.slice(0,10)===healthDiaryDay),preview=healthSportsPreview(),pending=preview?[...preview.records].reverse():[];
+ const row=(r,action)=>'<div class="watch-function-row"><div><strong>'+lifeEscape(healthSportsName(r.mode))+' · '+lifeEscape(r.start.replace("T"," "))+'</strong><p class="small">'+lifeEscape(healthSportsDetail(r))+'</p></div></div><button type="button" class="'+(action==="review"?"primary":"secondary")+' full" data-sports-key="'+lifeEscape(healthSportsKey(r))+'" onclick="'+(action==="review"?"reviewHealthSports":"removeHealthSports")+'(this.dataset.sportsKey)">'+(action==="review"?"Compare &amp; save":"Remove session")+'</button>';
+ host.innerHTML='<div class="panel health-watch-card"><div class="section-heading"><h2>Watch workouts</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div>'+
+  (saved.length?saved.map(r=>row(r,"remove")).join(""):'<p class="small">No watch workouts saved for this date.</p>')+
+  (pending.length?'<p class="small">Review each session against Aolon. Missing duration remains unavailable.</p>'+pending.map(r=>row(r,"review")).join(""):'')+
+  '<p class="small">Watch estimates are stored separately to avoid counting the same workout or calories twice.</p></div>';
+}
+async function reviewHealthSports(key){
+ const p=healthSportsPreview(),r=p?.records.find(v=>healthSportsKey(v)===key);if(!r)return lifeToast("No reviewable watch session.");
+ if(!await lifeConfirm("Compare "+healthSportsName(r.mode)+" on "+r.start.replace("T"," ")+" against Aolon: "+healthSportsDetail(r)+". Confirm only if available values match. Missing values stay unavailable. Save this session locally, separate from manual workouts? A newer review replaces only the same session.","Compare & save watch workout?"))return;
+ const current=healthSportsPreview(),checked=current?.records.find(v=>healthSportsKey(v)===key);
+ if(!current||current.token!==p.token||!checked||JSON.stringify(checked)!==JSON.stringify(r))return lifeToast("Preview changed. Compare again.");
+ const diary=healthDiaryLoad(),merged=healthSportsMerge(diary.watchSports,[r]);
+ if(merged.length>5000)return lifeToast("Watch workout storage limit reached. Back up and remove older sessions.");
+ diary.watchSports=merged;
+ if(healthDiarySave(diary)){
+  try{window.LifeExpAndroid?.clearSportsSession?.(p.token,key)}catch(e){}
+  healthDiaryDay=r.start.slice(0,10);renderHealthDiary();setHealthTab("watch");lifeToast("Watch workout saved locally.");
+ }
+}
+async function removeHealthSports(key){
+ if(!await lifeConfirm("Remove this saved watch session? Manual workouts and other records stay unchanged.","Remove watch workout?"))return;
+ const diary=healthDiaryLoad();diary.watchSports=diary.watchSports.filter(r=>healthSportsKey(r)!==key);
+ if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Watch workout removed.")}
 }
 function watchCardModel(nativeStatus,available){
  if(!available)return {status:"APK only",name:"Wearable connection",check:"Not available in browser",hint:"Install the Android APK to check your watch. No health data is synced.",time:"",tone:"neutral"};

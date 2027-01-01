@@ -7,7 +7,7 @@ import java.util.TreeMap;
 /** A bounded, read-only-request compatibility probe. Only verified vendor query routes. */
 final class UteReadProbe {
     static final class Plan {
-        final String id,label;final byte[] request;final boolean bulk;final int[] prefixes;int interval=10;
+        final String id,label;final byte[] request;final boolean bulk;final int[] prefixes;int interval=10;boolean sportsEpochDuration;
         Plan(String id,String label,boolean bulk,byte[] request,int... prefixes){this.id=id;this.label=label;this.bulk=bulk;this.request=request;this.prefixes=prefixes;}
         boolean passive(){return "live".equals(id)&&request.length==0;}
         boolean dualNotify(){return passive()||("sleep".equals(id)&&request.length>=2&&(request[0]&255)==0x31)||"stress".equals(id);}
@@ -17,7 +17,7 @@ final class UteReadProbe {
     private static int list(byte[] value,int offset){return ((value[offset]&255)<<16)|((value[offset+1]&255)<<8)|(value[offset+2]&255);}
     static Plan plan(String id,byte[] first,byte[] second){
         if(first==null||second==null||first.length!=20||second.length!=20)return null;
-        int f2=list(first,14),f4=list(first,8),f8=list(second,17),f9=list(second,14);
+        int f2=list(first,14),f4=list(first,8),f5=list(first,5),f8=list(second,17),f9=list(second,14);
         boolean bulk=(f9&0x1000)!=0;int interval=(f8&0x200)!=0?5:10;
         switch(id){
             case "live":return new Plan(id,"Live watch notification test",false,new byte[0],0xE5,0xE6,0xF7,0x34,0xC7,0xC8,0x44,0x3B,0x24,0xB1,0xB2,0xFD,0x31,0x32);
@@ -33,7 +33,11 @@ final class UteReadProbe {
             case "temperature":return new Plan(id,"Temperature history",false,bytes(0x24,0xFA),0x24);
             // A distinct extended sport protocol also exists. Do not send a legacy
             // request when the actual hardware advertises that route.
-            case "sports":return (f9&0x200)==0?new Plan(id,"Sports history",false,bytes(0xFD,0xFA),0xFD):null;
+            case "sports":{
+                if((f9&0x200)!=0)return null;
+                Plan p=new Plan(id,"Sports history",false,bytes(0xFD,0xFA),0xFD);
+                p.sportsEpochDuration=(f5&0x40000)!=0;return p;
+            }
             default:return null;
         }
     }
@@ -56,7 +60,7 @@ final class UteReadProbe {
         boolean oxygen="oxygen".equals(plan.id)&&!plan.bulk&&(plan.request[1]&255)==0xFA;
         vital=heart||oxygen?new VitalHistoryPreview(plan.id,plan.interval,java.time.LocalDateTime.now()):null;
         sleep="sleep".equals(plan.id)&&(plan.request[0]&255)==0x31?new SleepHistoryPreview(java.time.LocalDate.now()):null;
-        sports="sports".equals(plan.id)&&(plan.request[0]&255)==0xFD?new SportsHistoryPreview(java.time.LocalDateTime.now()):null;
+        sports="sports".equals(plan.id)&&(plan.request[0]&255)==0xFD?new SportsHistoryPreview(java.time.LocalDateTime.now(),plan.sportsEpochDuration):null;
     }
     private String liveDiagnostics(){
         StringBuilder s=new StringBuilder("Passive observation only; no measurement command sent.")

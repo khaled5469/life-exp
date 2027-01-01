@@ -106,6 +106,7 @@ function lifeValidateSaveData(payload){
   if(d.health.waterTarget!=null&&!healthWaterTargetValid(d.health.waterTarget))fail();
   if(d.health.vitals!==undefined&&(!Array.isArray(d.health.vitals)||d.health.vitals.length>20000||!d.health.vitals.every(healthVitalValid)||new Set(d.health.vitals.map(healthVitalKey)).size!==d.health.vitals.length))fail();
   if(d.health.sleep!==undefined&&(!Array.isArray(d.health.sleep)||d.health.sleep.length>3650||!d.health.sleep.every(healthSleepValid)||new Set(d.health.sleep.map(r=>r.date)).size!==d.health.sleep.length))fail();
+  if(d.health.watchSports!==undefined&&(!Array.isArray(d.health.watchSports)||d.health.watchSports.length>5000||!d.health.watchSports.every(healthSportsValid)||new Set(d.health.watchSports.map(healthSportsKey)).size!==d.health.watchSports.length))fail();
   if(d.health.steps!==undefined&&(!Array.isArray(d.health.steps)||!d.health.steps.every(healthStepValid)||new Set(d.health.steps.map(healthStepKey)).size!==d.health.steps.length))fail();
   if(d.health.weights!==undefined&&(!Array.isArray(d.health.weights)||!d.health.weights.every(healthWeightValid)||!unique(d.health.weights)||new Set(d.health.weights.map(w=>w.date)).size!==d.health.weights.length))fail();
   if(!obj(d.health)||!Array.isArray(d.health.entries)||!(d.health.target==null||(Number.isFinite(d.health.target)&&d.health.target>0))||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal)))||!unique(d.health.entries))fail();
