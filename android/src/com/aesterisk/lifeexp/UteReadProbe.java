@@ -9,6 +9,7 @@ final class UteReadProbe {
     static final class Plan {
         final String id,label;final byte[] request;final boolean bulk;final int[] prefixes;int interval=10;
         Plan(String id,String label,boolean bulk,byte[] request,int... prefixes){this.id=id;this.label=label;this.bulk=bulk;this.request=request;this.prefixes=prefixes;}
+        boolean dualNotify(){return "sleep".equals(id)&&request.length>=2&&(request[0]&255)==0x31;}
         boolean accepts(int prefix){for(int p:prefixes)if(p==prefix)return true;return false;}
     }
     private static byte[] bytes(int... v){byte[] a=new byte[v.length];for(int i=0;i<v.length;i++)a[i]=(byte)v[i];return a;}
@@ -36,7 +37,7 @@ final class UteReadProbe {
     }
     static boolean known(String id){return plan(id,new byte[20],new byte[20])!=null;}
     static String label(String id){Plan p=plan(id,new byte[20],new byte[20]);return p==null?"Unknown function":p.label;}
-    final Plan plan;int matches,ignored;String reading="";
+    final Plan plan;int matches,ignored,controlPackets,bulkPackets;String reading="";
     final Map<String,Integer> shapes=new TreeMap<>();
     final VitalHistoryPreview vital;
     final SleepHistoryPreview sleep;
@@ -57,9 +58,10 @@ final class UteReadProbe {
         if(sports!=null&&sports.size()>0)return sports.brief();
         return matches>0?matches+" matching packets · unverified values":"No verified response";
     }
-    boolean accept(byte[] data){
+    boolean accept(byte[] data){return accept(data,plan.bulk);}
+    boolean accept(byte[] data,boolean fromBulk){
         if(data==null||data.length==0||!plan.accepts(data[0]&255)){ignored++;return false;}
-        matches++;
+        matches++;if(fromBulk)bulkPackets++;else controlPackets++;
         String shape=String.format(Locale.ROOT,"%02X / %d bytes",data[0]&255,data.length);
         if(shapes.size()<40||shapes.containsKey(shape))shapes.put(shape,shapes.getOrDefault(shape,0)+1);
         // Command/subcommand only, never raw sensor payload.
@@ -81,21 +83,21 @@ final class UteReadProbe {
     /** Shareable counters only. Do not derive this by redacting the private report. */
     String diagnostics(){
         StringBuilder s=new StringBuilder("Function: ").append(plan.label)
-            .append("\nChannel: ").append(plan.bulk?"UTE bulk":"UTE control")
+            .append("\nChannel: ").append(plan.dualNotify()?"UTE control + bulk notifications":plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching packets: ").append(matches).append("\nOther packets ignored: ").append(ignored)
             .append("\nDevice reading received: ").append(reading.isEmpty()?"no":"yes");
         if(vital!=null)s.append("\n").append(vital.diagnostics());
-        if(sleep!=null)s.append("\n").append(sleep.diagnostics());
+        if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n").append(sleep.diagnostics());
         if(sports!=null)s.append("\n").append(sports.diagnostics());
         return s.toString();
     }
     String report(){
-        StringBuilder s=new StringBuilder("LIFE EXP watch function test\nFunction: ").append(plan.label).append("\nChannel: ").append(plan.bulk?"UTE bulk":"UTE control")
+        StringBuilder s=new StringBuilder("LIFE EXP watch function test\nFunction: ").append(plan.label).append("\nChannel: ").append(plan.dualNotify()?"UTE control + bulk notifications":plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching response packets: ").append(matches).append("\nOther packets ignored: ").append(ignored);
         if(!reading.isEmpty())s.append("\nProvisional reading: ").append(reading);
         for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
         if(vital!=null)s.append("\n\n").append(vital.report());
-        if(sleep!=null)s.append("\n\n").append(sleep.report());
+        if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n\n").append(sleep.report());
         if(sports!=null)s.append("\n\n").append(sports.report());
         return s.append("\nPacket counts do not verify health values or completeness. No health data saved or uploaded.").toString();
     }

@@ -140,7 +140,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private int functionPhase;
     private byte[] firstFeatures;
     private UteReadProbe functionProbe;
-    private BluetoothGattCharacteristic functionWrite,functionNotify;
+    private BluetoothGattCharacteristic functionWrite,functionNotify,functionExtraNotify,functionPendingNotify;
     private static final UUID UTE_BULK_NOTIFY=UUID.fromString("000034f2-0000-1000-8000-00805f9b34fb");
     private LegacyStepProbe stepProbe;
     private String discoveryReport="";
@@ -407,8 +407,10 @@ public final class WearableDiagnosticsActivity extends Activity {
         }
         @Override public void onDescriptorWrite(final BluetoothGatt gatt,final BluetoothGattDescriptor descriptor,final int result){
             handler.post(new Runnable(){@Override public void run(){
-                if(functionMode&&foreground&&gatt==activeGatt&&functionPhase==3&&CCCD.equals(descriptor.getUuid())&&functionNotify!=null&&functionNotify.getUuid().equals(descriptor.getCharacteristic().getUuid())){
-                    if(result!=BluetoothGatt.GATT_SUCCESS)finishFunction("Notification subscription failed ("+result+").");else sendFunctionRequest(gatt);
+                if(functionMode&&foreground&&gatt==activeGatt&&functionPhase==3&&CCCD.equals(descriptor.getUuid())&&functionPendingNotify!=null&&functionPendingNotify.getUuid().equals(descriptor.getCharacteristic().getUuid())){
+                    if(result!=BluetoothGatt.GATT_SUCCESS)finishFunction("Notification subscription failed ("+result+"). No query sent.");
+                    else if(functionExtraNotify!=null&&functionPendingNotify==functionNotify)subscribeFunctionNotify(gatt,functionExtraNotify);
+                    else sendFunctionRequest(gatt);
                     return;
                 }
                 if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=1||!CCCD.equals(descriptor.getUuid())||!UTE_NOTIFY.equals(descriptor.getCharacteristic().getUuid()))return;
@@ -489,8 +491,9 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private final Runnable stepQuietTimeout=new Runnable(){@Override public void run(){if(stepMode&&stepProbe!=null)finishStepProbe("Received short B2 response; completeness not verified.");}};
     private void handleStepFrame(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,byte[] value){
-        if(functionMode&&foreground&&gatt==activeGatt&&functionPhase==4&&functionProbe!=null&&functionNotify!=null&&functionNotify.getUuid().equals(characteristic.getUuid())){
-            boolean done=functionProbe.accept(value);
+        if(functionMode&&foreground&&gatt==activeGatt&&functionPhase==4&&functionProbe!=null&&functionNotify!=null&&
+           (functionNotify.getUuid().equals(characteristic.getUuid())||(functionExtraNotify!=null&&functionExtraNotify.getUuid().equals(characteristic.getUuid())))){
+            boolean done=functionProbe.accept(value,UTE_BULK_NOTIFY.equals(characteristic.getUuid()));
             status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · "+UteReadProbe.label(requestedFunction)+" · ":"")+"Received "+functionProbe.matches+" matching packets. Waiting…");
             if(done)finishFunction(functionProbe.vital==null&&functionProbe.sleep==null&&functionProbe.sports==null?"Device reading received.":"History end marker received. Review provisional values.");return;
         }
@@ -528,16 +531,31 @@ public final class WearableDiagnosticsActivity extends Activity {
             BluetoothGattService svc=gatt.getService(plan.bulk?UTE_BULK_SERVICE:UTE_SERVICE);
             functionWrite=svc==null?null:svc.getCharacteristic(plan.bulk?UTE_BULK_FEATURES:UTE_WRITE);
             functionNotify=svc==null?null:svc.getCharacteristic(plan.bulk?UTE_BULK_NOTIFY:UTE_NOTIFY);
-            BluetoothGattDescriptor cccd=functionNotify==null?null:functionNotify.getDescriptor(CCCD);
+            // Legacy 31 sleep headers arrive on control; the SDK dispatches 32 sections
+            // on the bulk notification characteristic. Subscribe to both before requesting.
+            if(plan.dualNotify()){
+                BluetoothGattService bulk=gatt.getService(UTE_BULK_SERVICE);
+                functionExtraNotify=bulk==null?null:bulk.getCharacteristic(UTE_BULK_NOTIFY);
+                if(!canSubscribeFunction(functionExtraNotify)){finishFunction("Sleep bulk notification route unavailable. No query sent.");return;}
+            }
             int required=plan.bulk?BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE:BluetoothGattCharacteristic.PROPERTY_WRITE;
-            if(functionWrite==null||(functionWrite.getProperties()&required)==0||functionNotify==null||cccd==null||(functionNotify.getProperties()&BluetoothGattCharacteristic.PROPERTY_NOTIFY)==0){finishFunction("Required notification route unavailable. No query sent.");return;}
-            functionPhase=3;
-            if(!gatt.setCharacteristicNotification(functionNotify,true)){finishFunction("Notification subscription unavailable.");return;}
+            if(functionWrite==null||(functionWrite.getProperties()&required)==0||!canSubscribeFunction(functionNotify)){finishFunction("Required notification route unavailable. No query sent.");return;}
+            functionPhase=3;subscribeFunctionNotify(gatt,functionNotify);
+        }catch(SecurityException|IllegalStateException e){finishFunction("Bluetooth permission or connection lost.");}
+    }
+    private boolean canSubscribeFunction(BluetoothGattCharacteristic ch){
+        return ch!=null&&ch.getDescriptor(CCCD)!=null&&(ch.getProperties()&BluetoothGattCharacteristic.PROPERTY_NOTIFY)!=0;
+    }
+    private void subscribeFunctionNotify(BluetoothGatt gatt,BluetoothGattCharacteristic ch){
+        if(!functionMode||gatt!=activeGatt||functionPhase!=3||!canSubscribeFunction(ch)){finishFunction("Notification route lost. No query sent.");return;}
+        try{
+            functionPendingNotify=ch;BluetoothGattDescriptor cccd=ch.getDescriptor(CCCD);
+            if(!gatt.setCharacteristicNotification(ch,true)){finishFunction("Notification subscription unavailable. No query sent.");return;}
             boolean started;
             if(Build.VERSION.SDK_INT>=33)started=gatt.writeDescriptor(cccd,BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)==BluetoothGatt.GATT_SUCCESS;
             else{cccd.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);started=gatt.writeDescriptor(cccd);}
-            if(!started)finishFunction("Could not start notification subscription.");
-        }catch(SecurityException|IllegalStateException e){finishFunction("Bluetooth permission or connection lost.");}
+            if(!started)finishFunction("Could not start notification subscription. No query sent.");
+        }catch(SecurityException|IllegalStateException e){finishFunction("Bluetooth permission or connection lost. No query sent.");}
     }
     private void sendFunctionRequest(BluetoothGatt gatt){
         if(!functionMode||gatt!=activeGatt||functionPhase!=3||functionProbe==null||functionWrite==null)return;
@@ -620,7 +638,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private void closeGatt(){
         handler.removeCallbacks(connectionTimeout);handler.removeCallbacks(stepQuietTimeout);
-        BluetoothGatt old=activeGatt;activeGatt=null;recordLink("disconnected");stepMode=false;stepPhase=0;stepProbe=null;functionMode=false;functionPhase=0;functionProbe=null;firstFeatures=null;functionWrite=null;functionNotify=null;
+        BluetoothGatt old=activeGatt;activeGatt=null;recordLink("disconnected");stepMode=false;stepPhase=0;stepProbe=null;functionMode=false;functionPhase=0;functionProbe=null;firstFeatures=null;functionWrite=null;functionNotify=null;functionExtraNotify=null;functionPendingNotify=null;
         if(old!=null){try{old.disconnect();}catch(SecurityException ignored){}try{old.close();}catch(SecurityException ignored){}}
     }
     private void cancelCheck(String text){stopScan();if(batchActive){stopBatch(text);resumePersistentLink();return;}if(activeGatt!=null)recordOutcome(selectedName,"cancelled");closeGatt();if(status!=null)status.setText(text);if(scanButton!=null)scanButton.setEnabled(true);if(stopButton!=null)stopButton.setEnabled(false);if(stepButton!=null)stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);resumePersistentLink();}

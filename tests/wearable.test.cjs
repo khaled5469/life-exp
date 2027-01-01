@@ -90,3 +90,12 @@ test("vitals are offered for local review only after protocol checks; logout cle
  assert.match(health,/if\(healthDiarySave\(diary\)\)[\s\S]*clearVitalPreview/);
  assert.match(page,/id="watchVitalHistory"/);
 });
+
+test("legacy sleep subscribes both verified notification channels before sending its sole read request",()=>{
+ const probe=read("android/src/com/aesterisk/lifeexp/UteReadProbe.java");
+ assert.match(probe,/boolean dualNotify\(\)\{return "sleep"\.equals\(id\)/);
+ assert.match(activity,/functionExtraNotify=bulk==null\?null:bulk\.getCharacteristic\(UTE_BULK_NOTIFY\)/);
+ assert.match(activity,/functionPendingNotify==functionNotify\)subscribeFunctionNotify\(gatt,functionExtraNotify\);\s*else sendFunctionRequest/);
+ assert.match(activity,/functionExtraNotify\.getUuid\(\)\.equals\(characteristic\.getUuid\(\)\)/);
+ assert.match(activity,/functionExtraNotify=null;functionPendingNotify=null/);
+});
