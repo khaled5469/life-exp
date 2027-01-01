@@ -40,12 +40,15 @@ final class UteReadProbe {
     static boolean known(String id){return plan(id,new byte[20],new byte[20])!=null;}
     static String label(String id){Plan p=plan(id,new byte[20],new byte[20]);return p==null?"Unknown function":p.label;}
     final Plan plan;int matches,ignored,controlPackets,bulkPackets;String reading="";
+    private final String liveMetric;private int liveValue=-1,liveValid;
     final Map<String,Integer> shapes=new TreeMap<>();
     final VitalHistoryPreview vital;
     final SleepHistoryPreview sleep;
     final SportsHistoryPreview sports;
-    UteReadProbe(Plan plan){
+    UteReadProbe(Plan plan){this(plan,"");}
+    UteReadProbe(Plan plan,String manualAction){
         this.plan=plan;
+        liveMetric=plan.passive()&&"Heart rate".equals(manualAction)?"heart":plan.passive()&&"Blood oxygen".equals(manualAction)?"oxygen":"";
         // Only the actual GT6 Pro legacy routes independently verified in the SDK.
         boolean heart="heart".equals(plan.id)&&(plan.request[0]&255)==0xF7&&(plan.request[1]&255)==0xFA;
         boolean oxygen="oxygen".equals(plan.id)&&!plan.bulk&&(plan.request[1]&255)==0xFA;
@@ -59,10 +62,27 @@ final class UteReadProbe {
            .append("\nKnown UTE packet shapes (command family, length, count only):");
         if(shapes.isEmpty())s.append(" none");
         for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
-        return s.append("\nNo sensor values collected or saved.").toString();
+        return s.append("\nVerified-layout readings received: ").append(liveValid)
+            .append("\nShared diagnostics contain counts only. No health records saved.").toString();
+    }
+    /** Exact four-byte control measurements only. Never interpret long F7/34
+     * history/summary frames as live values. Do not clamp invalid sensor bytes. */
+    private void acceptLive(byte[] data,boolean fromBulk){
+        if(fromBulk||data.length!=4||(data[2]&255)!=0)return;
+        int family=data[0]&255,subtype=data[1]&255,value=data[3]&255;
+        boolean hr="heart".equals(liveMetric)&&family==0xE5&&subtype==0&&value>=25&&value<=240;
+        boolean ox="oxygen".equals(liveMetric)&&family==0x34&&(subtype==0||subtype==0x11)&&value>=70&&value<=100;
+        if(hr||ox){liveValue=value;liveValid++;}
+    }
+    String livePreview(){
+        if(liveValue<0)return "No verified-layout reading yet";
+        return "Latest received (provisional): "+liveValue+("heart".equals(liveMetric)?" bpm":"%");
+    }
+    private String livePrivateReport(){
+        return livePreview()+"\nCompare with the same measurement on your watch. Not for medical use. No measurement command sent or health records saved.";
     }
     String summaryReading(){
-        if(plan.passive())return matches+" recognized notifications · no health values";
+        if(plan.passive())return matches+" notifications · "+liveValid+" decoded readings";
         if(!reading.isEmpty())return reading;
         if(vital!=null&&vital.size()>0)return vital.brief();
         if(sleep!=null&&sleep.dayCount()>0)return sleep.brief();
@@ -75,6 +95,7 @@ final class UteReadProbe {
         matches++;if(fromBulk)bulkPackets++;else controlPackets++;
         String shape=String.format(Locale.ROOT,"%02X / %d bytes",data[0]&255,data.length);
         if(shapes.size()<40||shapes.containsKey(shape))shapes.put(shape,shapes.getOrDefault(shape,0)+1);
+        if(plan.passive()){acceptLive(data,fromBulk);return false;}
         // Command/subcommand only, never raw sensor payload.
         if("sports".equals(plan.id)&&data.length>=2){
             String subtype=String.format(Locale.ROOT,"FD subtype %02X / %d bytes",data[1]&255,data.length);
@@ -96,7 +117,7 @@ final class UteReadProbe {
         StringBuilder s=new StringBuilder("Function: ").append(plan.label)
             .append("\nChannel: ").append(plan.dualNotify()?"UTE control + bulk notifications":plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching packets: ").append(matches).append("\nOther packets ignored: ").append(ignored)
-            .append("\nDevice reading received: ").append(reading.isEmpty()?"no":"yes");
+            .append("\nDevice reading received: ").append(reading.isEmpty()&&liveValid==0?"no":"yes");
         if(plan.passive())s.append("\n").append(liveDiagnostics());
         if(vital!=null)s.append("\n").append(vital.diagnostics());
         if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n").append(sleep.diagnostics());
@@ -107,7 +128,7 @@ final class UteReadProbe {
         StringBuilder s=new StringBuilder("LIFE EXP watch function test\nFunction: ").append(plan.label).append("\nChannel: ").append(plan.dualNotify()?"UTE control + bulk notifications":plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching response packets: ").append(matches).append("\nOther packets ignored: ").append(ignored);
         if(!reading.isEmpty())s.append("\nProvisional reading: ").append(reading);
-        if(plan.passive())s.append("\n").append(liveDiagnostics());else for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
+        if(plan.passive())s.append("\n").append(liveDiagnostics()).append("\n\n").append(livePrivateReport());else for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
         if(vital!=null)s.append("\n\n").append(vital.report());
         if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n\n").append(sleep.report());
         if(sports!=null)s.append("\n\n").append(sports.report());

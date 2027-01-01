@@ -26,6 +26,27 @@ public final class SafeWatchDiagnosticsTest {
    sports.accept(b(0xFD,0xFA,0,0,0,0,0,0,0,1));sports.accept(b(0xFD,0,0,4,0,10,7,235,1,1,9,0,0,7,235,1,1,9,30,0));
    sports.accept(b(0xFD,0,1,0,3,232,0,5,0,150,2,25,91,115,70,0,0,221));sports.accept(b(0xFD,0xFD,0));
    check(sports.report().contains("150 reported kcal")&&sports.report().contains("2.25 km"));check(!sports.diagnostics().contains("150")&&!sports.diagnostics().contains("2.25")&&!sports.diagnostics().contains("2027")&&!sports.diagnostics().contains("91 bpm")&&sports.diagnostics().contains("Count/closure checks: passed"));
+   UteReadProbe.Plan live=UteReadProbe.plan("live",first,second);
+   UteReadProbe liveHeart=new UteReadProbe(live,"Heart rate");
+   check(!liveHeart.accept(b(0xE5,0,0,83),false));
+   liveHeart.accept(b(0xE5,0,1,120),false); // invalid status
+   liveHeart.accept(b(0xE5,0,0,140),true); // wrong channel
+   liveHeart.accept(b(0x34,0,0,97),false); // unrelated metric
+   liveHeart.accept(b(0xE5,0,0,255),false); // sentinel
+   liveHeart.accept(b(0xF7,3,7,235,1,1,12,0,70,90,110),false); // summary
+   check(liveHeart.livePreview().contains("83 bpm")&&liveHeart.report().contains("83 bpm"));
+   check(liveHeart.diagnostics().contains("Verified-layout readings received: 1")&&!liveHeart.diagnostics().contains("83")&&!liveHeart.summaryReading().contains("83"));
+   UteReadProbe liveOxygen=new UteReadProbe(live,"Blood oxygen");
+   check(!liveOxygen.accept(b(0x34,0x11),false)); // status
+   check(!liveOxygen.accept(b(0x34,0,0,97),false));
+   liveOxygen.accept(b(0x34,0x11,0,98),false);
+   liveOxygen.accept(b(0x34,0,0,101),false); // do not clamp
+   liveOxygen.accept(b(0x34,0,1,96),false);
+   liveOxygen.accept(b(0x34,0xFA,0,90),false); // end/history not live
+   check(liveOxygen.livePreview().contains("98%")&&liveOxygen.diagnostics().contains("Verified-layout readings received: 2")&&!liveOxygen.diagnostics().contains("98"));
+   UteReadProbe pressureOnly=new UteReadProbe(live,"Blood pressure");
+   pressureOnly.accept(b(0xE5,0,0,83),false);
+   check(pressureOnly.livePreview().contains("No verified-layout reading")&&pressureOnly.diagnostics().contains("Verified-layout readings received: 0"));
    WatchBatch batch=new WatchBatch();
    check(batch.finishCurrent("battery",battery.report(),battery.diagnostics()));check(batch.finishCurrent("firmware",firmware.report(),firmware.diagnostics()));batch.stop();
    check(batch.report().contains("73%")&&batch.report().contains("FWXY"));check(!batch.diagnostics().contains("73%")&&!batch.diagnostics().contains("FWXY")&&batch.diagnostics().contains("State: Stopped; partial results"));

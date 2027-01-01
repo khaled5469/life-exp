@@ -314,7 +314,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if("live".equals(requestedFunction)){
             final String action=selectedManualAction();
             new AlertDialog.Builder(this).setTitle("Listen while you test "+action+"?")
-                .setMessage("LIFE EXP will subscribe to both watch notification channels for 75 seconds. Start the action manually on the watch after Listening appears. Only protocol packet counts are shown; no measurement command is sent, no health values saved.")
+                .setMessage("LIFE EXP will subscribe to both watch notification channels for 75 seconds. Start the action manually on the watch after Listening appears. Protocol counts and supported provisional live heart/oxygen values are displayed privately; shareable diagnostics omit readings. No measurement command is sent or health records saved.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Start listening",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){manualAction=action;connect(c,false,false,true);}}).show();return;
         }
         if(!requestedFunction.isEmpty()){
@@ -510,11 +510,18 @@ public final class WearableDiagnosticsActivity extends Activity {
         }catch(SecurityException|IllegalStateException e){failed("Bluetooth permission or connection lost.");}
     }
     private final Runnable stepQuietTimeout=new Runnable(){@Override public void run(){if(stepMode&&stepProbe!=null)finishStepProbe("Received short B2 response; completeness not verified.");}};
+    private long lastLiveUiUpdate;
     private void handleStepFrame(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,byte[] value){
         if(functionMode&&foreground&&gatt==activeGatt&&functionPhase==4&&functionProbe!=null&&functionNotify!=null&&
            (functionNotify.getUuid().equals(characteristic.getUuid())||(functionExtraNotify!=null&&functionExtraNotify.getUuid().equals(characteristic.getUuid())))){
             boolean done=functionProbe.accept(value,UTE_BULK_NOTIFY.equals(characteristic.getUuid()));
-            status.setText(functionProbe.plan.passive()?"Listening · "+manualAction+" · "+functionProbe.matches+" recognized notifications. Stop when finished.":(batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · "+UteReadProbe.label(requestedFunction)+" · ":"")+"Received "+functionProbe.matches+" matching packets. Waiting…");
+            if(functionProbe.plan.passive()){
+                long now=android.os.SystemClock.elapsedRealtime();
+                if(now-lastLiveUiUpdate>=700L){
+                    lastLiveUiUpdate=now;
+                    status.setText("Listening · "+manualAction+" · "+functionProbe.matches+" notifications. Stop when finished.\n"+functionProbe.livePreview());
+                }
+            }else status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · "+UteReadProbe.label(requestedFunction)+" · ":"")+"Received "+functionProbe.matches+" matching packets. Waiting…");
             if(done)finishFunction(functionProbe.vital==null&&functionProbe.sleep==null&&functionProbe.sports==null?"Device reading received.":"History end marker received. Review provisional values.");return;
         }
         if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=2||stepProbe==null||!UTE_NOTIFY.equals(characteristic.getUuid()))return;
@@ -547,7 +554,7 @@ public final class WearableDiagnosticsActivity extends Activity {
             if(functionPhase!=2||!UTE_BULK_FEATURES.equals(ch.getUuid()))return;
             UteReadProbe.Plan plan=UteReadProbe.plan(requestedFunction,firstFeatures,value);
             if(plan==null){finishFunction("This firmware needs a different unimplemented query route. No query sent.");return;}
-            functionProbe=new UteReadProbe(plan);
+            functionProbe=new UteReadProbe(plan,manualAction);lastLiveUiUpdate=0;
             BluetoothGattService svc=gatt.getService(plan.bulk?UTE_BULK_SERVICE:UTE_SERVICE);
             functionWrite=svc==null?null:svc.getCharacteristic(plan.bulk?UTE_BULK_FEATURES:UTE_WRITE);
             functionNotify=svc==null?null:svc.getCharacteristic(plan.bulk?UTE_BULK_NOTIFY:UTE_NOTIFY);
