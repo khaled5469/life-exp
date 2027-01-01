@@ -1,0 +1,50 @@
+const {test}=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+const src=["health","wearable","watch-transfer"].map(n=>fs.readFileSync(path.join(__dirname,"../assets",n+".js"),"utf8")).join("\n");
+const day="2027-01-02";
+function fixture(){
+ const base={source:"ute-watch",date:day,observedAt:123456};
+ const diary={steps:[{...base,hour:7,steps:5150}],vitals:[{...base,metric:"heart",time:"09:00",value:87},{...base,metric:"oxygen",time:"09:00",value:97}],sleep:"damaged"};
+ let login=true,available=true,link={active:true,state:"connected",name:"PRIVATE device",address:"PRIVATE MAC"},auto={enabled:true,state:"waiting",lastCompleted:1000,outcomes:{steps:"validated",heart:"validated",oxygen:"PRIVATE raw response",sleep:"incomplete"},pending:{steps:1,heart:0,oxygen:"PRIVATE"},results:{battery:"72%",firmware:"PRIVATE FIRMWARE"}},raw=JSON.stringify(diary),commands=0,writes=0;
+ const localStorage={getItem(){return raw}};
+ const bridge={getPersistentWatchStatus:()=>JSON.stringify(link),getAutoWatchStatus:()=>JSON.stringify(auto),getAutoWatchRecords:()=>{commands++;return null},openWatchLinkPicker:()=>commands++,enableConnectedWatchDetection:()=>commands++,disconnectWatch:()=>commands++};
+ const elements={},dialogs=[];
+ const ctx=vm.createContext({window:{localStorage,LifeExpAndroid:bridge},localStorage,document:{getElementById:id=>elements[id]??={textContent:"",disabled:false}},KEY_LOGIN:"login",lifeDateToday:()=>day,storageGet:k=>k==="login"?(login?"true":null):raw,storageSet:()=>writes++,lifeSaveBusy:false,lifeEscape:s=>String(s).replace(/[<>]/g,""),lifeOpenDialog:(title,body,actions)=>dialogs.push({title,body,actions}),lifeToast:()=>{},lifeConfirm:async()=>true});
+ vm.runInContext(src,ctx);
+ return {ctx,elements,dialogs,get commands(){return commands},get writes(){return writes},get raw(){return raw},run:v=>vm.runInContext(v,ctx),login:v=>login=v,pwa:()=>{available=false;delete ctx.window.LifeExpAndroid},link:v=>link=v,auto:v=>auto=v};
+}
+test("validated protocol and stored records do not infer a physical comparison, report is counts-only",()=>{
+ const f=fixture(),m=f.run("watchVerificationCurrent()");
+ assert.equal(m.checked,0);assert.equal(m.connection,"connected");assert.equal(m.sync,"waiting");assert.equal(m.cycle,true);
+ assert.equal(m.rows.find(x=>x.id==="steps").protocol,"validated");assert.equal(m.rows.find(x=>x.id==="steps").count,1);assert.equal(m.rows.find(x=>x.id==="steps").pending,1);
+ assert.equal(m.rows.find(x=>x.id==="heart").answer,"unreviewed");assert.equal(m.rows.find(x=>x.id==="sleep").count,null);
+ const report=f.run("watchVerificationReport(watchVerificationCurrent())");
+ assert.match(report,/Steps: Not checked · protocol validated · local verified · stored 1 · pending 1/);
+ assert.match(report,/Sleep: Not checked · protocol incomplete · local damaged · stored unknown/);
+ assert.doesNotMatch(report,/PRIVATE|5150|2027-01-02|123456|72%|87 bpm|97%|09:00/);
+ assert.equal(f.commands,0);assert.equal(f.writes,0);
+});
+test("explicit outcomes persist only in session and do not change commands, saved diary or automatic status",()=>{
+ const f=fixture(),prior=f.raw;
+ f.run('openWatchVerification();chooseWatchVerification("steps","match");chooseWatchVerification("heart","different");chooseWatchVerification("oxygen","unavailable")');
+ assert.equal(f.run("watchVerificationCurrent().checked"),3);
+ assert.equal(f.elements.watchVerificationClear.disabled,false);
+ f.run("openWatchVerificationReport()");
+ assert.match(f.dialogs.at(-1).body,/Steps: Matches \/ works as expected/);
+ assert.match(f.dialogs.at(-1).body,/Heart rate: Differs \/ did not work/);
+ assert.match(f.dialogs.at(-1).body,/Blood oxygen: No comparable record \/ cannot test/);
+ f.run('chooseWatchVerification("invalid","match");chooseWatchVerification("sleep","PRIVATE");chooseWatchVerification("steps","unreviewed")');
+ assert.equal(f.run("watchVerificationCurrent().checked"),2);
+ f.run("watchVerificationReset()");assert.equal(f.run("watchVerificationCurrent().checked"),0);
+ assert.equal(f.raw,prior);assert.equal(f.writes,0);assert.equal(f.commands,0);
+});
+test("browser guide and signed-out state cannot record observations; unknown bridge fields are not shared",()=>{
+ const f=fixture();f.pwa();f.run('openWatchVerification();chooseWatchVerification("steps","match")');
+ assert.match(f.dialogs.at(-1).body,/Browser guide only/);assert.equal(f.run("watchVerificationCurrent().checked"),0);
+ const x=fixture();x.login(false);x.run('openWatchVerification();openWatchVerificationReport();chooseWatchVerification("steps","match")');assert.equal(x.dialogs.length,0);assert.equal(x.run("watchVerificationCurrent().checked"),0);
+ const y=fixture();y.link({active:false,state:"connected",name:"PRIVATE"});y.auto({enabled:true,state:"PRIVATE",lastCompleted:Number.MAX_SAFE_INTEGER,outcomes:{heart:"PRIVATE"},pending:{heart:-1}});
+ const m=y.run("watchVerificationCurrent()");assert.equal(m.connection,"unknown");assert.equal(m.sync,"unknown");assert.equal(m.cycle,false);assert.equal(m.rows.find(x=>x.id==="heart").protocol,"not established");assert.doesNotMatch(y.run("watchVerificationReport(watchVerificationCurrent())"),/PRIVATE/);
+});
+test("new watch selection clears old self-reports and only existing, explicit selection command is called",()=>{
+ const f=fixture();f.run('chooseWatchVerification("steps","match");keepWatchConnected()');
+ assert.equal(f.run("watchVerificationCurrent().checked"),0);assert.equal(f.commands,1);
+});

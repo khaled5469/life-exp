@@ -163,24 +163,24 @@ function missionRefreshWatch(){
  const detection=connectedWatchDetection();
  const state=link.available?(!link.active&&detection.state==="detected"?"Detected by Android":persistentWatchLabel(link.state)):"APK only";
  missionSet("missionWatchName",link.name||"Aolon GT6 Pro");missionSet("missionWatchState",state);
- const badge=document.getElementById("missionWatchState");if(badge)badge.dataset.connected=String(connected);
+ const badge=document.getElementById("missionWatchState");if(badge&&badge.dataset.connected!==String(connected))badge.dataset.connected=String(connected);
  const detail=connected?[battery,auto.state==="syncing"?"Reading history":auto.state==="waiting"?"Auto sync enabled":auto.state==="unsupported"?"History route unverified":"Open watch controls"].filter(Boolean).join(" · "):link.state==="bluetooth-off"?"Turn Bluetooth on to reconnect":link.available?"Open the watch hub":"Android APK required";
  missionSet("missionWatchDetail",detail);
 }
 function renderMissionDashboard(){
  if(storageGet(KEY_LOGIN)!=="true"||!document.getElementById("missionDate"))return;
- const today=lifeDateToday(),d=missionDashboardData(cfLoad().personal,healthDiaryLoad(),evaTaskLoad(),[...calendarLoadEvents(),...calendarDebtEvents()],today);
+ const view=watchDisplaySnapshot(),today=view.today,d=missionDashboardData(cfLoad().personal,{...healthDiaryLoad(),...view.records},evaTaskLoad(),[...calendarLoadEvents(),...calendarDebtEvents()],today);
  const fmt=n=>Number(n).toLocaleString("en-MY"),date=v=>new Date(v+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short"});
  missionSet("missionDate","SYSTEM / "+new Date(today+"T12:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}).toUpperCase());
  missionSet("missionHeadline",d.overdueCount?"Attention needed.":d.taskCount?"Ready for today.":"Your day, organized.");
  missionSet("missionBrief",d.taskCount+" task"+(d.taskCount===1?"":"s")+" due or overdue · "+d.eventCount+" event"+(d.eventCount===1?"":"s")+" in the next 7 days.");
- missionSet("missionSteps",d.step.count?fmt(d.step.total):"—");missionSet("missionStepsNote",d.step.count?d.step.count+"/24 hours reported today":"No saved steps today");
+ missionSet("missionSteps",d.step.count?fmt(d.step.total):"—");missionSet("missionStepsNote",!view.fields.steps.readable?watchDisplayNotice(view.fields.steps):watchDisplayAppend(d.step.count?d.step.count+"/24 hours reported today":"No saved steps today",view.fields.steps));
  missionBar("missionStepsBar",d.step.count?[d.step.count/24*100]:[]); // coverage, not a step goal
- missionSet("missionHeart",d.heart?d.heart.value+" bpm":"—");missionSet("missionHeartNote",d.heart?"Saved · "+date(d.heart.date)+" "+d.heart.time:"No saved reading");missionChart("missionHeartChart",d.heartSeries,26);
+ missionSet("missionHeart",d.heart?d.heart.value+" bpm":"—");missionSet("missionHeartNote",!view.fields.vitals.readable?watchDisplayNotice(view.fields.vitals):watchDisplayAppend(d.heart?"Saved · "+date(d.heart.date)+" "+d.heart.time:"No saved reading",view.fields.vitals));missionChart("missionHeartChart",d.heartSeries,26);
  missionSet("missionKcal",d.mealCount?fmt(Math.round(d.calories))+" kcal":"—");
  missionSet("missionKcalNote",d.target?(d.mealCount?fmt(d.target)+" kcal target":"No meals · "+fmt(d.target)+" kcal target"):(d.mealCount?"Logged today · No target":"No meals logged today"));
  missionBar("missionKcalBar",d.target&&d.mealCount?[d.calories/d.target*100]:[]);
- missionSet("missionSleep",d.sleep?healthSleepDuration(d.sleep):"—");missionSet("missionSleepNote",d.sleep?"Watch-reported · "+date(d.sleep.date):"No saved sleep");
+ missionSet("missionSleep",d.sleep?healthSleepDuration(d.sleep):"—");missionSet("missionSleepNote",!view.fields.sleep.readable?watchDisplayNotice(view.fields.sleep):watchDisplayAppend(d.sleep?"Watch-reported · "+date(d.sleep.date):"No saved sleep",view.fields.sleep));
  const asleep=d.sleep?d.sleep.deep+d.sleep.light+d.sleep.rem:0;
  missionBar("missionSleepBar",asleep?[d.sleep.deep/asleep*100,d.sleep.light/asleep*100,d.sleep.rem/asleep*100]:[]);
  const masked=cfAccountAmountsHidden;

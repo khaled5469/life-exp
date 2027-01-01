@@ -66,10 +66,10 @@ function renderHealthDiary(){
  document.getElementById("healthDiaryProgressFill").style.width=(diary.target?Math.min(100,total/diary.target*100):0)+"%";
  document.getElementById("healthDiaryRemaining").textContent=diary.target?(total<=diary.target?kcal(diary.target-total)+" remaining":kcal(total-diary.target)+" above your target"):"";
  document.getElementById("healthDiaryList").innerHTML=items.length?items.map(e=>'<button type="button" class="health-diary-entry" data-entry-id="'+lifeEscape(e.id)+'" onclick="openHealthMealForm(this.dataset.entryId)"><span><strong>'+lifeEscape(e.food)+'</strong><small>'+lifeEscape(e.meal||"Other")+'</small></span><strong>'+kcal(e.kcal)+'</strong></button>').join(""):'<div class="calendar-empty">No meals recorded for this date.</div>';
- renderHealthPlanning(diary);
+ renderHealthPlanning({...diary,...watchDisplaySnapshot().records});
  renderWatchCard();
- renderStepTracker(diary);
- renderVitalTracker(diary);renderSleepTracker(diary);renderSportsTracker(diary);renderWatchReviewQueue(diary);renderWatchDaySummary(diary);
+ renderStepTracker();
+ renderVitalTracker();renderSleepTracker();renderSportsTracker();renderWatchReviewQueue();renderWatchDaySummary();
 }
 function openHealthMealForm(id=null,planId=null){
  const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;

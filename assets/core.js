@@ -98,7 +98,7 @@ function showScreen(id,options={}){
   window.scrollTo(0,0);
 }
 
-window.addEventListener("storage",event=>{if(event.key===KEY_LOGIN&&storageGet(KEY_LOGIN)!=="true"){cfCloseModal();lifeCloseDialog(null);showLogin();showScreen("loginScreen")}});
+window.addEventListener("storage",event=>{if(event.key===KEY_LOGIN&&storageGet(KEY_LOGIN)!=="true"){watchVerificationReset();autoWatchResetEvidence();cfCloseModal();lifeCloseDialog(null);showLogin();showScreen("loginScreen")}});
 window.addEventListener("popstate",event=>{
   /* Keep Back on the dashboard from navigating into an older LIFE EXP screen.
      Android users can use the Home gesture/button to leave the installed app. */

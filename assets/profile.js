@@ -70,6 +70,7 @@ async function login(){
   else showDashboard();
 }
 function logout(){
+  watchVerificationReset();autoWatchResetEvidence();
   try{window.LifeExpAndroid?.discardStepPreview?.()}catch(e){}
   cfCloseModal();lifeCloseDialog(null);storageRemove(KEY_LOGIN);
   document.getElementById("loginUsername").value="";

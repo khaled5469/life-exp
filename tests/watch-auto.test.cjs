@@ -180,3 +180,91 @@ test("stored diagnostics show unknown for corrupt or unverified counts instead o
  const report=vm.runInContext("autoWatchDiagnosticText({}, {}, autoWatchStoredSummary(), 'invalid-existing')",f.ctx);
  assert.match(report,/Steps: unknown · pending 0 · stored unknown/);assert.match(report,/Last local save attempt this session: invalid-existing/);
 });
+
+test("per-type auto-save evidence separates exact added/refreshed/kept counts and ack retries",()=>{
+ const f=fixture(),bridge=f.ctx.window.LifeExpAndroid;
+ const evidence=type=>JSON.parse(JSON.stringify(vm.runInContext("autoWatchLocalEvidence("+JSON.stringify(type)+")",f.ctx)));
+ assert.deepEqual(evidence("steps"),{status:"not-attempted",counts:null});
+ f.pending.steps=payload([step(7,120,2000),step(8,0,2000)]);
+ f.pending.heart=payload([{...base,metric:"heart",time:"08:00",value:75}]);
+ bridge.acknowledgeAutoWatchRecords=(type)=>{if(type==="steps")return false;delete f.pending[type];return true};
+ assert.equal(f.run(),true);
+ assert.deepEqual(evidence("steps"),{status:"merged-pending-ack",counts:{added:1,replaced:1,kept:0}});
+ assert.deepEqual(evidence("heart"),{status:"merged-acknowledged",counts:{added:1,replaced:0,kept:0}});
+ assert.deepEqual(evidence("oxygen"),{status:"not-attempted",counts:null});
+ assert.equal(f.writes,1);
+ vm.runInContext("autoWatchRetryAt=0",f.ctx);
+ bridge.acknowledgeAutoWatchRecords=(type)=>{delete f.pending[type];return true};
+ assert.equal(f.run(),true);
+ assert.deepEqual(evidence("steps"),{status:"unchanged-acknowledged",counts:{added:0,replaced:0,kept:2}});
+ assert.equal(f.writes,1);
+ f.run();assert.deepEqual(evidence("steps"),{status:"unchanged-acknowledged",counts:{added:0,replaced:0,kept:2}});
+ assert.equal(f.saved.steps.find(x=>x.hour===8).steps,0);
+});
+test("per-type evidence preserves partial failure, malformed pending, getter failure and blocked existing history",()=>{
+ const f=fixture(),bridge=f.ctx.window.LifeExpAndroid;
+ const prior={...f.saved,sleep:"damaged"};f.seed(prior);
+ f.pending.steps=payload([step(8,500)]);
+ f.pending.heart="malformed fixture";
+ f.pending.sleep=payload([{...base,deep:30,light:100,rem:20,awake:0}]);
+ const original=bridge.getAutoWatchRecords;
+ bridge.getAutoWatchRecords=(type)=>{if(type==="oxygen")throw Error("read failed");return original(type)};
+ assert.equal(f.run(),true);
+ const get=type=>vm.runInContext("autoWatchLocalEvidence("+JSON.stringify(type)+").status",f.ctx);
+ assert.equal(get("steps"),"merged-acknowledged");
+ assert.equal(get("heart"),"invalid-pending");
+ assert.equal(get("oxygen"),"bridge-read-failed");
+ assert.equal(get("sleep"),"invalid-existing");
+ assert.equal(get("sports"),"not-attempted");
+ assert.deepEqual(f.acks,["steps"]);
+ assert.equal(f.saved.sleep,"damaged");
+ assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"partially-saved");
+});
+test("unreadable or unconfirmed writes never emit accepted counts or ack; storage limits stay distinct",()=>{
+ const f=fixture();f.pending.steps=payload([step(8,500)]);
+ const e=()=>JSON.parse(JSON.stringify(vm.runInContext("autoWatchLocalEvidence('steps')",f.ctx)));
+ f.readFail(true);assert.equal(f.run(),false);assert.deepEqual(e(),{status:"diary-unreadable",counts:null});assert.equal(f.acks.length,0);
+ f.readFail(false);f.unconfirmed(true);vm.runInContext("autoWatchRetryAt=0",f.ctx);assert.equal(f.run(),false);assert.deepEqual(e(),{status:"save-unconfirmed",counts:null});assert.equal(f.acks.length,0);
+ f.unconfirmed(false);vm.runInContext("autoWatchRetryAt=0;WATCH_HISTORY_LIMITS.steps=1",f.ctx);assert.equal(f.run(),false);assert.deepEqual(e(),{status:"storage-limit",counts:null});assert.equal(f.acks.length,0);
+});
+test("safe per-type evidence cannot expose payload or arbitrary native text and resets on session changes",()=>{
+ const f=fixture();
+ f.pending.steps=payload([step(8,5150)]);assert.equal(f.run(),true);
+ const report=vm.runInContext("autoWatchDiagnosticText({}, {}, autoWatchStoredSummary(), autoWatchSaveOutcome)",f.ctx);
+ assert.match(report,/Steps: unknown · pending 0 · stored 2 · local attempt merged-acknowledged · 1 new · 0 refreshed · 0 kept/);
+ assert.doesNotMatch(report,/5150|01234567|2027-01-01|1000/);
+ f.ctx.fake={steps:{status:"merged-acknowledged",added:0,replaced:0,kept:2,secret:"PRIVATE"},heart:{status:"PRIVATE",added:99999},oxygen:{status:"invalid-pending",added:5150}};
+ const unsafe=vm.runInContext("autoWatchDiagnosticText({}, {}, autoWatchStoredSummary(), 'PRIVATE', fake)",f.ctx);
+ assert.doesNotMatch(unsafe,/PRIVATE|5150|99999/);
+ assert.match(unsafe,/local attempt not-attempted/);
+ f.login(false);f.run();assert.equal(vm.runInContext("Object.keys(autoWatchSaveEvidence).length",f.ctx),0);
+ f.login(true);f.pending.steps=payload([step(8,5150)]);f.run();vm.runInContext("autoWatchResetEvidence()",f.ctx);
+ assert.equal(vm.runInContext("Object.keys(autoWatchSaveEvidence).length",f.ctx),0);
+});
+
+test("confirmed changed snapshot is distinct from ack-only retry and failed writes",()=>{
+ const f=fixture(),changed=()=>vm.runInContext("autoWatchLastDidChange",f.ctx);
+ f.pending.steps=payload([step(7,120,2000)]);
+ assert.equal(f.run(),true);assert.equal(changed(),true);
+ f.pending.steps=payload([step(7,120,2000)]);
+ assert.equal(f.run(),true);assert.equal(changed(),false);assert.equal(f.writes,1);
+ f.pending.steps=payload([step(7,125,3000)]);f.fail(true);
+ assert.equal(f.run(),false);assert.equal(changed(),false);
+ f.login(false);assert.equal(f.run(),false);assert.equal(changed(),false);
+});
+
+test("watch polling avoids equal text, button and markup writes; repairs replaced content",()=>{
+ const f=fixture();const writes={text:0,disabled:0,markup:0,data:0};
+ let text="same",disabled=true,markup="",tone="connected";
+ const el={get textContent(){return text},set textContent(v){writes.text++;text=v},get disabled(){return disabled},set disabled(v){writes.disabled++;disabled=v},get innerHTML(){return markup},set innerHTML(v){writes.markup++;markup=v.replaceAll("'",'"')},dataset:{get tone(){return tone},set tone(v){writes.data++;tone=v}}};
+ f.ctx.el=el;
+ const run=source=>vm.runInContext(source,f.ctx);
+ run(`watchSetText(el,"same");watchSetDisabled(el,true);watchSetData(el,"tone","connected");watchSetMarkup(el,"<span class='x'>Result</span>");`);
+ run(`watchSetText(el,"same");watchSetDisabled(el,true);watchSetData(el,"tone","connected");watchSetMarkup(el,"<span class='x'>Result</span>");`);
+ assert.deepEqual(writes,{text:0,disabled:0,markup:1,data:0});
+ run(`watchSetText(el,"new");watchSetDisabled(el,false);watchSetData(el,"tone","pending");watchSetMarkup(el,"<span class='x'>Changed</span>");`);
+ assert.deepEqual(writes,{text:1,disabled:1,markup:2,data:1});
+ markup="external replacement";
+ run(`watchSetMarkup(el,"<span class='x'>Changed</span>");`);
+ assert.equal(writes.markup,3);
+});
