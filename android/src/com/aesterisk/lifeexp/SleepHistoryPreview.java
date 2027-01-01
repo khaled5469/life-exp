@@ -23,7 +23,7 @@ final class SleepHistoryPreview {
     }
     private static final class DaySummary {
         final int[] minutes=new int[5];
-        int valid,invalid,duplicate,overlap;
+        int valid,invalid,duplicate,overlap,invalidClock,invalidStage,zeroDuration,invalidDuration,trailing;
     }
     private static DaySummary summarize(Day day){
         DaySummary summary=new DaySummary();
@@ -34,7 +34,10 @@ final class SleepHistoryPreview {
         java.util.HashSet<String> seen=new java.util.HashSet<>();
         for(int i=0;i+5<data.length;i+=6){
             int hour=u(data[i]),minute=u(data[i+1]),state=u(data[i+2]),duration=(u(data[i+4])<<8)|u(data[i+5]);
-            if(hour>23||minute>59||state<1||state>4||duration<1||duration>1440){summary.invalid++;continue;}
+            if(hour>23||minute>59){summary.invalid++;summary.invalidClock++;continue;}
+            if(state<1||state>4){summary.invalid++;summary.invalidStage++;continue;}
+            if(duration==0){summary.invalid++;summary.zeroDuration++;continue;}
+            if(duration>1440){summary.invalid++;summary.invalidDuration++;continue;}
             int start=hour*60+minute;
             String key=start+":"+state+":"+duration;
             if(!seen.add(key)){summary.duplicate++;continue;}
@@ -44,7 +47,7 @@ final class SleepHistoryPreview {
             for(int m=0;m<duration;m++)occupied[(start+m)%1440]=true;
             summary.valid++;summary.minutes[state]+=duration;
         }
-        if(data.length%6!=0)summary.invalid++;
+        if(data.length%6!=0){summary.invalid++;summary.trailing++;}
         return summary;
     }
     SleepHistoryPreview(LocalDate today){this.today=today;}
@@ -71,18 +74,26 @@ final class SleepHistoryPreview {
     boolean ended(){return end;}
     int dayCount(){return days.size();}
     String brief(){return days.size()+" dated sleep headers · "+dataPackets+" section packets";}
+    private boolean clean(Day day,DaySummary summary){
+        return end&&rejects==0&&duplicates==0&&day.headerHint>0&&day.headerHint==summary.valid&&summary.invalid==0&&summary.duplicate==0&&summary.overlap==0;
+    }
     String diagnostics(){
         int completeSections=0,incompleteDays=0,missingPayload=0,valid=0,invalid=0,duplicateSections=0,overlap=0;
+        int invalidClock=0,invalidStage=0,zeroDuration=0,invalidDuration=0,trailing=0,cleanDays=0,countMismatch=0;
         for(Day d:days.values()){
             completeSections+=d.sections.size()/6;
             if(d.sections.size()%6!=0)incompleteDays++;
             if(d.headerHint>0&&d.sections.size()==0)missingPayload++;
             DaySummary summary=summarize(d);
             valid+=summary.valid;invalid+=summary.invalid;duplicateSections+=summary.duplicate;overlap+=summary.overlap;
+            invalidClock+=summary.invalidClock;invalidStage+=summary.invalidStage;zeroDuration+=summary.zeroDuration;invalidDuration+=summary.invalidDuration;trailing+=summary.trailing;
+            if(d.headerHint>0&&d.headerHint!=d.sections.size()/6)countMismatch++;
+            if(clean(d,summary))cleanDays++;
         }
         return "Dated header count: "+dayCount()+"\nSection packets: "+dataPackets+"\nComplete section-sized records: "+completeSections+
             "\nDays with incomplete section bytes: "+incompleteDays+"\nNonzero headers without section payload: "+missingPayload+
-            "\nValid sections: "+valid+"\nInvalid/incomplete sections: "+invalid+"\nDuplicate sections ignored: "+duplicateSections+"\nOverlapping sections omitted: "+overlap+"\nDuplicate headers: "+duplicates+"\nRejected packets: "+rejects+
+            "\nValid sections: "+valid+"\nInvalid/incomplete sections: "+invalid+"\nInvalid clock: "+invalidClock+"\nUnknown stage: "+invalidStage+"\nZero-duration sections: "+zeroDuration+
+            "\nExcessive duration: "+invalidDuration+"\nTrailing incomplete section: "+trailing+"\nHeader count mismatches: "+countMismatch+"\nStructurally clean days: "+cleanDays+"\nDuplicate sections ignored: "+duplicateSections+"\nOverlapping sections omitted: "+overlap+"\nDuplicate headers: "+duplicates+"\nRejected packets: "+rejects+
             "\nEnd marker: "+(end?"received":"not received")+"\nSection payload available: "+(dataPackets>0?"yes":"no");
     }
     String report(){
@@ -100,7 +111,8 @@ final class SleepHistoryPreview {
                 for(int state=1;state<=4;state++)if(summary.minutes[state]>0)out.append("; ").append(STAGE[state]).append(": ").append(summary.minutes[state]).append(" min");
                 out.append("; reported sleep (excluding awake): ").append(summary.minutes[1]+summary.minutes[2]+summary.minutes[4]).append(" min");
             }
-            if(!end||summary.invalid>0||summary.duplicate>0||summary.overlap>0)out.append(" · incomplete or uncertain");
+            if(!clean(day,summary))out.append(" · incomplete or uncertain");
+            else out.append(" · structure checks passed; compare with watch");
 
         }
         return out.append("\nWatch-reported sleep stages are provisional, not medical measurements. Compare with your watch; completeness is not yet verified. No health records saved.").toString();

@@ -10,7 +10,7 @@ final class UteReadProbe {
         final String id,label;final byte[] request;final boolean bulk;final int[] prefixes;int interval=10;
         Plan(String id,String label,boolean bulk,byte[] request,int... prefixes){this.id=id;this.label=label;this.bulk=bulk;this.request=request;this.prefixes=prefixes;}
         boolean passive(){return "live".equals(id)&&request.length==0;}
-        boolean dualNotify(){return passive()||("sleep".equals(id)&&request.length>=2&&(request[0]&255)==0x31);}
+        boolean dualNotify(){return passive()||("sleep".equals(id)&&request.length>=2&&(request[0]&255)==0x31)||"stress".equals(id);}
         boolean accepts(int prefix){for(int p:prefixes)if(p==prefix)return true;return false;}
     }
     private static byte[] bytes(int... v){byte[] a=new byte[v.length];for(int i=0;i<v.length;i++)a[i]=(byte)v[i];return a;}
@@ -41,7 +41,8 @@ final class UteReadProbe {
     static String label(String id){Plan p=plan(id,new byte[20],new byte[20]);return p==null?"Unknown function":p.label;}
     final Plan plan;int matches,ignored,controlPackets,bulkPackets;String reading="";
     private final String liveMetric;private int liveValue=-1,liveValid;
-    private java.time.LocalDateTime liveHour;private boolean pressureEnd;
+    private java.time.LocalDateTime liveHour;private boolean pressureEnd,stressEnd,stressIntegrity;
+    private int liveSecondary=-1,stressFrames,stressXor,stressRejected;
     final Map<String,Integer> shapes=new TreeMap<>();
     final VitalHistoryPreview vital;
     final SleepHistoryPreview sleep;
@@ -49,7 +50,7 @@ final class UteReadProbe {
     UteReadProbe(Plan plan){this(plan,"");}
     UteReadProbe(Plan plan,String manualAction){
         this.plan=plan;
-        liveMetric=plan.passive()&&"Heart rate".equals(manualAction)?"heart":plan.passive()&&"Blood oxygen".equals(manualAction)?"oxygen":plan.passive()&&manualAction.startsWith("Steps (")?"steps":"";
+        liveMetric=plan.passive()&&"Heart rate".equals(manualAction)?"heart":plan.passive()&&"Blood oxygen".equals(manualAction)?"oxygen":plan.passive()&&manualAction.startsWith("Steps (")?"steps":plan.passive()&&"Blood pressure".equals(manualAction)?"pressure":plan.passive()&&"Stress".equals(manualAction)?"stress":"";
         // Only the actual GT6 Pro legacy routes independently verified in the SDK.
         boolean heart="heart".equals(plan.id)&&(plan.request[0]&255)==0xF7&&(plan.request[1]&255)==0xFA;
         boolean oxygen="oxygen".equals(plan.id)&&!plan.bulk&&(plan.request[1]&255)==0xFA;
@@ -69,7 +70,19 @@ final class UteReadProbe {
     /** Exact four-byte control measurements only. Never interpret long F7/34
      * history/summary frames as live values. Do not clamp invalid sensor bytes. */
     private void acceptLive(byte[] data,boolean fromBulk){
+        // The vendor has both control and bulk dispatch for 44. Only exact
+        // successful measurement frames, never activation/status/stream packets.
+        if("stress".equals(liveMetric)&&data.length==6&&(data[0]&255)==0x44&&(data[1]&255)==0&&(data[5]&255)==0){
+            int score=data[3]&255;
+            if(score>=1&&score<=100){liveValue=score;liveValid++;}
+            return;
+        }
         if(fromBulk)return;
+        if("pressure".equals(liveMetric)&&data.length==5&&(data[0]&255)==0xC7&&(data[1]&255)==0&&(data[2]&255)==0){
+            int systolic=data[3]&255,diastolic=data[4]&255;
+            if(systolic>=50&&systolic<=250&&diastolic>=30&&diastolic<=150&&systolic>diastolic){liveValue=systolic;liveSecondary=diastolic;liveValid++;}
+            return;
+        }
         // Legacy B1 contains an hourly snapshot, not a daily total. Never add repeats.
         if("steps".equals(liveMetric)&&data.length==18&&(data[0]&255)==0xB1){
             try{
@@ -90,6 +103,8 @@ final class UteReadProbe {
     }
     String livePreview(){
         if(liveValue<0)return "No verified-layout reading yet";
+        if("pressure".equals(liveMetric))return "Watch-reported BP estimate (provisional): "+liveValue+"/"+liveSecondary+" mmHg";
+        if("stress".equals(liveMetric))return "Watch-reported stress score (provisional): "+liveValue;
         if("steps".equals(liveMetric))return "Latest hourly snapshot: "+liveValue+" steps · "+liveHour.toLocalDate()+" "+String.format(Locale.ROOT,"%02d:00",liveHour.getHour())+" (provisional; not daily total)";
         return "Latest received (provisional): "+liveValue+("heart".equals(liveMetric)?" bpm":"%");
     }
@@ -99,6 +114,7 @@ final class UteReadProbe {
     String summaryReading(){
         if(plan.passive())return matches+" notifications · "+liveValid+" decoded readings";
         if(pressureEnd)return "History end received · readings not verified";
+        if(stressEnd)return "Stress history end · "+(stressIntegrity?"integrity matched":"integrity unverified")+" · no decoded values";
         if(!reading.isEmpty())return reading;
         if(vital!=null&&vital.size()>0)return vital.brief();
         if(sleep!=null&&sleep.dayCount()>0)return sleep.brief();
@@ -115,6 +131,17 @@ final class UteReadProbe {
         // Vendor C8 FD marks the end of pressure history, not a measurement.
         if("pressure".equals(plan.id)&&!fromBulk&&(data.length==2||data.length==3)&&(data[1]&255)==0xFD){
             pressureEnd=true;return true;
+        }
+        if("stress".equals(plan.id)&&data.length>=2&&(data[1]&255)==0xFA){
+            // The vendor XOR covers each legacy history frame from byte 2,
+            // not the 44 FA prefix. End response carries a one-byte checksum.
+            if(data.length==4&&(data[2]&255)==0xFD){
+                stressEnd=true;stressIntegrity=stressRejected==0&&(data[3]&255)==stressXor;return true;
+            }
+            if(data.length>=11&&(data.length-8)%3==0){
+                stressFrames++;
+                for(int i=2;i<data.length;i++)stressXor^=data[i]&255;
+            }else stressRejected++;
         }
         // Command/subcommand only, never raw sensor payload.
         if("sports".equals(plan.id)&&data.length>=2){
@@ -134,7 +161,14 @@ final class UteReadProbe {
     }
     String completionReason(){
         if(pressureEnd)return "Pressure history end marker received. No verified pressure readings.";
+        if(stressEnd)return "Stress history end marker received. "+(stressIntegrity?"Integrity check matched.":"Integrity check unverified.")+" No decoded stress readings.";
         return vital==null&&sleep==null&&sports==null?"Device reading received.":"History end marker received. Review provisional values.";
+    }
+    private String stressDiagnostics(){
+        return "Stress history frames: "+stressFrames+"\nRejected history frames: "+stressRejected+
+            "\nHistory end marker: "+(stressEnd?"received":"not received")+
+            "\nLegacy XOR integrity check: "+(stressEnd?(stressIntegrity?"matched":"unverified"):"not checked")+
+            "\nStress values decoded: 0";
     }
     /** Shareable counters only. Do not derive this by redacting the private report. */
     String diagnostics(){
@@ -143,6 +177,7 @@ final class UteReadProbe {
             .append("\nMatching packets: ").append(matches).append("\nOther packets ignored: ").append(ignored)
             .append("\nDevice reading received: ").append(reading.isEmpty()&&liveValid==0?"no":"yes");
         if(plan.passive())s.append("\n").append(liveDiagnostics());
+        if("stress".equals(plan.id))s.append("\n").append(stressDiagnostics());
         if("pressure".equals(plan.id))s.append("\nHistory end marker: ").append(pressureEnd?"received":"not received").append("\nPressure values decoded: 0");
         if(vital!=null)s.append("\n").append(vital.diagnostics());
         if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n").append(sleep.diagnostics());
@@ -154,6 +189,7 @@ final class UteReadProbe {
             .append("\nMatching response packets: ").append(matches).append("\nOther packets ignored: ").append(ignored);
         if(!reading.isEmpty())s.append("\nProvisional reading: ").append(reading);
         if(plan.passive())s.append("\n").append(liveDiagnostics()).append("\n\n").append(livePrivateReport());else for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
+        if("stress".equals(plan.id))s.append("\n").append(stressDiagnostics());
         if("pressure".equals(plan.id))s.append("\nHistory end marker: ").append(pressureEnd?"received":"not received").append("\nNo pressure readings decoded. This is not evidence of zero readings or unsupported hardware.");
         if(vital!=null)s.append("\n\n").append(vital.report());
         if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n\n").append(sleep.report());

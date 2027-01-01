@@ -314,7 +314,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if("live".equals(requestedFunction)){
             final String action=selectedManualAction();
             new AlertDialog.Builder(this).setTitle("Listen while you test "+action+"?")
-                .setMessage("LIFE EXP will subscribe to both watch notification channels for 75 seconds. Start the action manually on the watch after Listening appears. Protocol counts and supported provisional live heart/oxygen and hourly step values are displayed privately; shareable diagnostics omit readings. No measurement command is sent or health records saved.")
+                .setMessage("LIFE EXP will subscribe to both watch notification channels for 75 seconds. Start the action manually on the watch after Listening appears. Protocol counts and supported provisional supported live readings and hourly step values are displayed privately; shareable diagnostics omit readings. No measurement command is sent or health records saved.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Start listening",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){manualAction=action;connect(c,false,false,true);}}).show();return;
         }
         if(!requestedFunction.isEmpty()){
@@ -563,7 +563,7 @@ public final class WearableDiagnosticsActivity extends Activity {
             if(plan.dualNotify()){
                 BluetoothGattService bulk=gatt.getService(UTE_BULK_SERVICE);
                 functionExtraNotify=bulk==null?null:bulk.getCharacteristic(UTE_BULK_NOTIFY);
-                if(!canSubscribeFunction(functionExtraNotify)){finishFunction("Sleep bulk notification route unavailable. No query sent.");return;}
+                if(!canSubscribeFunction(functionExtraNotify)){finishFunction("Required bulk notification route unavailable. No query sent.");return;}
             }
             int required=plan.bulk?BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE:BluetoothGattCharacteristic.PROPERTY_WRITE;
             if((!plan.passive()&&(functionWrite==null||(functionWrite.getProperties()&required)==0))||!canSubscribeFunction(functionNotify)){finishFunction("Required notification route unavailable. No query sent.");return;}

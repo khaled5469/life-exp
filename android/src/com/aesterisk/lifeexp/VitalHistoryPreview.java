@@ -60,7 +60,8 @@ final class VitalHistoryPreview {
             // Legacy SpO2 batch end is 34 FA FD followed by XOR of prior data bytes.
             if(data.length==4&&u(data[2])==0xFD){end=true;crcValid=(crc&255)==u(data[3]);return true;}
             if(data.length!=20){ignoredFrames++;return false;}
-            for(byte b:data)crc^=u(b);
+            // Vendor checksum excludes the two-byte 34 FA command prefix.
+            for(int i=2;i<data.length;i++)crc^=u(data[i]);
             decodeSamples(data,2,8);
         }
         return false;

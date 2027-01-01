@@ -15,7 +15,7 @@ public final class SafeWatchDiagnosticsTest {
    heart.accept(b(0xF7,0xFD,0));check(heart.report().contains("101 bpm")&&heart.report().contains("2027-01-01"));
    check(!heart.diagnostics().contains("101")&&!heart.diagnostics().contains("2027")&&heart.diagnostics().contains("Valid samples: 12"));
    VitalHistoryPreview oxygen=new VitalHistoryPreview("oxygen",10,LocalDateTime.of(2027,1,1,12,0));
-   byte[] ox=b(0x34,0xFA,7,235,1,1,11,0,97,97,97,97,97,97,97,97,97,97,97,97);int crc=0;for(byte x:ox)crc^=x&255;
+   byte[] ox=b(0x34,0xFA,7,235,1,1,11,0,97,97,97,97,97,97,97,97,97,97,97,97);int crc=0;for(int i=2;i<ox.length;i++)crc^=ox[i]&255;
    oxygen.accept(ox);oxygen.accept(b(0x34,0xFA,0xFD,crc));
    check(oxygen.report().contains("97%")&&!oxygen.diagnostics().contains("97%")&&oxygen.diagnostics().contains("Integrity check: matched"));
    LegacyStepProbe steps=new LegacyStepProbe(LocalDate.of(2027,1,1));steps.accept(b(0xB2,7,235,1,1,10,0x04,0xD2));steps.accept(b(0xB2,0xFD,0xAB));
@@ -47,6 +47,29 @@ public final class SafeWatchDiagnosticsTest {
    UteReadProbe pressureOnly=new UteReadProbe(live,"Blood pressure");
    pressureOnly.accept(b(0xE5,0,0,83),false);
    check(pressureOnly.livePreview().contains("No verified-layout reading")&&pressureOnly.diagnostics().contains("Verified-layout readings received: 0"));
+   pressureOnly.accept(b(0xC7,0,0,117,76),false);
+   pressureOnly.accept(b(0xC7,0,1,140,89),false);
+   pressureOnly.accept(b(0xC7,0,0,0,0),false);
+   pressureOnly.accept(b(0xC7,0,0,70,110),false);
+   check(pressureOnly.livePreview().contains("117/76 mmHg")&&pressureOnly.diagnostics().contains("Verified-layout readings received: 1")&&!pressureOnly.diagnostics().contains("117")&&!pressureOnly.summaryReading().contains("117"));
+   UteReadProbe stress=new UteReadProbe(live,"Stress");
+   stress.accept(b(0x44,0x11),false); // start status
+   stress.accept(b(0x44,0,1,63,42,0),false);
+   stress.accept(b(0x44,0,1,0xFF,42,0),false);
+   stress.accept(b(0x44,0,1,89,42,1),false); // failed end reason
+   stress.accept(b(0x44,0xFA,0xFD,63),true); // history checksum not a reading
+   check(stress.livePreview().contains("63")&&stress.diagnostics().contains("Verified-layout readings received: 1")&&!stress.diagnostics().contains("63")&&!stress.summaryReading().contains("63"));
+   UteReadProbe.Plan stPlan=UteReadProbe.plan("stress",first,second);
+   check(stPlan.dualNotify()&&stPlan.request.length==2);
+   UteReadProbe stHistory=new UteReadProbe(stPlan);
+   byte[] stFrame=b(0x44,0xFA,7,235,1,1,13,0,1,63,40);int stCrc=0;
+   for(int i=2;i<stFrame.length;i++)stCrc^=stFrame[i]&255;
+   check(!stHistory.accept(stFrame,true));
+   check(stHistory.accept(b(0x44,0xFA,0xFD,stCrc),false));
+   check(stHistory.diagnostics().contains("Legacy XOR integrity check: matched")&&!stHistory.diagnostics().contains("63")&&stHistory.completionReason().contains("No decoded stress readings"));
+   UteReadProbe corrupt=new UteReadProbe(stPlan);
+   corrupt.accept(stFrame,true);corrupt.accept(b(0x44,0xFA,0xFD,stCrc^1),false);
+   check(corrupt.diagnostics().contains("Legacy XOR integrity check: unverified"));
    UteReadProbe liveSteps=new UteReadProbe(live,"Steps (walk normally when safe)");
    LocalDateTime now=LocalDateTime.now();
    byte[] b1=b(0xB1,now.getYear()>>8,now.getYear(),now.getMonthValue(),now.getDayOfMonth(),now.getHour(),4,0xD2,0,0,0,0,0,0,0,0,0,0);
