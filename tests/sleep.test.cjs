@@ -5,8 +5,8 @@ const row=(date,observedAt=100)=>({source:"ute-watch",date,deep:30,light:180,awa
 function fixture(){
  const a=row("2026-12-30"),b=row("2027-01-01"),token="11111111-1111-1111-1111-111111111111";
  let payload={token,records:[a,b]},diary={sleep:[],vitals:[1],entries:[2]},logged=true,saves=0,allow=true,change=null;
- const ctx=vm.createContext({KEY_LOGIN:"login",storageGet:()=>logged?"true":"false",lifeDateToday:()=>"2027-01-01",window:{LifeExpAndroid:{getSleepPreview:()=>JSON.stringify(payload),clearSleepDay:(t,date)=>{if(t===payload.token)payload.records=payload.records.filter(r=>r.date!==date)}}},healthDiaryLoad:()=>JSON.parse(JSON.stringify(diary)),healthDiarySave:v=>{diary=v;saves++;return true},lifeConfirm:async()=>{if(change)change();return allow},lifeToast:()=>{},renderHealthDiary:()=>{},setHealthTab:()=>{},healthDiaryDay:b.date});
- vm.runInContext(section("function lifeValidDate(","function healthDiaryLoad(")+section("/* Reviewed watch-reported sleep","function watchCardModel("),ctx);
+ const ctx=vm.createContext({KEY_LOGIN:"login",HEALTH_DIARY_KEY:"diary",lifeSaveBusy:false,storageGet:()=>logged?"true":"false",lifeDateToday:()=>"2027-01-01",window:{localStorage:{getItem:()=>JSON.stringify(diary)},LifeExpAndroid:{getSleepPreview:()=>JSON.stringify(payload),clearSleepDay:(t,date)=>{if(t===payload.token)payload.records=payload.records.filter(r=>r.date!==date);return true}}},healthDiaryLoad:()=>JSON.parse(JSON.stringify(diary)),healthDiarySave:v=>{diary=JSON.parse(JSON.stringify(v));saves++;return true},lifeConfirm:async()=>{if(change)change();return allow},lifeToast:()=>{},renderHealthDiary:()=>{},setHealthTab:()=>{},healthDiaryDay:b.date});
+ vm.runInContext(section("function lifeValidDate(","function healthDiaryLoad(")+section("/* Wearable integration:","function watchCardModel("),ctx);
  return {ctx,a,b,token,payload,get diary(){return diary},get saves(){return saves},set allow(v){allow=v},set change(v){change=v},set logged(v){logged=v},run:(code)=>vm.runInContext(code,ctx)};
 }
 test("sleep nights deduplicate by date; malformed or awake-only nights are rejected",()=>{

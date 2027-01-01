@@ -15,6 +15,38 @@ function healthDiarySave(data){
  if(!storageSet(HEALTH_DIARY_KEY,JSON.stringify(data))){lifeToast("Could not save your diary. Check device storage.");return false}
  return true;
 }
+/* Manual health actions write only their declared fields. Display views
+ * may filter damaged history for rendering; never persist that projection. */
+function healthManualFieldValid(field,value){
+ const validators={entries:e=>e&&typeof e.id==="string"&&e.id.length>0&&lifeValidDate(e.date)&&typeof e.food==="string"&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||typeof e.meal==="string"),plans:healthPlanValid,workouts:healthWorkoutValid,water:healthWaterValid,weights:healthWeightValid};
+ if(field==="target")return value===null||Number.isFinite(value)&&value>0;
+ if(field==="waterTarget")return value===null||healthWaterTargetValid(value);
+ const valid=validators[field];
+ return !!valid&&Array.isArray(value)&&value.every(valid)&&new Set(value.map(r=>r.id)).size===value.length&&(field!=="weights"||new Set(value.map(r=>r.date)).size===value.length);
+}
+function healthManualMutation(fields,mutate){
+ if(storageGet(KEY_LOGIN)!=="true")return false;
+ if(lifeSaveBusy){lifeToast("Finish the current save or backup first.");return false}
+ lifeSaveBusy=true;
+ try{
+  const {raw,data}=autoWatchLocalDiary(),draft={},prior={};
+  for(const field of new Set(fields)){
+   const value=Object.hasOwn(data,field)?data[field]:["target","waterTarget"].includes(field)?null:[];
+   if(!healthManualFieldValid(field,value)){lifeToast("Saved "+field+" records need review. No records changed.");return false}
+   prior[field]=JSON.stringify(value);
+   draft[field]=JSON.parse(prior[field]);
+  }
+  if(mutate(draft)===false)return false;
+  let changed=false;
+  for(const field of Object.keys(prior)){
+   if(!healthManualFieldValid(field,draft[field])){lifeToast("The edited "+field+" records could not be validated. No records changed.");return false}
+   if(JSON.stringify(draft[field])!==prior[field]){data[field]=draft[field];changed=true}
+  }
+  watchWriteVerified(raw,data,changed);
+  return true;
+ }catch(e){lifeToast("Could not confirm this diary save. Refresh and check your records.");return false}
+ finally{lifeSaveBusy=false}
+}
 function healthDiaryChooseDate(){
  const input=document.getElementById("healthDiaryDate"),date=input.dataset.lifeDateValue??input.value;
  if(lifeValidDate(date)){healthDiaryDay=date;renderHealthDiary()}
@@ -51,25 +83,24 @@ function saveHealthMeal(event){
  event.preventDefault();if(!event.currentTarget.reportValidity())return;
  const food=document.getElementById("healthMealFood").value.trim(),raw=document.getElementById("healthMealKcal").value,kcal=Number(raw),dateInput=document.getElementById("healthMealDate"),date=dateInput.dataset.lifeDateValue??dateInput.value;
  if(!food||raw===""||!Number.isInteger(kcal)||kcal<0||kcal>100000||!lifeValidDate(date)){lifeToast("Enter a food, valid date and calorie amount.");return}
- const diary=healthDiaryLoad(),entry={id:healthEditingId||("meal-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),food,meal:document.getElementById("healthMealType").value,kcal,date};
- const plan=healthPlanSourceId?diary.plans.find(e=>e.id===healthPlanSourceId):null;
- if(healthPlanSourceId&&(!plan||healthPlanIsLogged(plan,diary))){lifeToast("This planned meal is already logged or no longer available.");return}
- if(healthEditingId){const i=diary.entries.findIndex(e=>e.id===healthEditingId);if(i<0){lifeToast("Meal no longer exists.");return}diary.entries[i]=entry}else diary.entries.push(entry);
- if(plan)plan.loggedEntryId=entry.id;
- if(healthDiarySave(diary)){healthPlanSourceId=null;healthDiaryDay=date;cfCloseModal();renderHealthDiary();lifeToast("Meal saved.")}
+ const entry={id:healthEditingId||("meal-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),food,meal:document.getElementById("healthMealType").value,kcal,date};
+ if(healthManualMutation(healthPlanSourceId?["entries","plans"]:["entries"],diary=>{
+  const plan=healthPlanSourceId?diary.plans.find(e=>e.id===healthPlanSourceId):null;
+  if(healthPlanSourceId&&(!plan||healthPlanIsLogged(plan,diary))){lifeToast("This planned meal is already logged or no longer available.");return false}
+  if(healthEditingId){const i=diary.entries.findIndex(e=>e.id===healthEditingId);if(i<0){lifeToast("Meal no longer exists.");return false}diary.entries[i]={...diary.entries[i],...entry}}else diary.entries.push(entry);
+  if(plan)plan.loggedEntryId=entry.id;
+ })){healthPlanSourceId=null;healthDiaryDay=date;cfCloseModal();renderHealthDiary();lifeToast("Meal saved.")}
 }
 async function deleteHealthMeal(){
  const id=healthEditingId;if(!id||!await lifeConfirm("Delete this meal from your diary?","Delete meal?"))return;
- const diary=healthDiaryLoad();diary.entries=diary.entries.filter(e=>e.id!==id);diary.plans.forEach(p=>{if(p.loggedEntryId===id)p.loggedEntryId=null});
- if(healthDiarySave(diary)){cfCloseModal();renderHealthDiary();lifeToast("Meal deleted.")}
+ if(healthManualMutation(["entries","plans"],diary=>{if(!diary.entries.some(e=>e.id===id))return false;diary.entries=diary.entries.filter(e=>e.id!==id);diary.plans.forEach(p=>{if(p.loggedEntryId===id)p.loggedEntryId=null})})){cfCloseModal();renderHealthDiary();lifeToast("Meal deleted.")}
 }
 async function editHealthDiaryTarget(){
  const diary=healthDiaryLoad(),values=await lifeAskForm("Daily calorie target",[{label:"Your chosen daily target (kcal). Leave blank to clear.",type:"number",min:1,step:1,value:diary.target??""}]);
  if(!values)return;
  const value=values[0].trim(),target=Number(value);
  if(value!==""&&(!Number.isInteger(target)||target<=0||target>100000)){lifeToast("Enter a valid positive calorie target or leave blank.");return}
- diary.target=value===""?null:target;
- if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Target updated.")}
+ if(healthManualMutation(["target"],draft=>{if(draft.target!==diary.target){lifeToast("The target changed. Open it again before saving.");return false}draft.target=value===""?null:target})){renderHealthDiary();lifeToast("Target updated.")}
 }
 async function exportHealthDiary(){
  const diary=healthDiaryLoad();
@@ -158,21 +189,21 @@ function renderHealthProgress(diary){
  document.getElementById("healthWeightList").innerHTML=weights.slice().reverse().map(w=>'<div class="health-plan-item"><div class="health-plan-copy"><strong>'+w.kg.toFixed(1)+' kg</strong><small>'+plannerDateText(w.date)+'</small></div><button type="button" class="secondary" data-progress-id="'+lifeEscape(w.id)+'" onclick="openHealthWeightForm(this.dataset.progressId)">Edit</button></div>').join("");
 }
 function addHealthWater(ml){
- const diary=healthDiaryLoad(),item={id:"water-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),date:healthDiaryDay,ml};
+ const item={id:"water-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),date:healthDiaryDay,ml};
  if(!healthWaterValid(item)||item.date>lifeDateToday())return lifeToast("Select today or a past day and a valid amount.");
- diary.water.push(item);if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Water logged.")}
+ if(healthManualMutation(["water"],diary=>{diary.water.push(item)})){renderHealthDiary();lifeToast("Water logged.")}
 }
 async function editHealthWaterTarget(){
  const diary=healthDiaryLoad(),values=await lifeAskForm("Personal water target",[{label:"Daily target (ml), blank to remove",type:"number",value:diary.waterTarget??"",placeholder:"Optional",step:"1",min:"1"}],"Save");if(!values)return;
  const value=values[0].trim()===""?null:Number(values[0]);if(value!==null&&!healthWaterTargetValid(value))return lifeToast("Enter a positive whole amount in ml, or leave it blank.");
- const latest=healthDiaryLoad();latest.waterTarget=value;if(healthDiarySave(latest))renderHealthDiary();
+ if(healthManualMutation(["waterTarget"],draft=>{if(draft.waterTarget!==diary.waterTarget){lifeToast("The target changed. Open it again before saving.");return false}draft.waterTarget=value}))renderHealthDiary();
 }
 function healthProgressEditDialog(kind,item){
  const isWater=kind==="water",field=isWater?"ml":"kg";
  lifeOpenDialog(isWater?"Edit water log":"Edit weight log",'<form id="healthProgressEdit"><div class="field"><label>Amount ('+field+')</label><input id="healthProgressValue" type="number" required min="1" max="'+(isWater?5000:500)+'" step="'+(isWater?1:.1)+'" value="'+item[field]+'"></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Cancel</button><button type="submit" class="save-button">Save</button><button type="button" class="danger" id="healthProgressDelete">Delete</button></div></form>');
  const key=isWater?"water":"weights",valid=isWater?healthWaterValid:healthWeightValid;
- document.getElementById("healthProgressEdit").addEventListener("submit",event=>{event.preventDefault();const a=healthDiaryLoad(),i=a[key].findIndex(x=>x.id===item.id);if(i<0)return lifeCloseDialog(null);const changed={...a[key][i],[field]:Number(document.getElementById("healthProgressValue").value)};if(!valid(changed))return lifeToast("Enter a valid measurement.");a[key][i]=changed;if(healthDiarySave(a)){lifeCloseDialog(null);renderHealthDiary();lifeToast("Log updated.")}});
- document.getElementById("healthProgressDelete").addEventListener("click",async()=>{if(!await lifeConfirm("Delete this measurement?","Delete log?"))return;const a=healthDiaryLoad();a[key]=a[key].filter(x=>x.id!==item.id);if(healthDiarySave(a)){lifeCloseDialog(null);renderHealthDiary();lifeToast("Log deleted.")}});
+ document.getElementById("healthProgressEdit").addEventListener("submit",event=>{event.preventDefault();const amount=Number(document.getElementById("healthProgressValue").value);if(healthManualMutation([key],a=>{const i=a[key].findIndex(x=>x.id===item.id);if(i<0||JSON.stringify(a[key][i])!==JSON.stringify(item)){lifeToast("The reading changed. Open it again.");return false}const changed={...a[key][i],[field]:amount};if(!valid(changed)){lifeToast("Enter a valid measurement.");return false}a[key][i]=changed})){lifeCloseDialog(null);renderHealthDiary();lifeToast("Log updated.")}});
+ document.getElementById("healthProgressDelete").addEventListener("click",async()=>{if(!await lifeConfirm("Delete this measurement?","Delete log?"))return;if(healthManualMutation([key],a=>{const current=a[key].find(x=>x.id===item.id);if(!current||JSON.stringify(current)!==JSON.stringify(item)){lifeToast("The reading changed. Open it again.");return false}a[key]=a[key].filter(x=>x.id!==item.id)})){lifeCloseDialog(null);renderHealthDiary();lifeToast("Log deleted.")}});
 }
 async function openHealthWaterForm(id=null){
  if(id){const found=healthDiaryLoad().water.find(e=>e.id===id);if(found)healthProgressEditDialog("water",found);return}
@@ -184,7 +215,7 @@ async function openHealthWeightForm(id=null){
  if(healthDiaryDay>lifeDateToday())return lifeToast("Choose today or a past day to log a measurement.");
  const date=healthDiaryDay,values=await lifeAskForm("Log actual weight",[{label:"Weight (kg)",type:"number",min:"1",step:"0.1",required:true}],"Save");if(!values)return;
  const item={id:"weight-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),date,kg:Number(values[0])};if(!healthWeightValid(item))return lifeToast("Enter a valid weight in kg, to one decimal place.");
- const latest=healthDiaryLoad();if(latest.weights.some(w=>w.date===date))return lifeToast("A weight was already logged on this date. Edit that measurement instead.");latest.weights.push(item);if(healthDiarySave(latest)){renderHealthDiary();lifeToast("Weight logged. Profile unchanged.")}
+ if(healthManualMutation(["weights"],latest=>{if(latest.weights.some(w=>w.date===date)){lifeToast("A weight was already logged on this date. Edit that measurement instead.");return false}latest.weights.push(item)})){renderHealthDiary();lifeToast("Weight logged. Profile unchanged.")}
 }
 function healthDateInputValue(id){const el=document.getElementById(id);return el.dataset.lifeDateValue??el.value}
 function healthOptions(options,selected){return options.map(v=>'<option '+(v===selected?"selected":"")+'>'+lifeEscape(v)+'</option>').join("")}
@@ -195,17 +226,18 @@ function openHealthPlanForm(id=null){
 }
 function saveHealthPlan(event){
  event.preventDefault();if(!event.currentTarget.reportValidity())return;
- const diary=healthDiaryLoad(),old=diary.plans.find(e=>e.id===healthPlanEditingId),raw=document.getElementById("healthPlanKcal").value;
- if(healthPlanEditingId&&!old)return lifeToast("This plan is no longer available.");
- const plan={id:old?.id||("meal-plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),food:document.getElementById("healthPlanFood").value.trim(),meal:document.getElementById("healthPlanType").value,date:healthDateInputValue("healthPlanDate"),kcal:raw===""?null:Number(raw),loggedEntryId:old?.loggedEntryId||null};
- if(!healthPlanValid(plan)){lifeToast("Check the meal name, date and optional calorie amount.");return}
+ const raw=document.getElementById("healthPlanKcal").value;let plan;
+ if(healthManualMutation(["plans"],diary=>{
+ const old=diary.plans.find(e=>e.id===healthPlanEditingId);
+ if(healthPlanEditingId&&!old){lifeToast("This plan is no longer available.");return false}
+ plan={...old,id:old?.id||("meal-plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),food:document.getElementById("healthPlanFood").value.trim(),meal:document.getElementById("healthPlanType").value,date:healthDateInputValue("healthPlanDate"),kcal:raw===""?null:Number(raw),loggedEntryId:old?.loggedEntryId||null};
+ if(!healthPlanValid(plan)){lifeToast("Check the meal name, date and optional calorie amount.");return false}
  if(old)diary.plans[diary.plans.findIndex(e=>e.id===old.id)]=plan;else diary.plans.push(plan);
- if(healthDiarySave(diary)){healthDiaryDay=plan.date;cfCloseModal();renderHealthDiary();lifeToast("Meal plan saved.")}
+ })){healthDiaryDay=plan.date;cfCloseModal();renderHealthDiary();lifeToast("Meal plan saved.")}
 }
 async function deleteHealthPlan(){
  const id=healthPlanEditingId;if(!id||!await lifeConfirm("Delete this planned meal? Any logged diary entry will remain.","Delete planned meal?"))return;
- const diary=healthDiaryLoad();diary.plans=diary.plans.filter(e=>e.id!==id);
- if(healthDiarySave(diary)){cfCloseModal();renderHealthDiary();lifeToast("Meal plan deleted.")}
+ if(healthManualMutation(["plans"],diary=>{if(!diary.plans.some(e=>e.id===id))return false;diary.plans=diary.plans.filter(e=>e.id!==id)})){cfCloseModal();renderHealthDiary();lifeToast("Meal plan deleted.")}
 }
 function logHealthPlan(id){
  const diary=healthDiaryLoad(),plan=diary.plans.find(e=>e.id===String(id));if(!plan)return;
@@ -219,20 +251,22 @@ function openHealthWorkoutForm(id=null,presetExerciseId=null){
 }
 function saveHealthWorkout(event){
  event.preventDefault();if(!event.currentTarget.reportValidity())return;
- const diary=healthDiaryLoad(),old=diary.workouts.find(e=>e.id===healthWorkoutEditingId),raw=document.getElementById("healthWorkoutMinutes").value,energy=document.getElementById("healthWorkoutEnergy").value,distance=document.getElementById("healthWorkoutDistance").value,steps=document.getElementById("healthWorkoutSteps").value;
- if(healthWorkoutEditingId&&!old)return lifeToast("This workout is no longer available.");
- const workout={id:old?.id||("workout-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),title:document.getElementById("healthWorkoutTitle").value.trim(),category:document.getElementById("healthWorkoutType").value,difficulty:document.getElementById("healthWorkoutDifficulty").value,equipment:document.getElementById("healthWorkoutEquipment").value,minutes:raw===""?null:Number(raw),burnedKcal:energy===""?null:Number(energy),source:document.getElementById("healthWorkoutSource").value,distanceKm:distance===""?null:Number(distance),steps:steps===""?null:Number(steps),exercises:exerciseWorkoutSnapshot(),date:healthDateInputValue("healthWorkoutDate"),notes:document.getElementById("healthWorkoutNotes").value.trim(),done:old?.done||false};
- if(!healthWorkoutValid(workout)){lifeToast("Check the activity name, date, exercise values and optional reported metrics.");return}
+ const raw=document.getElementById("healthWorkoutMinutes").value,energy=document.getElementById("healthWorkoutEnergy").value,distance=document.getElementById("healthWorkoutDistance").value,steps=document.getElementById("healthWorkoutSteps").value;
+ let workout;
+ if(healthManualMutation(["workouts"],diary=>{
+ const old=diary.workouts.find(e=>e.id===healthWorkoutEditingId);
+ if(healthWorkoutEditingId&&!old){lifeToast("This workout is no longer available.");return false}
+ workout={...old,id:old?.id||("workout-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),title:document.getElementById("healthWorkoutTitle").value.trim(),category:document.getElementById("healthWorkoutType").value,difficulty:document.getElementById("healthWorkoutDifficulty").value,equipment:document.getElementById("healthWorkoutEquipment").value,minutes:raw===""?null:Number(raw),burnedKcal:energy===""?null:Number(energy),source:document.getElementById("healthWorkoutSource").value,distanceKm:distance===""?null:Number(distance),steps:steps===""?null:Number(steps),exercises:exerciseWorkoutSnapshot(),date:healthDateInputValue("healthWorkoutDate"),notes:document.getElementById("healthWorkoutNotes").value.trim(),done:old?.done||false};
+ if(!healthWorkoutValid(workout)){lifeToast("Check the activity name, date, exercise values and optional reported metrics.");return false}
  if(old)diary.workouts[diary.workouts.findIndex(e=>e.id===old.id)]=workout;else diary.workouts.push(workout);
- if(healthDiarySave(diary)){healthDiaryDay=workout.date;cfCloseModal();renderHealthDiary();lifeToast("Workout plan saved.")}
+ })){healthDiaryDay=workout.date;cfCloseModal();renderHealthDiary();lifeToast("Workout plan saved.")}
 }
 function toggleHealthWorkout(id){
- const diary=healthDiaryLoad(),w=diary.workouts.find(e=>e.id===String(id));if(!w)return;
- w.done=!w.done;if(healthDiarySave(diary)){renderHealthDiary();lifeToast(w.done?"Workout completed.":"Marked as planned.")}
+ let done;
+ if(healthManualMutation(["workouts"],diary=>{const w=diary.workouts.find(e=>e.id===String(id));if(!w)return false;done=w.done=!w.done})){renderHealthDiary();lifeToast(done?"Workout completed.":"Marked as planned.")}
 }
 async function deleteHealthWorkout(){
  const id=healthWorkoutEditingId;if(!id||!await lifeConfirm("Delete this workout from your plan and history?","Delete workout?"))return;
- const diary=healthDiaryLoad();diary.workouts=diary.workouts.filter(e=>e.id!==id);
- if(healthDiarySave(diary)){cfCloseModal();renderHealthDiary();lifeToast("Workout deleted.")}
+ if(healthManualMutation(["workouts"],diary=>{if(!diary.workouts.some(e=>e.id===id))return false;diary.workouts=diary.workouts.filter(e=>e.id!==id)})){cfCloseModal();renderHealthDiary();lifeToast("Workout deleted.")}
 }
 

@@ -16,3 +16,61 @@ test("reject duplicate, future and invalid records; full backup imports only wat
  const result=execute("watchTransferParse(payload)",{payload:{format:"life-exp-save",version:1,data:{health:{steps:[base],entries:[{}]},profile:{name:"sample"}}}});
  assert.deepEqual(Object.keys(result),["steps","vitals","sleep","watchSports"]);assert.equal(result.steps.length,1);
 });
+test("merge preserves retained records byte-for-byte, absent arrays and unrelated damaged history",()=>{
+ const existing={steps:[{...base,extension:{keep:1}},{...base,hour:9,steps:90,extension:"keep"}],vitals:"damaged",entries:[{weird:true}],unknown:{value:1}};
+ const incoming={steps:[{...base,steps:999},{...base,hour:8,steps:80,privateField:"not imported"}]};
+ const r=execute("watchTransferMerge(existing,incoming)",{existing,incoming});
+ assert.deepEqual(r.summary,{added:1,newer:0,kept:1});
+ assert.deepEqual(r.data.steps[0],existing.steps[0]);assert.deepEqual(r.data.steps[2],existing.steps[1]);
+ assert.equal(r.data.steps[1].privateField,undefined);assert.equal(r.data.vitals,"damaged");
+ assert.deepEqual(r.data.entries,existing.entries);assert.deepEqual(r.data.unknown,existing.unknown);
+ assert.deepEqual(Object.keys(r.data),Object.keys(existing));assert.deepEqual(existing.steps.length,2);
+});
+test("a damaged affected array or limit aborts the entire merge, but no-op does not create arrays",()=>{
+ ctx.existing={steps:[base],vitals:[{bad:true}]};ctx.incoming={steps:[{...base,hour:8}],vitals:[{source:"ute-watch",metric:"heart",date:base.date,time:"09:00",value:80,observedAt:200}]};
+ assert.throws(()=>vm.runInContext("watchTransferMerge(existing,incoming)",ctx),/needs review/);assert.equal(ctx.existing.steps.length,1);
+ assert.deepEqual(execute("watchTransferMerge(existing,{})",{existing:{unrelated:1}}),{data:{unrelated:1},summary:{added:0,newer:0,kept:0}});
+ vm.runInContext("WATCH_HISTORY_LIMITS.steps=1",ctx);
+ assert.throws(()=>vm.runInContext("watchTransferMerge({steps:[baseStep]},{steps:[{...baseStep,hour:8}]})",Object.assign(ctx,{baseStep:base})),/limit/);
+ vm.runInContext("WATCH_HISTORY_LIMITS.steps=87600",ctx);
+});
+test("future sport cannot be disguised with a different date extension; invalid full health rejected",()=>{
+ const sport={source:"ute-watch",start:"2027-01-02T12:30:01",date:"2027-01-01",mode:9,spanSeconds:1200,durationSeconds:null,steps:0,kcal:null,distanceMeters:0,jumps:null,avgHr:null,minHr:null,maxHr:null,observedAt:1000};
+ ctx.sport=sport;
+ assert.throws(()=>vm.runInContext("watchTransferRecords({watchSports:[sport]})",ctx),/Invalid watchSports/);
+ assert.throws(()=>vm.runInContext("watchTransferMerge({watchSports:[sport]},{watchSports:[{...sport,start:'2027-01-01T12:30:01'}]})",ctx),/needs review/);
+ assert.throws(()=>vm.runInContext("watchTransferParse({format:'life-exp-save',version:1,data:{health:false}})",ctx),/Invalid/);
+ assert.equal(execute("watchTransferParse({format:'life-exp-save',version:1,data:{health:null}})",{}).steps.length,0);
+});
+const source=["health","wearable","watch-transfer"].map(n=>fs.readFileSync(path.join(__dirname,"../assets",n+".js"),"utf8")).join("\n");
+function importFixture(){
+ let saved=JSON.stringify({steps:[{...base,extra:true}],entries:[{meal:"original"}],sleep:"damaged"}),logged=true,day=base.date,busyAtConfirm=false,confirm=true,change=null,writes=0,failRead=false,failWrite=false,unconfirmed=false,notices=[],refreshes=0;
+ const localStorage={getItem(){if(failRead)throw Error("read failure");return saved}};
+ const ctx=vm.createContext({window:{localStorage},localStorage,KEY_LOGIN:"login",lifeDateToday:()=>day,storageGet:k=>k==="login"?(logged?"true":null):saved,storageSet:(k,v)=>{writes++;if(failWrite)return false;if(!unconfirmed)saved=v;return true},lifeSaveBusy:false,lifeToast:s=>notices.push(s),lifeConfirm:async()=>{busyAtConfirm=ctx.lifeSaveBusy;if(change)change();return confirm},LIFE_SAVE_MAX_BYTES:128*1024*1024});
+ vm.runInContext(source,ctx);ctx.renderHealthDiary=()=>refreshes++;
+ const run=(data,size=500)=>{ctx.event={target:{files:[{size,text:async()=>JSON.stringify({format:"life-exp-watch-history",version:1,data})}],value:"chosen"}};return vm.runInContext("importWatchHistory(event)",ctx)};
+ return {ctx,run,notices,get saved(){return JSON.parse(saved)},get writes(){return writes},get busyAtConfirm(){return busyAtConfirm},get refreshes(){return refreshes},change:v=>change=v,confirm:v=>confirm=v,seed:v=>saved=JSON.stringify(v),logout:()=>logged=false,day:v=>day=v,failRead:v=>failRead=v,failWrite:v=>failWrite=v,unconfirmed:v=>unconfirmed=v};
+}
+test("file import confirms exact write before announcing or rendering success; equal retry is no-op",async()=>{
+ const f=importFixture();const incoming={steps:[{...base,hour:8,steps:24}]};
+ await f.run(incoming);assert.equal(f.busyAtConfirm,true);assert.equal(f.writes,1);assert.equal(f.refreshes,1);
+ assert.equal(f.saved.steps[0].extra,true);assert.equal(f.saved.sleep,"damaged");assert.deepEqual(f.saved.entries,[{meal:"original"}]);
+ assert.match(f.notices.at(-1),/merged/);assert.equal(f.ctx.lifeSaveBusy,false);
+ await f.run(incoming);assert.equal(f.writes,1);assert.equal(f.refreshes,1);assert.match(f.notices.at(-1),/No changes needed/);
+});
+test("import cancel, stale bytes, date rollover and logout never overwrite; failed read/write cannot report success",async()=>{
+ for(const mode of ["cancel","stale","date","logout","read","write","unconfirmed","size"]){
+  const f=importFixture(),incoming={steps:[{...base,hour:8,steps:24}]};
+  if(mode==="cancel")f.confirm(false);
+  if(mode==="stale")f.change(()=>f.seed({...f.saved,entries:[{meal:"edited"}]}));
+  if(mode==="date")f.change(()=>f.day("2027-01-02"));
+  if(mode==="logout")f.change(()=>f.logout());
+  if(mode==="read")f.failRead(true);
+  if(mode==="write")f.failWrite(true);
+  if(mode==="unconfirmed")f.unconfirmed(true);
+  await f.run(incoming,mode==="size"?33*1024*1024:500);
+  assert.equal(f.writes,["write","unconfirmed"].includes(mode)?1:0,mode);
+  assert.equal(f.saved.steps.length,1,mode);assert.equal(f.refreshes,0,mode);assert.equal(f.ctx.lifeSaveBusy,false,mode);
+  assert.ok(!f.notices.some(n=>/history merged/.test(n)),mode);
+ }
+});

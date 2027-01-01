@@ -53,15 +53,90 @@ function autoWatchPayload(type,raw){
  try{
   const p=JSON.parse(raw),rows=p?.records;
   const specs={steps:[2400,healthStepValid,healthStepKey],heart:[15000,r=>healthVitalValid(r)&&r.metric==="heart",healthVitalKey],oxygen:[15000,r=>healthVitalValid(r)&&r.metric==="oxygen",healthVitalKey],sleep:[92,healthSleepValid,r=>r.date],sports:[200,healthSportsValid,healthSportsKey]};
-  const spec=specs[type];if(!spec||typeof p?.token!=="string"||!/^[-a-f0-9]{36}$/i.test(p.token)||!Array.isArray(rows)||!rows.length||rows.length>spec[0]||!rows.every(spec[1])||rows.some(r=>(r.date||r.start.slice(0,10))>lifeDateToday())||new Set(rows.map(spec[2])).size!==rows.length)return null;
+  const spec=specs[type];if(!spec||typeof p?.token!=="string"||!/^[-a-f0-9]{36}$/i.test(p.token)||!Array.isArray(rows)||!rows.length||rows.length>spec[0]||!rows.every(spec[1])||rows.some(r=>(type==="sports"?r.start.slice(0,10):r.date)>lifeDateToday())||new Set(rows.map(spec[2])).size!==rows.length)return null;
   return p;
  }catch(e){return null}
 }
-function mergeAutoWatchType(diary,type,records){
- const specs={steps:["steps",healthStepMerge,Infinity],heart:["vitals",healthVitalMerge,20000],oxygen:["vitals",healthVitalMerge,20000],sleep:["sleep",healthSleepMerge,3650],sports:["watchSports",healthSportsMerge,5000]};
- const spec=specs[type];if(!spec)return false;
- const merged=spec[1](diary[spec[0]],records);if(merged.length>spec[2])return false;
- diary[spec[0]]=merged;return true;
+/* Match portable history limits and never normalize unrelated diary fields
+ * during an unattended sync. Existing invalid or future rows are preserved;
+ * affected native snapshots remain pending until the data can be reviewed. */
+const WATCH_HISTORY_LIMITS={steps:87600,vitals:20000,sleep:3650,watchSports:5000};
+function autoWatchLocalDiary(){
+ const raw=window.localStorage.getItem(HEALTH_DIARY_KEY),data=raw===null?{}:JSON.parse(raw);
+ if(!data||typeof data!=="object"||Array.isArray(data))throw Error("diary");
+ return {raw,data};
+}
+function watchSavedFieldSpec(type){
+ const specs={steps:["steps",healthStepValid,healthStepKey,healthStepMerge],heart:["vitals",healthVitalValid,healthVitalKey,healthVitalMerge],oxygen:["vitals",healthVitalValid,healthVitalKey,healthVitalMerge],sleep:["sleep",healthSleepValid,r=>r.date,healthSleepMerge],sports:["watchSports",healthSportsValid,healthSportsKey,healthSportsMerge]};
+ return specs[type];
+}
+function watchSavedField(diary,type,today,allowOverLimit=false){
+ const spec=watchSavedFieldSpec(type);if(!spec)return {status:"invalid-existing"};
+ const [field,valid,key,normalize]=spec,limit=WATCH_HISTORY_LIMITS[field],existing=Object.hasOwn(diary,field)?diary[field]:[];
+ if(!Array.isArray(existing)||!existing.every(r=>valid(r)&&(field==="watchSports"?r.start.slice(0,10):r.date)<=today)||new Set(existing.map(key)).size!==existing.length)return {status:"invalid-existing"};
+ if(existing.length>limit&&!allowOverLimit)return {status:"storage-limit"};
+ return {status:"valid",field,key,normalize,limit,existing};
+}
+function mergeAutoWatchType(diary,type,records,today=lifeDateToday()){
+ const local=watchSavedField(diary,type,today);
+ if(local.status!=="valid")return local.status;
+ const {field,key,normalize,limit,existing}=local;
+ const byKey=new Map(existing.map(r=>[key(r),r]));
+ let changed=false;
+ for(const r of normalize([],records)){
+  const id=key(r),prior=byKey.get(id);
+  // Newer observations only; an equal or older native retry cannot revise
+  // the user's already stored observation or cause another storage write.
+  if(!prior||r.observedAt>prior.observedAt){byKey.set(id,r);changed=true;}
+ }
+ if(byKey.size>limit)return "storage-limit";
+ if(!changed)return "unchanged";
+ diary[field]=[...byKey.values()].sort((a,b)=>key(a).localeCompare(key(b)));
+ return "merged";
+}
+/* The same checked write is used by automatic and manual watch actions. */
+function watchWriteVerified(raw,diary,changed){
+ if(storageGet(KEY_LOGIN)!=="true"||window.localStorage.getItem(HEALTH_DIARY_KEY)!==raw)throw Error("diary changed");
+ if(changed&&!healthDiarySave(diary))throw Error("write failed");
+ if(window.localStorage.getItem(HEALTH_DIARY_KEY)!==(changed?JSON.stringify(diary):raw))throw Error("write not confirmed");
+}
+async function watchManualAction(work){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ if(lifeSaveBusy)return lifeToast("Finish the current save or backup first.");
+ lifeSaveBusy=true;
+ try{return await work()}
+ catch(e){lifeToast("Could not confirm local watch storage. Refresh and try again.")}
+ finally{lifeSaveBusy=false}
+}
+function saveReviewedWatchRecords(type,records){
+ const spec=watchSavedFieldSpec(type),today=lifeDateToday();
+ if(!spec||!Array.isArray(records)||!records.length||!records.every(r=>spec[1](r)&&(type==="sports"?r.start.slice(0,10):r.date)<=today&&(!["heart","oxygen"].includes(type)||r.metric===type))||new Set(records.map(spec[2])).size!==records.length){lifeToast("Preview could not be validated. Review again.");return null}
+ const {raw,data}=autoWatchLocalDiary(),result=mergeAutoWatchType(data,type,records,today);
+ if(result==="invalid-existing"){lifeToast("Saved watch history needs review. Existing data and the preview were kept.");return null}
+ if(result==="storage-limit"){lifeToast("Watch history limit reached. Back up and remove older readings.");return null}
+ watchWriteVerified(raw,data,result==="merged");return result;
+}
+function finishReviewedWatch(result,clear,message){
+ let cleared=false;
+ try{cleared=clear()===true}catch(e){}
+ if(!cleared)return lifeToast("Local readings verified; the preview may remain. Reviewing again will not add duplicates.");
+ lifeToast(result==="unchanged"?"Existing newer or matching watch readings kept.":message);
+}
+async function removeReviewedWatchRecords(type,predicate,title,description){
+ return watchManualAction(async()=>{
+  const today=lifeDateToday(),first=autoWatchLocalDiary(),local=watchSavedField(first.data,type,today,true);
+  if(local.status!=="valid")return lifeToast("Saved watch history needs review. No records removed.");
+  const prior=local.existing.filter(predicate);
+  if(!prior.length)return lifeToast("No matching saved watch records.");
+  const before=JSON.stringify(prior);
+  if(!await lifeConfirm(description+" ("+prior.length+" saved "+(prior.length===1?"record":"records")+"). This removes local data only. Export a watch backup first if needed. Future sync may bring back recordings still on the watch.",title))return;
+  if(storageGet(KEY_LOGIN)!=="true")return;
+  const {raw,data}=autoWatchLocalDiary(),current=watchSavedField(data,type,lifeDateToday(),true);
+  if(current.status!=="valid"||JSON.stringify(current.existing.filter(predicate))!==before)return lifeToast("The selected watch readings changed. Review them again before removing.");
+  data[current.field]=current.existing.filter(r=>!predicate(r));
+  watchWriteVerified(raw,data,true);
+  renderHealthDiary();lifeToast("Selected watch records removed locally.");
+ });
 }
 let autoWatchDetectAt=0,autoWatchRestoreAt=0,autoWatchRetryAt=0,autoWatchSaveMessage="",autoWatchSaveOutcome="not-attempted";
 function autoWatchTick(){
@@ -77,24 +152,34 @@ function autoWatchTick(){
   try{const raw=bridge.getAutoWatchRecords(type);if(raw){const p=autoWatchPayload(type,raw);if(p)payloads.push([type,p]);else{invalid=true;autoWatchSaveOutcome="invalid-pending";autoWatchSaveMessage="A pending snapshot could not be validated."}}}catch(e){}
  }
  if(!payloads.length){if(invalid)autoWatchRetryAt=Date.now()+30000;return false;}
- // A damaged diary must not be silently replaced by an empty fallback.
- try{const raw=storageGet(HEALTH_DIARY_KEY);if(raw!==null){const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw Error("diary")}}
+ // Read raw storage directly: storageGet() returning null on read failure
+ // is not evidence of an empty diary. Only the affected arrays may change.
+ let raw,diary,changed=false,blocked=false;
+ try{({raw,data:diary}=autoWatchLocalDiary())}
  catch(e){autoWatchSaveOutcome="diary-unreadable";autoWatchSaveMessage="Could not read local diary. Automatic save paused.";autoWatchRetryAt=Date.now()+30000;return false}
- const diary=healthDiaryLoad();
  for(const [type,p] of payloads){
-  if(mergeAutoWatchType(diary,type,p.records))accepted.push([type,p.token]);
-  else{autoWatchSaveOutcome="storage-limit";autoWatchSaveMessage="Storage limit reached. Back up and remove older history.";}
+  const result=mergeAutoWatchType(diary,type,p.records);
+  if(result==="merged"||result==="unchanged"){accepted.push([type,p.token]);changed||=result==="merged";}
+  else{
+   blocked=true;
+   autoWatchSaveOutcome=result;
+   autoWatchSaveMessage=result==="invalid-existing"?"Stored watch history needs review. Affected pending readings were kept.":"Storage limit reached. Back up and remove older history.";
+  }
  }
  if(!accepted.length){autoWatchRetryAt=Date.now()+30000;return false}
- if(!healthDiarySave(diary)){autoWatchSaveOutcome="save-failed";autoWatchSaveMessage="Local save failed; pending readings retained.";autoWatchRetryAt=Date.now()+30000;return false}
+ try{
+  // Recheck the original bytes before saving: if another app action/tab
+  // changed the diary, keep every native token and retry on a fresh read.
+  watchWriteVerified(raw,diary,changed);
+ }catch(e){autoWatchSaveOutcome="save-failed";autoWatchSaveMessage="Local save could not be confirmed; pending readings retained.";autoWatchRetryAt=Date.now()+30000;return false}
  // Token only acknowledged AFTER the durable diary write. A newer native
  // snapshot is retained and has the same natural-key dedup on the next tick.
  let acked=0;
  for(const [type,token] of accepted){try{if(bridge.acknowledgeAutoWatchRecords(type,token)===true)acked++}catch(e){}}
  if(acked!==accepted.length){autoWatchSaveOutcome="saved-pending-ack";autoWatchSaveMessage="Saved locally; some snapshots await acknowledgement.";}
- else if(invalid||accepted.length!==payloads.length){autoWatchSaveOutcome="partially-saved";autoWatchSaveMessage="Some history saved; other pending snapshots need attention.";}
+ else if(invalid||blocked||accepted.length!==payloads.length){autoWatchSaveOutcome="partially-saved";autoWatchSaveMessage="Some history saved; other pending snapshots need attention.";}
  else{autoWatchSaveOutcome="saved";autoWatchSaveMessage="Saved locally · "+new Date().toLocaleTimeString("en-MY");}
- if(acked!==accepted.length||accepted.length!==payloads.length||invalid)autoWatchRetryAt=Date.now()+30000;
+ if(acked!==accepted.length||accepted.length!==payloads.length||invalid||blocked)autoWatchRetryAt=Date.now()+30000;
  return true;
 }
 function autoWatchSyncStatus(){
@@ -116,19 +201,21 @@ const AUTO_WATCH_LABELS={battery:"Battery",firmware:"Firmware",steps:"Steps",hea
 const AUTO_WATCH_OUTCOMES=["received","validated","no-verified-data","incomplete","route-unverified","storage-limit","storage-error"];
 let autoWatchStoredCache={raw:undefined,summary:null};
 function autoWatchStoredSummary(){
- const raw=storageGet(HEALTH_DIARY_KEY),today=lifeDateToday();
+ let raw;
+ const today=lifeDateToday();
+ try{raw=window.localStorage.getItem(HEALTH_DIARY_KEY)}catch(e){return {readable:false,metrics:{}}}
  if(autoWatchStoredCache.summary&&autoWatchStoredCache.raw===raw&&autoWatchStoredCache.day===today)return autoWatchStoredCache.summary;
- let readable=true;
- try{if(raw!==null){const data=JSON.parse(raw);if(!data||typeof data!=="object"||Array.isArray(data))throw Error("diary")}}catch(e){readable=false}
+ let readable=true,data=null;
+ try{data=raw===null?{}:JSON.parse(raw);if(!data||typeof data!=="object"||Array.isArray(data))throw Error("diary")}catch(e){readable=false}
  const metrics={};
  if(readable){
-  const d=healthDiaryLoad();
-  const sets={steps:d.steps.filter(r=>r.date<=today).map(r=>r.date+" "+String(r.hour).padStart(2,"0")+":00"),
-   heart:d.vitals.filter(r=>r.metric==="heart"&&r.date<=today).map(r=>r.date+" "+r.time),
-   oxygen:d.vitals.filter(r=>r.metric==="oxygen"&&r.date<=today).map(r=>r.date+" "+r.time),
-   sleep:d.sleep.filter(r=>r.date<=today).map(r=>r.date),
-   sports:d.watchSports.filter(r=>r.start.slice(0,10)<=today).map(r=>r.start.replace("T"," ").slice(0,16))};
-  for(const [type,records] of Object.entries(sets))metrics[type]={count:records.length,latest:records.reduce((last,r)=>r>last?r:last,"")};
+  for(const type of AUTO_WATCH_TYPES){
+   const local=watchSavedField(data,type,today);
+   if(local.status!=="valid"){metrics[type]={count:null,latest:"",invalid:true};continue}
+   const rows=type==="heart"||type==="oxygen"?local.existing.filter(r=>r.metric===type):local.existing;
+   const dates=rows.map(r=>type==="steps"?r.date+" "+String(r.hour).padStart(2,"0")+":00":type==="sleep"?r.date:type==="sports"?r.start.replace("T"," ").slice(0,16):r.date+" "+r.time);
+   metrics[type]={count:rows.length,latest:dates.reduce((last,r)=>r>last?r:last,"")};
+  }
  }
  return (autoWatchStoredCache={raw,day:today,summary:{readable,metrics}}).summary;
 }
@@ -137,7 +224,7 @@ function autoWatchPendingCount(data,type){
 }
 function autoWatchDiagnosticText(data,link,saved,saveOutcome){
  const states=["off","waiting","syncing","paused","retry","unsupported"],links=["off","connecting","connected","reconnecting","paused","unavailable","bluetooth-off"];
- const saves=["not-attempted","invalid-pending","diary-unreadable","storage-limit","save-failed","partially-saved","saved-pending-ack","saved"];
+ const saves=["not-attempted","invalid-pending","diary-unreadable","invalid-existing","storage-limit","save-failed","partially-saved","saved-pending-ack","saved"];
  const safe=(value,allowed)=>allowed.includes(value)?value:"unknown";
  const lines=["LIFE EXP automatic sync diagnostics","No readings, dates, device identifiers, battery levels or firmware text included.",
   "Link: "+(link.available?safe(link.state,links):"APK required"),"Auto sync: "+safe(data.state,states),"Cycle ended in this session: "+(Number.isSafeInteger(data.lastCompleted)&&data.lastCompleted>0?"yes":"no"),"Last local save attempt this session: "+safe(saveOutcome,saves),"Stored history counts may include earlier manual or imported records."];
@@ -168,12 +255,12 @@ function renderAutoWatchStatus(){
  if(button){button.disabled=!canSyncWatchNow(data);button.textContent=data.state==="syncing"?"Syncing…":Date.now()<autoWatchManualRequestAt?"Requested…":"Sync now"}
  if(last){const at=data.lastCompleted;last.textContent=Number.isSafeInteger(at)&&at>0&&at<=Date.now()?"Last cycle ended · "+new Date(at).toLocaleString("en-MY")+" (check individual results below)":"No completed cycle this session."}
  const saved=autoWatchStoredSummary();
- const summary=document.getElementById("watchStoredHistoryNote");if(summary)summary.textContent=saved.readable?"Stored history includes earlier manual and imported watch records.":"Local history could not be read.";
+ const summary=document.getElementById("watchStoredHistoryNote");if(summary)summary.textContent=saved.readable?(Object.values(saved.metrics).some(r=>r.invalid)?"Some stored watch history needs review; affected counts are unknown.":"Stored history includes earlier manual and imported watch records."):"Local history could not be read.";
  list.innerHTML=Object.entries(AUTO_WATCH_LABELS).map(([type,label])=>{
   const count=autoWatchPendingCount(data,type),pending=count?count+" pending · ":"";
   const result=typeof data.results?.[type]==="string"?data.results[type]:"Not synced";
   const local=saved.metrics[type];
-  const stored=AUTO_WATCH_TYPES.includes(type)?'<small>'+lifeEscape(!saved.readable?'Stored history unavailable':local?.count?local.count+' stored · Latest record '+local.latest:'No saved records')+'</small>':'';
+  const stored=AUTO_WATCH_TYPES.includes(type)?'<small>'+lifeEscape(!saved.readable||local?.invalid?'Stored history unavailable':local?.count?local.count+' stored · Latest record '+local.latest:'No saved records')+'</small>':'';
   return '<div class="watch-function-row"><div><strong>'+lifeEscape(label)+'</strong><small>'+lifeEscape(pending+result)+'</small>'+stored+'</div></div>';
  }).join("");
 }
@@ -216,21 +303,19 @@ function refreshWearableReturn(){
  if(healthStepPreview()&&activeScreenId==="healthScreen"&&healthTab!=="watch")setHealthTab("overview");
 }
 async function reviewHealthSteps(){
- const fromWatch=healthTab==="watch",p=healthStepPreview();if(!p)return lifeToast("No new step readings to review.");
- const days=[...new Set(p.records.map(r=>r.date))].sort().reverse(),detail=days.map(date=>{const d=healthStepDaily(p.records,date);return date+": "+d.total.toLocaleString("en-MY")+" steps ("+d.count+" hours)"}).join("\n");
- if(!await lifeConfirm("Save these watch readings locally? Matching date/hour readings are replaced only by newer readings, never added twice. Unreported hours stay unchanged. Use this tracker with one watch.\n\n"+detail,"Save watch steps?"))return;
- const current=healthStepPreview();if(!current||current.token!==p.token)return lifeToast("The step preview changed. Review again.");
- const diary=healthDiaryLoad();diary.steps=healthStepMerge(diary.steps,p.records);
- if(healthDiarySave(diary)){
-  try{window.LifeExpAndroid?.clearStepPreview?.(p.token)}catch(e){}
-  healthDiaryDay=days[0];renderHealthDiary();setHealthTab(fromWatch?"watch":"overview");lifeToast("Watch step readings saved. No duplicate counting.");
- }
+ return watchManualAction(async()=>{
+  const fromWatch=healthTab==="watch",p=healthStepPreview();if(!p)return lifeToast("No new step readings to review.");
+  const days=[...new Set(p.records.map(r=>r.date))].sort().reverse(),detail=days.map(date=>{const d=healthStepDaily(p.records,date);return date+": "+d.total.toLocaleString("en-MY")+" steps ("+d.count+" hours)"}).join("\n");
+  if(!await lifeConfirm("Save these watch readings locally? Matching date/hour readings are replaced only by newer readings, never added twice. Unreported hours stay unchanged. Use this tracker with one watch.\n\n"+detail,"Save watch steps?"))return;
+  const current=healthStepPreview();if(!current||current.token!==p.token||JSON.stringify(current.records)!==JSON.stringify(p.records))return lifeToast("The step preview changed. Review again.");
+  const result=saveReviewedWatchRecords("steps",p.records);if(!result)return;
+  finishReviewedWatch(result,()=>window.LifeExpAndroid?.clearStepPreview?.(p.token),"Watch step readings saved. No duplicate counting.");
+  healthDiaryDay=days[0];renderHealthDiary();setHealthTab(fromWatch?"watch":"overview");
+ });
 }
 async function removeHealthStepsDay(){
  const date=healthDiaryDay;
- if(!await lifeConfirm("Remove saved watch steps for "+plannerDateText(date)+"? Other health records stay unchanged.","Remove step readings?"))return;
- const diary=healthDiaryLoad();diary.steps=diary.steps.filter(r=>r.date!==date);
- if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Step readings removed.")}
+ return removeReviewedWatchRecords("steps",r=>r.date===date,"Remove step readings?","Remove saved watch steps for "+plannerDateText(date)+"? Other health records stay unchanged.");
 }
 function healthVitalPreview(metric){
  if(storageGet(KEY_LOGIN)!=="true"||!["heart","oxygen"].includes(metric))return null;
@@ -283,25 +368,20 @@ function renderVitalTracker(diary=healthDiaryLoad()){
  }).join("");
 }
 async function reviewHealthVitals(metric){
- const p=healthVitalPreview(metric);if(!p)return lifeToast("No verified protocol preview to review.");
- const sorted=[...p.records].sort((a,b)=>healthVitalKey(a).localeCompare(healthVitalKey(b))),last=sorted[sorted.length-1],unit=healthVitalUnit(metric);
- const compare=last.date+" "+last.time+": "+last.value+unit;
- if(!await lifeConfirm("Compare this exact watch reading with the same date and time in Aolon: "+compare+". Confirm ONLY if it matches. Save "+sorted.length+" watch-reported readings locally? Duplicate time slots are replaced only by newer readings. No automatic upload; these estimates are not medical measurements.","Compare & save "+healthVitalName(metric)+"?"))return;
- const current=healthVitalPreview(metric);if(!current||current.token!==p.token)return lifeToast("Preview changed. Compare again.");
- const diary=healthDiaryLoad(),merged=healthVitalMerge(diary.vitals,p.records);
- if(merged.length>20000)return lifeToast("The watch history storage limit is reached. Export a backup and remove older readings before importing more.");
- diary.vitals=merged;
- if(healthDiarySave(diary)){
-  try{window.LifeExpAndroid?.clearVitalPreview?.(metric,p.token)}catch(e){}
-  healthDiaryDay=last.date;renderHealthDiary();setHealthTab("watch");lifeToast(healthVitalName(metric)+" readings saved locally.");
- }
+ return watchManualAction(async()=>{
+  const p=healthVitalPreview(metric);if(!p)return lifeToast("No verified protocol preview to review.");
+  const sorted=[...p.records].sort((a,b)=>healthVitalKey(a).localeCompare(healthVitalKey(b))),last=sorted[sorted.length-1],unit=healthVitalUnit(metric),compare=last.date+" "+last.time+": "+last.value+unit;
+  if(!await lifeConfirm("Compare this exact watch reading with the same date and time in Aolon: "+compare+". Confirm ONLY if it matches. Save "+sorted.length+" watch-reported readings locally? Duplicate time slots are replaced only by newer readings. No automatic upload; these estimates are not medical measurements.","Compare & save "+healthVitalName(metric)+"?"))return;
+  const current=healthVitalPreview(metric);if(!current||current.token!==p.token||JSON.stringify(current.records)!==JSON.stringify(p.records))return lifeToast("Preview changed. Compare again.");
+  const result=saveReviewedWatchRecords(metric,p.records);if(!result)return;
+  finishReviewedWatch(result,()=>window.LifeExpAndroid?.clearVitalPreview?.(metric,p.token),healthVitalName(metric)+" readings saved locally.");
+  healthDiaryDay=last.date;renderHealthDiary();setHealthTab("watch");
+ });
 }
 async function removeHealthVitalsDay(metric){
  if(!["heart","oxygen"].includes(metric))return;
  const date=healthDiaryDay;
- if(!await lifeConfirm("Remove "+healthVitalName(metric)+" readings for "+date+"? Other health records stay unchanged.","Remove readings?"))return;
- const diary=healthDiaryLoad();diary.vitals=diary.vitals.filter(r=>r.metric!==metric||r.date!==date);
- if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Readings removed.")}
+ return removeReviewedWatchRecords(metric,r=>r.metric===metric&&r.date===date,"Remove readings?","Remove "+healthVitalName(metric)+" readings for "+date+"? Other health records stay unchanged.");
 }
 /* Reviewed watch-reported sleep totals, not a medical sleep assessment. */
 function healthSleepValid(r){
@@ -365,23 +445,19 @@ function renderSleepTracker(diary=healthDiaryLoad()){
   '<p class="small">Watch-reported sleep stages are estimates, not medical measurements.</p></div>';
 }
 async function reviewHealthSleep(date){
- const p=healthSleepPreview(),r=p?.records.find(v=>v.date===date);if(!r)return lifeToast("No reviewable sleep night.");
- if(!await lifeConfirm("Compare "+date+" with Aolon: "+healthSleepDuration(r)+" asleep (excluding awake). "+healthSleepDetail(r)+". Confirm ONLY if all displayed totals match. Save this night locally? Newer records replace only the same date.","Compare & save sleep?"))return;
- const current=healthSleepPreview(),checked=current?.records.find(v=>v.date===date);
- if(!current||current.token!==p.token||!checked||JSON.stringify(checked)!==JSON.stringify(r))return lifeToast("Preview changed. Compare again.");
- const diary=healthDiaryLoad(),merged=healthSleepMerge(diary.sleep,[r]);
- if(merged.length>3650)return lifeToast("Sleep storage limit reached. Back up and remove older nights.");
- diary.sleep=merged;
- if(healthDiarySave(diary)){
-  try{window.LifeExpAndroid?.clearSleepDay?.(p.token,date)}catch(e){}
-  healthDiaryDay=date;renderHealthDiary();setHealthTab("watch");lifeToast("Watch sleep saved locally.");
- }
+ return watchManualAction(async()=>{
+  const p=healthSleepPreview(),r=p?.records.find(v=>v.date===date);if(!r)return lifeToast("No reviewable sleep night.");
+  if(!await lifeConfirm("Compare "+date+" with Aolon: "+healthSleepDuration(r)+" asleep (excluding awake). "+healthSleepDetail(r)+". Confirm ONLY if all displayed totals match. Save this night locally? Newer records replace only the same date.","Compare & save sleep?"))return;
+  const current=healthSleepPreview(),checked=current?.records.find(v=>v.date===date);
+  if(!current||current.token!==p.token||!checked||JSON.stringify(checked)!==JSON.stringify(r))return lifeToast("Preview changed. Compare again.");
+  const result=saveReviewedWatchRecords("sleep",[r]);if(!result)return;
+  finishReviewedWatch(result,()=>window.LifeExpAndroid?.clearSleepDay?.(p.token,date),"Watch sleep saved locally.");
+  healthDiaryDay=date;renderHealthDiary();setHealthTab("watch");
+ });
 }
 async function removeHealthSleepDay(){
  const date=healthDiaryDay;
- if(!await lifeConfirm("Remove the saved sleep night for "+date+"? All other health records stay unchanged.","Remove sleep?"))return;
- const diary=healthDiaryLoad();diary.sleep=diary.sleep.filter(r=>r.date!==date);
- if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Sleep removed.")}
+ return removeReviewedWatchRecords("sleep",r=>r.date===date,"Remove sleep?","Remove the saved sleep night for "+date+"? All other health records stay unchanged.");
 }
 /* Watch workout history stays separate from manual workout/energy totals. */
 const WATCH_SPORT_NAMES=["","Running","Cycling","Jump rope","Swimming","Badminton","Table tennis","Tennis","Climbing","Walking","Basketball","Football","Baseball","Volleyball","Cricket","Rugby","Hockey","Dance","Spinning","Yoga","Sit-ups"];
@@ -462,22 +538,18 @@ function renderSportsTracker(diary=healthDiaryLoad()){
   '<p class="small">Watch estimates are stored separately to avoid counting the same workout or calories twice.</p></div>';
 }
 async function reviewHealthSports(key){
- const p=healthSportsPreview(),r=p?.records.find(v=>healthSportsKey(v)===key);if(!r)return lifeToast("No reviewable watch session.");
- if(!await lifeConfirm("Compare "+healthSportsName(r.mode)+" on "+r.start.replace("T"," ")+" against Aolon: "+healthSportsDetail(r)+". Confirm only if available values match. Missing values stay unavailable. Save this session locally, separate from manual workouts? A newer review replaces only the same session.","Compare & save watch workout?"))return;
- const current=healthSportsPreview(),checked=current?.records.find(v=>healthSportsKey(v)===key);
- if(!current||current.token!==p.token||!checked||JSON.stringify(checked)!==JSON.stringify(r))return lifeToast("Preview changed. Compare again.");
- const diary=healthDiaryLoad(),merged=healthSportsMerge(diary.watchSports,[r]);
- if(merged.length>5000)return lifeToast("Watch workout storage limit reached. Back up and remove older sessions.");
- diary.watchSports=merged;
- if(healthDiarySave(diary)){
-  try{window.LifeExpAndroid?.clearSportsSession?.(p.token,key)}catch(e){}
-  healthDiaryDay=r.start.slice(0,10);renderHealthDiary();setHealthTab("watch");lifeToast("Watch workout saved locally.");
- }
+ return watchManualAction(async()=>{
+  const p=healthSportsPreview(),r=p?.records.find(v=>healthSportsKey(v)===key);if(!r)return lifeToast("No reviewable watch session.");
+  if(!await lifeConfirm("Compare "+healthSportsName(r.mode)+" on "+r.start.replace("T"," ")+" against Aolon: "+healthSportsDetail(r)+". Confirm only if available values match. Missing values stay unavailable. Save this session locally, separate from manual workouts? A newer review replaces only the same session.","Compare & save watch workout?"))return;
+  const current=healthSportsPreview(),checked=current?.records.find(v=>healthSportsKey(v)===key);
+  if(!current||current.token!==p.token||!checked||JSON.stringify(checked)!==JSON.stringify(r))return lifeToast("Preview changed. Compare again.");
+  const result=saveReviewedWatchRecords("sports",[r]);if(!result)return;
+  finishReviewedWatch(result,()=>window.LifeExpAndroid?.clearSportsSession?.(p.token,key),"Watch workout saved locally.");
+  healthDiaryDay=r.start.slice(0,10);renderHealthDiary();setHealthTab("watch");
+ });
 }
 async function removeHealthSports(key){
- if(!await lifeConfirm("Remove this saved watch session? Manual workouts and other records stay unchanged.","Remove watch workout?"))return;
- const diary=healthDiaryLoad();diary.watchSports=diary.watchSports.filter(r=>healthSportsKey(r)!==key);
- if(healthDiarySave(diary)){renderHealthDiary();lifeToast("Watch workout removed.")}
+ return removeReviewedWatchRecords("sports",r=>healthSportsKey(r)===key,"Remove watch workout?","Remove this saved watch session? Manual workouts and other records stay unchanged.");
 }
 function watchCardModel(nativeStatus,available){
  if(!available)return {status:"APK only",name:"Wearable connection",check:"Not available in browser",hint:"Install the Android APK to check your watch. No health data is synced.",time:"",tone:"neutral"};

@@ -79,3 +79,13 @@ The Watch tab includes a read-only 24-hour step breakdown showing local saved re
 - Watch workout history includes a seven-day saved-session overview and exact reported duration coverage, excluding clock spans and unavailable durations, separate from manual workout totals.
 
 - Export a selected Watch day as a CSV for private spreadsheet comparison. Only validated saved local-day measurements are emitted (actual zeros retained, unknown fields omitted; watch clock span kept separate from recorded duration); no profile, finance or device identifier. Use the existing watch-only JSON backup for restoration.
+
+- Automatic watch sync preserves unrelated diary data exactly, does not overwrite corrupt affected records, keeps native snapshots pending until a confirmed local save, and acknowledges identical/older retries without rewriting storage.
+
+- Explicit watch preview saves and removals use the same checked raw-storage path: verify an unchanged preview, preserve unrelated diary fields, keep pending previews on failed/unconfirmed saves, and refuse deletion if the reviewed records changed. Local deletion does not erase watch memory and later sync may return those records.
+
+- Watch-only backup merge validates incoming records and affected local arrays, preserves untouched records and diary fields (including absent arrays and existing extensions), and verifies the exact local write before confirming success. A damaged affected array stops the entire merge. A damaged unrelated array is never changed. Equal or older observations do not rewrite storage; no native pending records are acknowledged during import.
+
+- Manual meal, workout, water, weight, and target actions write only their affected validated fields. Invalid affected history stops the change; corrupt or older unrelated fields and exact watch bytes remain untouched. Linked planned-meal logging and deletion update both affected arrays in one checked local save, including stale-target and failed-storage protection.
+
+- Full Save Data accepts a valid watch-only or progress-only diary without inventing meal records, and uses the same limits/validation as watch-only backup. Export checks that the entire file can be restored and that local records did not change during packing; malformed present finance fields are never converted into an empty export. Import rechecks the reviewed local snapshot and exact writes, preserves login credentials, and disconnects the prior watch only after a confirmed restore. Keep existing backups private.

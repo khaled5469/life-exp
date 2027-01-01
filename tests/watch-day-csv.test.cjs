@@ -1,7 +1,7 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm");
 const src=require("./source.cjs").readAppSource(),ctx=vm.createContext({lifeDateToday:()=>"2027-01-02"});
 const block=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
-for(const [a,b] of [["function lifeValidDate(","function healthDiaryLoad("],["function healthStepValid(","function healthStepPreview("],["function healthSleepValid(","function healthSleepPreview("],["const WATCH_SPORT_NAMES=","function healthSportsPreview("],["function watchTransferSpecs(","function watchTransferParse("],["function watchDayCsvRows(","async function exportWatchDayCsv("]])vm.runInContext(block(a,b),ctx);
+for(const [a,b] of [["function lifeValidDate(","function healthDiaryLoad("],["function healthStepValid(","function healthStepPreview("],["function healthSleepValid(","function healthSleepPreview("],["const WATCH_SPORT_NAMES=","function healthSportsPreview("],["const WATCH_HISTORY_LIMITS=","function autoWatchLocalDiary("],["function watchTransferSpecs(","function watchTransferParse("],["function watchDayCsvRows(","async function exportWatchDayCsv("]])vm.runInContext(block(a,b),ctx);
 const base={source:"ute-watch",date:"2027-01-02",observedAt:1000},sport={source:"ute-watch",start:"2027-01-02T12:30:01",mode:9,spanSeconds:1200,durationSeconds:null,steps:0,kcal:null,distanceMeters:0,jumps:null,avgHr:null,minHr:null,maxHr:null,observedAt:1000};
 const run=code=>JSON.parse(JSON.stringify(vm.runInContext(code,ctx)));
 test("selected-day CSV emits committed source, exact numeric zero, actual dates and metrics only",()=>{

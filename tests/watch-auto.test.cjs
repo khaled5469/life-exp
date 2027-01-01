@@ -4,11 +4,11 @@ const date="2027-01-01",token="01234567-89ab-cdef-0123-456789abcdef",base={sourc
 const step=(hour,steps,at=1000)=>({...base,hour,steps,observedAt:at});
 const payload=records=>JSON.stringify({token,records});
 function fixture(){
- let login=true,hidden=false,busy=false,fail=false,restores=0,writes=0,acks=[],pending={},saved={target:1500,entries:[{id:"meal",date,food:"Fixture",kcal:200}],steps:[step(7,100)],vitals:[],sleep:[],watchSports:[]};
+ let login=true,hidden=false,busy=false,fail=false,readFail=false,unconfirmed=false,restores=0,writes=0,acks=[],pending={},saved={target:1500,entries:[{id:"meal",date,food:"Fixture",kcal:200}],steps:[step(7,100)],vitals:[],sleep:[],watchSports:[]};
  const bridge={restoreWatchConnection(){restores++},getAutoWatchRecords(type){return pending[type]||""},acknowledgeAutoWatchRecords(type,t){assert.equal(t,token);acks.push(type);delete pending[type];return true}};
- const ctx=vm.createContext({window:{LifeExpAndroid:bridge},document:{get hidden(){return hidden}},lifeDateToday:()=>date,KEY_LOGIN:"login",storageGet:key=>key==="login"?(login?"true":null):JSON.stringify(saved),storageSet:(key,value)=>{writes++;if(fail)return false;saved=JSON.parse(value);return true},lifeToast(){},get lifeSaveBusy(){return busy}});
+ const ctx=vm.createContext({window:{LifeExpAndroid:bridge,localStorage:{getItem(){if(readFail)throw Error("read failed");return JSON.stringify(saved)}}},document:{get hidden(){return hidden}},lifeDateToday:()=>date,KEY_LOGIN:"login",storageGet:key=>key==="login"?(login?"true":null):JSON.stringify(saved),storageSet:(key,value)=>{writes++;if(fail)return false;if(!unconfirmed)saved=JSON.parse(value);return true},lifeToast(){},get lifeSaveBusy(){return busy}});
  vm.runInContext(health,ctx);
- return {ctx,pending,acks,run:()=>vm.runInContext("autoWatchTick()",ctx),get saved(){return saved},get restores(){return restores},get writes(){return writes},fail:v=>fail=v,login:v=>login=v,hidden:v=>hidden=v,busy:v=>busy=v};
+ return {ctx,pending,acks,run:()=>vm.runInContext("autoWatchTick()",ctx),get saved(){return saved},get restores(){return restores},get writes(){return writes},fail:v=>fail=v,login:v=>login=v,hidden:v=>hidden=v,busy:v=>busy=v,readFail:v=>readFail=v,unconfirmed:v=>unconfirmed=v,seed:v=>saved=v};
 }
 test("automatic watch inbox saves each supported record once without altering unrelated diary data",()=>{
  const f=fixture();
@@ -138,4 +138,45 @@ test("radio recovery checks real adapter state, pauses retries and removes recei
  assert.match(service,/unregisterReceiver\(radioReceiver\)/);assert.match(service,/if\(waitingRadio\)\{waitingRadio=false;handler.removeCallbacks\(radioFallback\);retry.reset\(\);openLink\(\);\}/);
  const f=fixture();f.ctx.link={available:true,active:true,state:"bluetooth-off"};f.ctx.data={state:"retry"};
  assert.equal(vm.runInContext("persistentWatchLabel(link.state)",f.ctx),"Bluetooth off");assert.equal(vm.runInContext("canSyncWatchNow(data,link)",f.ctx),false);
+});
+test("auto merge preserves raw unrelated diary fields and valid original records verbatim",()=>{
+ const f=fixture(),raw={entries:[{food:"Legacy row, deliberately not normalized",kcal:0}],target:"legacy",water:[{unknown:true}],unknown:{keep:42},steps:[{...step(7,100),futureExtension:"preserve"}],vitals:[{...base,metric:"heart",time:"07:00",value:70,extension:"preserve"}]};
+ f.seed(JSON.parse(JSON.stringify(raw)));
+ f.pending.steps=payload([step(8,220,2000)]);
+ assert.equal(f.run(),true);assert.equal(f.writes,1);
+ assert.deepEqual(f.saved.entries,raw.entries);assert.equal(f.saved.target,raw.target);assert.deepEqual(f.saved.water,raw.water);assert.deepEqual(f.saved.unknown,raw.unknown);assert.deepEqual(f.saved.vitals,raw.vitals);
+ assert.equal(f.saved.steps[0].futureExtension,"preserve");assert.equal(f.saved.steps[1].steps,220);assert.equal(Object.hasOwn(f.saved,"sleep"),false);
+});
+test("malformed affected history is never rewritten and valid parallel type can still save",()=>{
+ const f=fixture(),damaged=[step(7,100),{...step(8,200),hour:99}];
+ f.seed({steps:damaged,entries:[{old:true}],vitals:[]});
+ f.pending.steps=payload([step(9,300)]);f.pending.heart=payload([{...base,metric:"heart",time:"08:00",value:90}]);
+ assert.equal(f.run(),true);assert.deepEqual(f.acks,["heart"]);assert.deepEqual(f.saved.steps,damaged);assert.ok(f.pending.steps);assert.equal(f.saved.vitals.length,1);
+ assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"partially-saved");
+ vm.runInContext("autoWatchRetryAt=0",f.ctx);assert.equal(f.run(),false);assert.equal(f.writes,1);assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"invalid-existing");
+});
+test("equal or older pending observations never replace existing values or rewrite storage",()=>{
+ const f=fixture();f.pending.steps=payload([step(7,999,1000)]);
+ assert.equal(f.run(),true);assert.equal(f.saved.steps[0].steps,100);assert.equal(f.writes,0);assert.deepEqual(f.acks,["steps"]);
+ f.pending.steps=payload([step(7,333,900)]);assert.equal(f.run(),true);assert.equal(f.writes,0);assert.equal(f.saved.steps[0].steps,100);
+});
+test("failed raw read and unconfirmed write retain pending snapshots; never interpret a read failure as empty",()=>{
+ const f=fixture();f.pending.steps=payload([step(9,300)]);f.readFail(true);
+ assert.equal(f.run(),false);assert.equal(f.writes,0);assert.equal(f.acks.length,0);assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"diary-unreadable");
+ f.readFail(false);f.unconfirmed(true);vm.runInContext("autoWatchRetryAt=0",f.ctx);
+ assert.equal(f.run(),false);assert.equal(f.writes,1);assert.equal(f.acks.length,0);assert.ok(f.pending.steps);
+ assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"save-failed");
+});
+test("automatic history respects the same portable step limit without consuming excess snapshots",()=>{
+ const f=fixture();vm.runInContext("WATCH_HISTORY_LIMITS.steps=1",f.ctx);
+ f.pending.steps=payload([step(8,123)]);
+ assert.equal(f.run(),false);assert.equal(f.writes,0);assert.equal(f.acks.length,0);assert.equal(vm.runInContext("autoWatchSaveOutcome",f.ctx),"storage-limit");
+});
+test("stored diagnostics show unknown for corrupt or unverified counts instead of zero; read errors not cached as empty",()=>{
+ const f=fixture();f.seed({steps:[step(7,100),{...step(8,200),hour:99}],vitals:[{...base,metric:"heart",time:"08:00",value:80}]});
+ const summary=()=>vm.runInContext("autoWatchStoredSummary()",f.ctx);
+ assert.equal(summary().metrics.steps.count,null);assert.equal(summary().metrics.steps.invalid,true);assert.equal(summary().metrics.heart.count,1);
+ f.readFail(true);assert.equal(summary().readable,false);f.readFail(false);assert.equal(summary().metrics.heart.count,1);
+ const report=vm.runInContext("autoWatchDiagnosticText({}, {}, autoWatchStoredSummary(), 'invalid-existing')",f.ctx);
+ assert.match(report,/Steps: unknown · pending 0 · stored unknown/);assert.match(report,/Last local save attempt this session: invalid-existing/);
 });

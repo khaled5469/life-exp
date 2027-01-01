@@ -6,7 +6,7 @@ const app=require("./source.cjs").readAppSource();
 const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
 const keys={KEY_PROFILE:"profile",KEY_CARDS:"cards",KEY_PROFILE_CARDS:"profileCards",KEY_FINANCE_CARDS:"financeCards",KEY_THEME:"theme",CF_STORAGE_KEY:"finance",LIFE_CALENDAR_KEY:"calendar",HEALTH_DIARY_KEY:"health"};
 const storage=new Map([["profile",JSON.stringify({name:"Earlier"})],["account","local credential"],["login","true"]]);
-const context=vm.createContext({...keys,Blob,Uint8Array,URL,atob,localStorage:{getItem:key=>storage.get(key)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+const context=vm.createContext({...keys,KEY_LOGIN:"login",lifeDateToday:()=>"2027-01-02",storageGet:key=>storage.get(key)??null,Blob,Uint8Array,URL,atob,localStorage:{getItem:key=>storage.get(key)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
 vm.runInContext(section("function lifeValidDate(value)","function healthDiaryLoad("),context);
 vm.runInContext(section("function cfValidateBackup(payload)","async function readFinanceBackup"),context);
 vm.runInContext(section("/* EVA ACTION CENTER */","/* EVA LOCAL BRIEFING */"),context);
@@ -14,6 +14,8 @@ vm.runInContext(section("function cfTransactionLinked(","function cfAccountStats
 vm.runInContext(section("/* HEALTH PROGRESS */","function healthDateInputValue("),context);
 vm.runInContext(section("function healthStepValid(","function healthStepPreview(")+section("/* Reviewed watch-reported sleep","function watchCardModel("),context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,"..","assets","receipt.js"),"utf8"),context);
+vm.runInContext(section("const WATCH_HISTORY_LIMITS=","function autoWatchLocalDiary(")+section("function watchTransferSpecs(","function watchTransferParse("),context);
+vm.runInContext(section("function cfNormalizeSpace(","function cfLoad("),context);
 vm.runInContext(section("/* PORTABLE SAVE DATA */","/* LOGIN AND REGISTRATION */"),context);
 const space=()=>({transactions:[],accounts:[],debts:[],budgets:[],categories:{income:[],expense:[]}});
 const sample=()=>({format:"life-exp-save",version:1,data:{profile:{name:"Portable",dateOfBirth:"1999-09-03"},cards:[],profileCards:null,financeCards:null,finances:{personal:space(),business:space()},calendar:[],health:{target:2000,entries:[]},theme:"dark",cashFlowMode:"small"},media:{avatar:{kind:"image",mime:"image/png",base64:"AQID"},cover:null}});
@@ -102,4 +104,56 @@ test("portable backup validates reviewed watch workouts, including unknown durat
  assert.equal(JSON.parse(vm.runInContext("lifeValidateSaveData(payload)",context).local.health).watchSports[0].durationSeconds,null);
  context.payload.data.health.watchSports.push({...row,observedAt:200});assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
  context.payload.data.health.watchSports=[{...row,durationSeconds:100}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+});
+test("full backup accepts watch-only and progress-only health without inventing meals or losing extension fields",()=>{
+ const watch={steps:[{source:"ute-watch",date:"2027-01-01",hour:7,steps:100,observedAt:100,extra:{keep:true}}],unknown:{keep:true}};
+ for(const health of [watch,{water:[{id:"w",date:"2027-01-01",ml:250}]},{target:1700},{}]){
+  context.payload=sample();context.payload.data.health=health;
+  const r=vm.runInContext("lifeValidateSaveData(payload)",context);
+  assert.equal(r.preview.meals,0);assert.deepEqual(JSON.parse(r.local.health),health);
+  assert.equal(Object.hasOwn(JSON.parse(r.local.health),"entries"),false);
+ }
+ for(const entries of [null,"invalid",[{bad:true}]]){context.payload=sample();context.payload.data.health={entries};assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context))}
+});
+test("full save validates same watch limits and actual workout date, even with misleading extension date",()=>{
+ const row={source:"ute-watch",date:"2027-01-01",hour:7,steps:100,observedAt:100};
+ context.payload=sample();context.payload.data.health={steps:[row,{...row,hour:8}]};
+ vm.runInContext("WATCH_HISTORY_LIMITS.steps=1",context);
+ assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));vm.runInContext("WATCH_HISTORY_LIMITS.steps=87600",context);
+ context.payload.data.health={watchSports:[{source:"ute-watch",start:"2027-01-03T08:00:00",date:"2027-01-01",mode:3,spanSeconds:null,durationSeconds:null,steps:0,kcal:150,distanceMeters:0,jumps:100,avgHr:90,minHr:70,maxHr:110,observedAt:100}]};
+ assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+});
+test("verified full export preserves raw partial health and refuses malformed finance or health instead of fake empty backup",async()=>{
+ storage.clear();storage.set("login","true");storage.set("account","local credential");storage.set("profile",JSON.stringify({name:"Sample"}));
+ const health={steps:[{source:"ute-watch",date:"2027-01-02",hour:8,steps:50,observedAt:200,extra:"keep"}]};
+ storage.set("health",JSON.stringify(health));
+ vm.runInContext("lifeReadMediaPair=async()=>({avatar:null,cover:null});receiptPackSet=async()=>[];",context);
+ const payload=await vm.runInContext("lifeBuildSaveData()",context);
+ assert.deepEqual(JSON.parse(JSON.stringify(payload.data.health)),health);assert.equal(payload.data.finances.personal.accounts[0].name,"Cash");
+ assert.ok(!JSON.stringify(payload).includes("local credential"));
+ storage.set("finance",JSON.stringify({personal:{transactions:"damaged"}}));
+ await assert.rejects(vm.runInContext("lifeBuildSaveData()",context),/Unreadable finance/);
+ storage.set("finance","not JSON");await assert.rejects(vm.runInContext("lifeBuildSaveData()",context));
+ storage.delete("finance");storage.set("health",JSON.stringify({steps:"damaged"}));await assert.rejects(vm.runInContext("lifeBuildSaveData()",context));
+ assert.equal(storage.get("health"),JSON.stringify({steps:"damaged"}));
+});
+test("full export detects stale local records during media packing",async()=>{
+ storage.set("health",JSON.stringify({water:[{id:"sample",date:"2027-01-02",ml:200}]}));
+ context.mutate=()=>storage.set("health",JSON.stringify({water:[{id:"sample",date:"2027-01-02",ml:300}]}));
+ vm.runInContext("lifeReadMediaPair=async()=>{mutate();return {avatar:null,cover:null}}",context);
+ await assert.rejects(vm.runInContext("lifeBuildSaveData()",context),/Data changed during export/);
+ assert.equal(JSON.parse(storage.get("health")).water[0].ml,300);
+});
+test("full restore rechecks confirmation snapshot and exact local bytes before writing media",async()=>{
+ storage.clear();storage.set("profile",JSON.stringify({name:"Earlier"}));storage.set("account","local credential");storage.set("login","true");
+ context.payload=sample();context.expected=vm.runInContext("lifeCaptureSaveKeys()",context);
+ storage.set("profile",JSON.stringify({name:"Newer"}));
+ let mediaWrites=0;context.mediaWrite=async()=>{mediaWrites++};vm.runInContext("lifeWriteMediaPair=mediaWrite",context);
+ await assert.rejects(vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload),expected)",context),/changed during review/);
+ assert.equal(JSON.parse(storage.get("profile")).name,"Newer");assert.equal(mediaWrites,0);
+ const oldSetter=context.localStorage.setItem;context.localStorage.setItem=(k,v)=>{if(k!=="profile")oldSetter(k,v)};
+ try{await assert.rejects(vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload))",context),/could not be confirmed/);assert.equal(JSON.parse(storage.get("profile")).name,"Newer");assert.equal(mediaWrites,0);assert.equal(storage.get("account"),"local credential");}
+ finally{context.localStorage.setItem=oldSetter}
+ await vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload))",context);
+ assert.equal(mediaWrites,1);assert.equal(JSON.parse(storage.get("profile")).name,"Portable");assert.equal(storage.get("account"),"local credential");
 });

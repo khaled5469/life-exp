@@ -88,7 +88,7 @@ test("vitals are offered for local review only after protocol checks; logout cle
  assert.match(main,/discardVitalPreviews\(\)/);
  assert.match(health,/Confirm ONLY if it matches/);
  assert.match(health,/current\.token!==p\.token/);
- assert.match(health,/if\(healthDiarySave\(diary\)\)[\s\S]*clearVitalPreview/);
+ assert.match(health,/watchWriteVerified\(raw,data,result==="merged"\);return result/);assert.match(health,/saveReviewedWatchRecords\(metric,p.records\)[\s\S]*clearVitalPreview/);
  assert.match(page,/id="watchVitalHistory"/);
 });
 
