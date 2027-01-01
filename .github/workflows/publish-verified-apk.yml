@@ -1,0 +1,25 @@
+name: Publish verified LIFE EXP APK
+on:
+  push:
+    branches:
+      - apk-release-build227
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble verified signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '02c993bdcde683f2aafbecc92c7d8d8222953c2c77351ce4020e30615a16cb37  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '5bc59fe58f1e99224944a46efffa09a885e79318c2a14dc7b99551ddc3faf2b0  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-227 LIFE-EXP.apk -R "$GH_REPO" --target 44a790e29282952e013cc1ee8786271bbeaebaa9 --title 'LIFE EXP Alpha 227' --notes 'Five tested watch improvements: local storage review and private recovery; strict saved history display and export; physical verification checklist; per-type automatic save and acknowledgement evidence; stable status polling without redundant diary redraws. 147 JavaScript and 14 Java host tests passed; Android watch comparison remains pending. Export a private backup before installing. Watch estimates are not medical readings.' --latest
