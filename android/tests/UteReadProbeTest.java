@@ -20,6 +20,13 @@ public final class UteReadProbeTest {
     check(!sleep.accept(new byte[]{0x32,0,0,1,0,0,30},true));
     check(sleep.accept(new byte[]{0x31,2},false));
     check(sleep.diagnostics().contains("Control notification packets: 2")&&sleep.diagnostics().contains("Bulk notification packets: 1"));
+    UteReadProbe.Plan live=UteReadProbe.plan("live",new byte[20],new byte[20]);check(live.passive()&&live.dualNotify()&&live.request.length==0);
+    UteReadProbe listener=new UteReadProbe(live);
+    check(!listener.accept(new byte[]{(byte)0xE5,123,45,67},false));
+    check(!listener.accept(new byte[]{(byte)0x34,98,99},true));
+    check(!listener.accept(new byte[]{(byte)0x90,11,22,33},true));
+    String diag=listener.diagnostics();check(diag.contains("E5 / 4 bytes: 1")&&diag.contains("34 / 3 bytes: 1")&&diag.contains("Other packets ignored: 1"));
+    check(!diag.contains("123")&&!diag.contains("98")&&listener.reading.isEmpty()&&listener.vital==null&&listener.sleep==null&&listener.sports==null);
     System.out.println("PASS: vendor-verified read query routes and response validation");
   }
 }

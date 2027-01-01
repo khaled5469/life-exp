@@ -9,7 +9,8 @@ final class UteReadProbe {
     static final class Plan {
         final String id,label;final byte[] request;final boolean bulk;final int[] prefixes;int interval=10;
         Plan(String id,String label,boolean bulk,byte[] request,int... prefixes){this.id=id;this.label=label;this.bulk=bulk;this.request=request;this.prefixes=prefixes;}
-        boolean dualNotify(){return "sleep".equals(id)&&request.length>=2&&(request[0]&255)==0x31;}
+        boolean passive(){return "live".equals(id)&&request.length==0;}
+        boolean dualNotify(){return passive()||("sleep".equals(id)&&request.length>=2&&(request[0]&255)==0x31);}
         boolean accepts(int prefix){for(int p:prefixes)if(p==prefix)return true;return false;}
     }
     private static byte[] bytes(int... v){byte[] a=new byte[v.length];for(int i=0;i<v.length;i++)a[i]=(byte)v[i];return a;}
@@ -19,6 +20,7 @@ final class UteReadProbe {
         int f2=list(first,14),f4=list(first,8),f8=list(second,17),f9=list(second,14);
         boolean bulk=(f9&0x1000)!=0;int interval=(f8&0x200)!=0?5:10;
         switch(id){
+            case "live":return new Plan(id,"Live watch notification test",false,new byte[0],0xE5,0xE6,0xF7,0x34,0xC7,0xC8,0x44,0x3B,0x24,0xB1,0xB2,0xFD,0x31,0x32);
             case "battery":return new Plan(id,"Battery",false,bytes(0xA2),0xA2);
             case "firmware":return new Plan(id,"Firmware version",false,bytes(0xA1),0xA1);
             case "heart":{int cmd=(f2&0x4000)!=0?0xF7:0xE6;Plan p=new Plan(id,"Heart rate history",false,bytes(cmd,bulk?0xEA:0xFA),cmd);p.interval=interval;return p;}
@@ -51,7 +53,16 @@ final class UteReadProbe {
         sleep="sleep".equals(plan.id)&&(plan.request[0]&255)==0x31?new SleepHistoryPreview(java.time.LocalDate.now()):null;
         sports="sports".equals(plan.id)&&(plan.request[0]&255)==0xFD?new SportsHistoryPreview(java.time.LocalDateTime.now()):null;
     }
+    private String liveDiagnostics(){
+        StringBuilder s=new StringBuilder("Passive observation only; no measurement command sent.")
+           .append("\nControl notifications: ").append(controlPackets).append("\nBulk notifications: ").append(bulkPackets)
+           .append("\nKnown UTE packet shapes (command family, length, count only):");
+        if(shapes.isEmpty())s.append(" none");
+        for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
+        return s.append("\nNo sensor values collected or saved.").toString();
+    }
     String summaryReading(){
+        if(plan.passive())return matches+" recognized notifications · no health values";
         if(!reading.isEmpty())return reading;
         if(vital!=null&&vital.size()>0)return vital.brief();
         if(sleep!=null&&sleep.dayCount()>0)return sleep.brief();
@@ -86,6 +97,7 @@ final class UteReadProbe {
             .append("\nChannel: ").append(plan.dualNotify()?"UTE control + bulk notifications":plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching packets: ").append(matches).append("\nOther packets ignored: ").append(ignored)
             .append("\nDevice reading received: ").append(reading.isEmpty()?"no":"yes");
+        if(plan.passive())s.append("\n").append(liveDiagnostics());
         if(vital!=null)s.append("\n").append(vital.diagnostics());
         if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n").append(sleep.diagnostics());
         if(sports!=null)s.append("\n").append(sports.diagnostics());
@@ -95,7 +107,7 @@ final class UteReadProbe {
         StringBuilder s=new StringBuilder("LIFE EXP watch function test\nFunction: ").append(plan.label).append("\nChannel: ").append(plan.dualNotify()?"UTE control + bulk notifications":plan.bulk?"UTE bulk":"UTE control")
             .append("\nMatching response packets: ").append(matches).append("\nOther packets ignored: ").append(ignored);
         if(!reading.isEmpty())s.append("\nProvisional reading: ").append(reading);
-        for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
+        if(plan.passive())s.append("\n").append(liveDiagnostics());else for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
         if(vital!=null)s.append("\n\n").append(vital.report());
         if(sleep!=null)s.append("\nControl notification packets: ").append(controlPackets).append("\nBulk notification packets: ").append(bulkPackets).append("\n\n").append(sleep.report());
         if(sports!=null)s.append("\n\n").append(sports.report());

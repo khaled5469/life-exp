@@ -131,7 +131,15 @@ public final class WearableDiagnosticsActivity extends Activity {
     private Candidate selectedCandidate;
     private boolean capabilityMode,stepMode,legacyVerified;
     private int stepPhase;
-    private String requestedFunction="";
+    private String requestedFunction="",manualAction="Heart rate";
+    private android.widget.RadioGroup manualChoices;
+    private static final String[] MANUAL_ACTIONS={"Heart rate","Blood oxygen","Blood pressure","Stress","Breathing exercise / rate (if available)","Temperature (if available)","Steps (walk normally when safe)","Workout start/stop (optional)"};
+    private String selectedManualAction(){
+        if(manualChoices==null)return MANUAL_ACTIONS[0];
+        int checked=manualChoices.getCheckedRadioButtonId();
+        for(int i=0;i<manualChoices.getChildCount();i++)if(manualChoices.getChildAt(i).getId()==checked)return MANUAL_ACTIONS[i];
+        return MANUAL_ACTIONS[0];
+    }
     private boolean batchMode,batchActive,linkPicker,pausedPersistentLink;
     private Candidate batchCandidate;
     private WatchBatch batch;
@@ -176,6 +184,12 @@ public final class WearableDiagnosticsActivity extends Activity {
         root.addView(label("Identify Bluetooth services exposed by your own watch. An optional UTE capability check reads only hardware feature flags. A separate opt-in step query previews received step history; you can then review and save it locally. No watch settings, firmware or pairing changes. Keep your watch nearby and leave the existing pairing intact.",14,MUTED));
         if(linkPicker)root.addView(label("Choose your own watch to start a battery-conscious Bluetooth foreground connection with a Disconnect notification. Android may still stop it. No health readings are requested.",14,MUTED));
         else if(batchMode)root.addView(label("Choose your watch once. The 10 read-only compatibility checks will run in order, with a fresh connection per test. Keep the watch nearby and this screen open. You can stop at any time and copy a partial report. It may take several minutes.",14,MUTED));
+        else if("live".equals(requestedFunction)){
+            root.addView(label("Choose one manual action. After LIFE EXP says Listening, perform it on your watch (if that option exists). Let the reading finish or press Stop check to copy a partial report. Repeat for another action when convenient. No sensor readings or settings will be requested by the app.",14,MUTED));
+            manualChoices=new android.widget.RadioGroup(this);manualChoices.setOrientation(android.widget.RadioGroup.VERTICAL);
+            for(String action:MANUAL_ACTIONS){android.widget.RadioButton rb=new android.widget.RadioButton(this);rb.setId(View.generateViewId());rb.setText(action);rb.setTextColor(FG);manualChoices.addView(rb);}
+            manualChoices.check(manualChoices.getChildAt(0).getId());root.addView(manualChoices);
+        }
         else if(!requestedFunction.isEmpty())root.addView(label("Find and select your own watch, then confirm the read request. Test results are experimental; not for medical use.",14,MUTED));
         showOther = new CheckBox(this);showOther.setText("Show other named nearby devices");showOther.setTextColor(FG);showOther.setChecked(false);root.addView(showOther);
         scanButton = button("Find Aolon / GT6 watch"); scanButton.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){requestAndScan();}});root.addView(scanButton);
@@ -297,6 +311,12 @@ public final class WearableDiagnosticsActivity extends Activity {
                 .setMessage("LIFE EXP will connect and run battery, firmware and eight health/activity history compatibility checks sequentially. No health records are saved, no watch settings are changed, and nothing is uploaded. Keep this screen open and watch nearby. Stop any time.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Run all tests",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){startBatch(c);}}).show();return;
         }
+        if("live".equals(requestedFunction)){
+            final String action=selectedManualAction();
+            new AlertDialog.Builder(this).setTitle("Listen while you test "+action+"?")
+                .setMessage("LIFE EXP will subscribe to both watch notification channels for 75 seconds. Start the action manually on the watch after Listening appears. Only protocol packet counts are shown; no measurement command is sent, no health values saved.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Start listening",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){manualAction=action;connect(c,false,false,true);}}).show();return;
+        }
         if(!requestedFunction.isEmpty()){
             new AlertDialog.Builder(this).setTitle("Test "+UteReadProbe.label(requestedFunction)+"?")
                 .setMessage("Read the feature flags on "+c.name+", then send only the verified query for this function. Responses are previewed, not stored as health records. No watch settings, pairing or firmware changes.")
@@ -311,7 +331,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         try{WatchLinkService.connect(this,c.device,c.name);finish();}
         catch(RuntimeException e){status.setText("Could not start watch connection. Check Android nearby permissions.");}
     }
-    private final Runnable connectionTimeout=new Runnable(){@Override public void run(){if(activeGatt!=null){if(functionMode){finishFunction(functionProbe!=null&&functionProbe.matches>0?"Observation window ended; completeness is unverified.":"Timed out without a matching response.");return;}if(stepMode&&stepProbe!=null)finishStepProbe("Timed out; results may be incomplete.");else failed("Watch did not respond in time. No watch settings changed.");}}};
+    private final Runnable connectionTimeout=new Runnable(){@Override public void run(){if(activeGatt!=null){if(functionMode){if(functionProbe!=null&&functionProbe.plan.passive()&&functionPhase==4){finishFunction("Passive listening window finished.");return;}finishFunction(functionProbe!=null&&functionProbe.matches>0?"Observation window ended; completeness is unverified.":"Timed out without a matching response.");return;}if(stepMode&&stepProbe!=null)finishStepProbe("Timed out; results may be incomplete.");else failed("Watch did not respond in time. No watch settings changed.");}}};
     private void confirmCapabilityRead(){
         final Candidate candidate=selectedCandidate;
         if(candidate==null||!capabilityButton.isEnabled())return;
@@ -494,7 +514,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if(functionMode&&foreground&&gatt==activeGatt&&functionPhase==4&&functionProbe!=null&&functionNotify!=null&&
            (functionNotify.getUuid().equals(characteristic.getUuid())||(functionExtraNotify!=null&&functionExtraNotify.getUuid().equals(characteristic.getUuid())))){
             boolean done=functionProbe.accept(value,UTE_BULK_NOTIFY.equals(characteristic.getUuid()));
-            status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · "+UteReadProbe.label(requestedFunction)+" · ":"")+"Received "+functionProbe.matches+" matching packets. Waiting…");
+            status.setText(functionProbe.plan.passive()?"Listening · "+manualAction+" · "+functionProbe.matches+" recognized notifications. Stop when finished.":(batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · "+UteReadProbe.label(requestedFunction)+" · ":"")+"Received "+functionProbe.matches+" matching packets. Waiting…");
             if(done)finishFunction(functionProbe.vital==null&&functionProbe.sleep==null&&functionProbe.sports==null?"Device reading received.":"History end marker received. Review provisional values.");return;
         }
         if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=2||stepProbe==null||!UTE_NOTIFY.equals(characteristic.getUuid()))return;
@@ -539,7 +559,7 @@ public final class WearableDiagnosticsActivity extends Activity {
                 if(!canSubscribeFunction(functionExtraNotify)){finishFunction("Sleep bulk notification route unavailable. No query sent.");return;}
             }
             int required=plan.bulk?BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE:BluetoothGattCharacteristic.PROPERTY_WRITE;
-            if(functionWrite==null||(functionWrite.getProperties()&required)==0||!canSubscribeFunction(functionNotify)){finishFunction("Required notification route unavailable. No query sent.");return;}
+            if((!plan.passive()&&(functionWrite==null||(functionWrite.getProperties()&required)==0))||!canSubscribeFunction(functionNotify)){finishFunction("Required notification route unavailable. No query sent.");return;}
             functionPhase=3;subscribeFunctionNotify(gatt,functionNotify);
         }catch(SecurityException|IllegalStateException e){finishFunction("Bluetooth permission or connection lost.");}
     }
@@ -558,9 +578,16 @@ public final class WearableDiagnosticsActivity extends Activity {
         }catch(SecurityException|IllegalStateException e){finishFunction("Bluetooth permission or connection lost. No query sent.");}
     }
     private void sendFunctionRequest(BluetoothGatt gatt){
-        if(!functionMode||gatt!=activeGatt||functionPhase!=3||functionProbe==null||functionWrite==null)return;
+        if(!functionMode||gatt!=activeGatt||functionPhase!=3||functionProbe==null)return;
         try{
-            UteReadProbe.Plan plan=functionProbe.plan;int writeType=plan.bulk?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
+            UteReadProbe.Plan plan=functionProbe.plan;
+            if(plan.passive()){
+                functionPhase=4;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                handler.removeCallbacks(connectionTimeout);handler.postDelayed(connectionTimeout,75000L);
+                status.setText("Listening for 75 seconds · Start "+manualAction+" manually on your watch now.");return;
+            }
+            if(functionWrite==null){finishFunction("Query route unavailable.");return;}
+            int writeType=plan.bulk?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
             functionPhase=4;
             boolean started;
             if(Build.VERSION.SDK_INT>=33)started=gatt.writeCharacteristic(functionWrite,plan.request,writeType)==BluetoothGatt.GATT_SUCCESS;
@@ -575,6 +602,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         String summary=result==null?"LIFE EXP watch function test\nFunction: "+UteReadProbe.label(requestedFunction):result.report();
         String single=summary+"\nResult: "+reason;
         String safe=result==null?"Function: "+UteReadProbe.label(requestedFunction)+"\nNo verified query response":result.diagnostics();
+        if("live".equals(requestedFunction)){single+="\nManual action: "+manualAction;safe+="\nManual action: "+manualAction;}
         if(!batchActive){reportText=single;diagnosticText=safe;report.setText(reportText);setCopyEnabled(true);}
         recordFunction(requestedFunction,result==null?"No verified response":result.summaryReading());
         recordOutcome(selectedName,result!=null&&result.matches>0?"function-preview":"failed");
@@ -638,10 +666,11 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private void closeGatt(){
         handler.removeCallbacks(connectionTimeout);handler.removeCallbacks(stepQuietTimeout);
+        if(functionProbe!=null&&functionProbe.plan.passive())getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         BluetoothGatt old=activeGatt;activeGatt=null;recordLink("disconnected");stepMode=false;stepPhase=0;stepProbe=null;functionMode=false;functionPhase=0;functionProbe=null;firstFeatures=null;functionWrite=null;functionNotify=null;functionExtraNotify=null;functionPendingNotify=null;
         if(old!=null){try{old.disconnect();}catch(SecurityException ignored){}try{old.close();}catch(SecurityException ignored){}}
     }
-    private void cancelCheck(String text){stopScan();if(batchActive){stopBatch(text);resumePersistentLink();return;}if(activeGatt!=null)recordOutcome(selectedName,"cancelled");closeGatt();if(status!=null)status.setText(text);if(scanButton!=null)scanButton.setEnabled(true);if(stopButton!=null)stopButton.setEnabled(false);if(stepButton!=null)stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);resumePersistentLink();}
+    private void cancelCheck(String text){stopScan();if(batchActive){stopBatch(text);resumePersistentLink();return;}if(functionMode&&functionProbe!=null&&functionProbe.plan.passive()){finishFunction("Passive listening stopped; partial diagnostics.");resumePersistentLink();return;}if(activeGatt!=null)recordOutcome(selectedName,"cancelled");closeGatt();if(status!=null)status.setText(text);if(scanButton!=null)scanButton.setEnabled(true);if(stopButton!=null)stopButton.setEnabled(false);if(stepButton!=null)stepButton.setEnabled(selectedCandidate!=null&&legacyVerified);resumePersistentLink();}
     private void setCopyEnabled(boolean enabled){
         copyButton.setEnabled(enabled&&!diagnosticText.isEmpty());
         fullCopyButton.setEnabled(enabled&&!reportText.isEmpty());

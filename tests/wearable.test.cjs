@@ -93,9 +93,19 @@ test("vitals are offered for local review only after protocol checks; logout cle
 
 test("legacy sleep subscribes both verified notification channels before sending its sole read request",()=>{
  const probe=read("android/src/com/aesterisk/lifeexp/UteReadProbe.java");
- assert.match(probe,/boolean dualNotify\(\)\{return "sleep"\.equals\(id\)/);
+ assert.match(probe,/boolean dualNotify\(\)\{return passive\(\)\|\|\("sleep"\.equals\(id\)/);
  assert.match(activity,/functionExtraNotify=bulk==null\?null:bulk\.getCharacteristic\(UTE_BULK_NOTIFY\)/);
  assert.match(activity,/functionPendingNotify==functionNotify\)subscribeFunctionNotify\(gatt,functionExtraNotify\);\s*else sendFunctionRequest/);
  assert.match(activity,/functionExtraNotify\.getUuid\(\)\.equals\(characteristic\.getUuid\(\)\)/);
  assert.match(activity,/functionExtraNotify=null;functionPendingNotify=null/);
+});
+
+test("live manual test exposes checklist, listens only and stops with safe counts",()=>{
+ const probe=read("android/src/com/aesterisk/lifeexp/UteReadProbe.java"),health=read("assets/health.js");
+ assert.match(probe,/case "live":return new Plan\(id,"Live watch notification test",false,new byte\[0\]/);
+ assert.match(activity,/MANUAL_ACTIONS=\{"Heart rate","Blood oxygen","Blood pressure","Stress"/);
+ assert.match(activity,/if\(plan\.passive\(\)\)\{[\s\S]*postDelayed\(connectionTimeout,75000L\);[\s\S]*return;[\s\S]*writeCharacteristic\(/);
+ assert.match(activity,/Passive listening stopped; partial diagnostics/);
+ assert.match(page,/id="watchLiveTest"/);
+ assert.match(health,/id==="all"\|\|id==="live"/);
 });

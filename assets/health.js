@@ -397,10 +397,12 @@ function renderWatchFunctions(){
  let data={};try{data=JSON.parse(bridge?.getWatchFunctionResults?.()||"{}")||{}}catch(e){}
  host.innerHTML=WATCH_TESTS.map(([id,name,detail])=>'<div class="watch-function-row"><div><strong>'+lifeEscape(name)+'</strong><small>'+lifeEscape(detail)+'</small><span class="small">'+lifeEscape(typeof data[id]==="string"?data[id]:"Not tested")+'</span></div><button type="button" class="secondary" data-watch-test="'+id+'" onclick="testWatchFunction(this.dataset.watchTest)" '+(available?"":"disabled")+'>Test</button></div>').join("");
  const batchButton=document.getElementById("watchRunAll");if(batchButton)batchButton.disabled=!available;
+ const liveButton=document.getElementById("watchLiveTest");if(liveButton)liveButton.disabled=!available;
+ const liveResult=document.getElementById("watchLiveResult");if(liveResult)liveResult.textContent=typeof data.live==="string"?data.live:"Not tested";
  document.getElementById("watchFunctionPlatform").textContent=available?"Select one function at a time. Reports stay in this session.":"The Android APK is required for direct Bluetooth tests.";
 }
 function testWatchFunction(id){
- if(storageGet(KEY_LOGIN)!=="true"||!(id==="all"||WATCH_TESTS.some(t=>t[0]===id)))return;
+ if(storageGet(KEY_LOGIN)!=="true"||!(id==="all"||id==="live"||WATCH_TESTS.some(t=>t[0]===id)))return;
  const bridge=window.LifeExpAndroid;
  if(bridge&&typeof bridge.openWatchFunction==="function")bridge.openWatchFunction(id);else lifeToast("Watch tests require the Android APK.");
 }
