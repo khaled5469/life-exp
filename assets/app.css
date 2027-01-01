@@ -1589,3 +1589,62 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.life-select-but
 .watch-day-metric>strong{font:780 clamp(19px,5vw,26px)/1.15 ui-monospace,Consolas,monospace;letter-spacing:-.04em;overflow-wrap:anywhere}
 .watch-day-nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.65fr) minmax(0,1fr);gap:5px}
 .watch-day-nav button{min-height:44px;font-size:11px;padding:8px 4px;white-space:normal;line-height:1.25}
+
+/* Saved hourly watch steps: explicit absent readings and numerical zero. */
+.watch-hour-details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:13px;padding:8px 0;min-height:38px}
+.watch-hour-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.watch-hour{min-width:0;display:grid;gap:5px;padding:8px 6px;border-radius:8px;border:1px solid var(--border);background:var(--panel2)}
+.watch-hour>span{font:600 10px/1.2 ui-monospace,Consolas,monospace;color:var(--muted)}
+.watch-hour>strong{font:750 13px/1.15 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.watch-hour-track{height:3px;border-radius:3px;background:var(--border);overflow:hidden}
+.watch-hour-track>i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.watch-hour.missing{background:var(--panel);border-style:dashed}
+.watch-hour.missing>strong{color:var(--muted)}
+.watch-hour.missing .watch-hour-track{visibility:hidden}
+@media(min-width:600px){.watch-hour-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* Sleep composition uses only observed stage totals; no invented timeline. */
+.watch-sleep-share{margin:12px 0;display:grid;gap:10px}
+.watch-sleep-stack{display:flex;gap:2px;min-height:14px;border-radius:5px;overflow:hidden;background:var(--panel2)}
+.watch-sleep-stack>i{min-width:0;flex-basis:0}
+.stage-deep{background:#6479cf}.stage-light{background:#42a3ba}.stage-rem{background:#8b63bf}.stage-awake{background:#c78f4c}
+.watch-sleep-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.watch-sleep-legend>div{display:grid;grid-template-columns:9px minmax(0,1fr);align-items:center;gap:4px 6px;border:1px solid var(--border);border-radius:8px;padding:7px 6px;background:var(--panel2);min-width:0}
+.watch-sleep-legend i{width:9px;height:9px;border-radius:3px}
+.watch-sleep-legend span{font-size:11px;color:var(--muted)}
+.watch-sleep-legend strong{grid-column:2;font-size:13px;overflow-wrap:anywhere}
+.watch-sleep-week{margin:12px 0}
+.watch-sleep-week .section-heading h3{font-size:14px;margin:0}
+.watch-sleep-week .section-heading small{font-size:11px;color:var(--muted)}
+.watch-sleep-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+button.watch-sleep-night{display:grid;gap:5px;min-width:0;min-height:54px;padding:7px 5px;text-align:left;border:1px solid var(--border);color:var(--text);background:var(--panel2);border-radius:8px;font-size:11px}
+.watch-sleep-night.active{border-color:var(--accent)}
+.watch-sleep-night.missing{border-style:dashed;color:var(--muted);background:var(--panel)}
+.watch-sleep-night strong{font-size:11px;overflow-wrap:anywhere}
+.watch-sleep-night-track{height:3px;background:var(--border);border-radius:3px;overflow:hidden}
+.watch-sleep-night-track>i{display:block;height:100%;background:var(--accent)}
+.watch-sleep-night.missing .watch-sleep-night-track{visibility:hidden}
+@media(min-width:600px){.watch-sleep-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+
+/* Watch vital history: observed points only, no invented connecting line. */
+.watch-vital-plot{margin:12px 0 8px;min-width:0}
+.watch-vital-plot-scale{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font:600 10px/1.4 ui-monospace,Consolas,monospace}
+.watch-vital-plot-scale span:first-child::before{content:"Max scale "}
+.watch-vital-plot-scale span:last-child::before{content:"Min scale "}
+.watch-vital-plot svg{display:block;width:100%;height:auto;overflow:visible}
+.watch-vital-grid{stroke:var(--border);stroke-width:1;fill:none}
+.watch-vital-points{fill:var(--accent)}
+.watch-vital-plot-times{display:flex;justify-content:space-between;gap:2px;color:var(--muted);font:600 9px/1.35 ui-monospace,Consolas,monospace;padding:0 2px}
+
+/* Watch session history by actual start day; no inferred inactive days. */
+.watch-sports-week{margin:12px 0;padding:10px 0;border-bottom:1px solid var(--border)}
+.watch-sports-week h3{font-size:14px;margin:0}
+.watch-sports-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px}
+.watch-sports-day{min-width:0;display:grid;gap:7px;text-align:center;padding:8px 2px;min-height:57px;color:var(--text);border:1px solid transparent;background:transparent;border-radius:7px;cursor:pointer}
+.watch-sports-day>span{color:var(--muted);font-size:9px;line-height:1.2;overflow-wrap:anywhere}
+.watch-sports-day>strong{font-size:13px;font-variant-numeric:tabular-nums}
+.watch-sports-day.active>span,.watch-sports-day.active>strong{color:var(--accent)}
+.watch-sports-day.missing>strong{color:var(--muted)}
+.watch-sports-day-track{height:4px;border-radius:3px;overflow:hidden;background:var(--border)}
+.watch-sports-day-track>i{display:block;height:100%;background:var(--accent)}
+.watch-sports-day.missing .watch-sports-day-track{visibility:hidden}

@@ -177,7 +177,27 @@ function renderAutoWatchStatus(){
   return '<div class="watch-function-row"><div><strong>'+lifeEscape(label)+'</strong><small>'+lifeEscape(pending+result)+'</small>'+stored+'</div></div>';
  }).join("");
 }
+/* A complete local-day step reading view. Missing and measured zero
+ * remain distinguishable; no interpolation, no totals across days. */
+function watchStepHourModel(rows,date){
+ const byHour=new Map(healthStepMerge([],rows.filter(r=>r?.date===date)).map(r=>[r.hour,r.steps]));
+ const hours=Array.from({length:24},(_,hour)=>({hour,steps:byHour.has(hour)?byHour.get(hour):null}));
+ const reported=hours.filter(r=>r.steps!==null),max=Math.max(1,...reported.map(r=>r.steps));
+ return {hours,reported:reported.length,total:reported.reduce((n,r)=>n+r.steps,0),max};
+}
+function renderWatchStepHours(diary=healthDiaryLoad()){
+ const host=document.getElementById("watchHourlySteps");if(!host)return;
+ const readable=autoWatchStoredSummary().readable,model=watchStepHourModel(diary.steps||[],healthDiaryDay),fmt=n=>n.toLocaleString("en-MY");
+ const summary=document.getElementById("watchHourlyStepNote");
+ summary.textContent=!readable?"Saved step history could not be read.":model.reported?fmt(model.total)+" received steps · "+model.reported+" of 24 hours reported.":"No saved hourly readings for this date.";
+ host.innerHTML=model.hours.map(r=>{
+  const label=String(r.hour).padStart(2,"0")+":00",value=readable?r.steps:null,missing=value===null;
+  const bar=missing?0:Math.round(100*value/model.max);
+  return '<div role="listitem" class="watch-hour'+(missing?' missing':'')+'" aria-label="'+label+', '+(missing?(readable?'not reported':'history unavailable'):fmt(value)+' steps')+'"><span>'+label+'</span><div class="watch-hour-track" aria-hidden="true"><i style="width:'+bar+'%"></i></div><strong>'+(missing?'—':fmt(value))+'</strong></div>';
+ }).join("");
+}
 function renderStepTracker(diary=healthDiaryLoad()){
+ renderWatchStepHours(diary);
  const host=document.getElementById("healthStepTotal");if(!host)return;
  const d=healthStepDaily(diary.steps||[],healthDiaryDay),fmt=n=>n.toLocaleString("en-MY"),dates=healthWeekDays(healthDiaryDay);
  host.textContent=d.count?fmt(d.total)+" steps":"No steps recorded";
@@ -196,14 +216,14 @@ function refreshWearableReturn(){
  if(healthStepPreview()&&activeScreenId==="healthScreen"&&healthTab!=="watch")setHealthTab("overview");
 }
 async function reviewHealthSteps(){
- const p=healthStepPreview();if(!p)return lifeToast("No new step readings to review.");
+ const fromWatch=healthTab==="watch",p=healthStepPreview();if(!p)return lifeToast("No new step readings to review.");
  const days=[...new Set(p.records.map(r=>r.date))].sort().reverse(),detail=days.map(date=>{const d=healthStepDaily(p.records,date);return date+": "+d.total.toLocaleString("en-MY")+" steps ("+d.count+" hours)"}).join("\n");
  if(!await lifeConfirm("Save these watch readings locally? Matching date/hour readings are replaced only by newer readings, never added twice. Unreported hours stay unchanged. Use this tracker with one watch.\n\n"+detail,"Save watch steps?"))return;
  const current=healthStepPreview();if(!current||current.token!==p.token)return lifeToast("The step preview changed. Review again.");
  const diary=healthDiaryLoad();diary.steps=healthStepMerge(diary.steps,p.records);
  if(healthDiarySave(diary)){
   try{window.LifeExpAndroid?.clearStepPreview?.(p.token)}catch(e){}
-  healthDiaryDay=days[0];renderHealthDiary();setHealthTab("overview");lifeToast("Watch step readings saved. No duplicate counting.");
+  healthDiaryDay=days[0];renderHealthDiary();setHealthTab(fromWatch?"watch":"overview");lifeToast("Watch step readings saved. No duplicate counting.");
  }
 }
 async function removeHealthStepsDay(){
@@ -223,14 +243,41 @@ function healthVitalPreview(metric){
 }
 function healthVitalName(metric){return metric==="heart"?"Heart rate":"Blood oxygen"}
 function healthVitalUnit(metric){return metric==="heart"?" bpm":"%"}
+/* Plot recorded local-day samples at their actual minute, never interpolate.
+ * Keep the numeric scale explicit and leave missing periods blank. */
+function watchVitalPlotModel(rows,metric,date,today=lifeDateToday()){
+ if(!["heart","oxygen"].includes(metric)||!lifeValidDate(date)||date>today)return {points:[],min:null,max:null};
+ const samples=healthVitalMerge([],rows.filter(r=>r?.metric===metric&&r.date===date));
+ if(!samples.length)return {points:[],min:null,max:null};
+ const min=Math.min(...samples.map(r=>r.value)),max=Math.max(...samples.map(r=>r.value));
+ const low=min===max?min-1:min,high=min===max?max+1:max;
+ const points=samples.map(r=>{
+  const minute=Number(r.time.slice(0,2))*60+Number(r.time.slice(3));
+  return {time:r.time,value:r.value,minute,x:8+284*minute/1440,y:8+80*(high-r.value)/(high-low)};
+ });
+ return {points,min,max,low,high};
+}
+function watchVitalPlotMarkup(rows,metric,date){
+ const m=watchVitalPlotModel(rows,metric,date),unit=healthVitalUnit(metric);
+ if(!m.points.length)return "";
+ const label=healthVitalName(metric)+", "+m.points.length+" saved readings, "+m.min+unit+" to "+m.max+unit+". Points only; gaps are missing readings.";
+ return '<div class="watch-vital-plot"><div class="watch-vital-plot-scale"><span>'+m.high+unit+'</span><span>'+m.low+unit+'</span></div>'+
+  '<svg viewBox="0 0 300 96" role="img" aria-label="'+lifeEscape(label)+'"><g class="watch-vital-grid" aria-hidden="true">'+
+  [0,6,12,18,24].map(h=>'<line x1="'+(8+284*h/24)+'" x2="'+(8+284*h/24)+'" y1="8" y2="88"/>').join("")+
+  [8,48,88].map(y=>'<line x1="8" x2="292" y1="'+y+'" y2="'+y+'"/>').join("")+
+  '</g><g class="watch-vital-points" aria-hidden="true">'+m.points.map(p=>'<circle cx="'+p.x.toFixed(2)+'" cy="'+p.y.toFixed(2)+'" r="2.2"/>').join("")+'</g></svg>'+
+  '<div class="watch-vital-plot-times" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>'+
+  '<p class="small">Actual saved samples · local time · gaps are missing data. Scale follows this day’s readings.</p></div>';
+}
 function renderVitalTracker(diary=healthDiaryLoad()){
  const host=document.getElementById("watchVitalHistory");if(!host)return;
- const rows=diary.vitals||[];
+ const readable=autoWatchStoredSummary().readable,rows=readable&&healthDiaryDay<=lifeDateToday()?(diary.vitals||[]):[];
  host.innerHTML=["heart","oxygen"].map(metric=>{
   const day=healthVitalDaily(rows,metric,healthDiaryDay),p=healthVitalPreview(metric),unit=healthVitalUnit(metric);
   const text=day.count?day.latest.value+unit:"No saved readings";
-  const detail=day.count?day.count+" readings · "+day.min+unit+" – "+day.max+unit+" · mean "+day.mean+unit+" · latest "+day.latest.time:"No readings saved for this day.";
+  const detail=day.count?day.count+" readings · "+day.min+unit+" – "+day.max+unit+" · mean "+day.mean+unit+" · latest "+day.latest.time:readable?"No readings saved for this day.":"Saved readings could not be read.";
   return '<div class="panel health-watch-card"><div class="section-heading"><h2>'+healthVitalName(metric)+'</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div><strong>'+lifeEscape(text)+'</strong><p class="small">'+lifeEscape(detail)+'</p>'+
+   watchVitalPlotMarkup(rows,metric,healthDiaryDay)+
    (p?'<button type="button" class="primary full" data-vital="'+metric+'" onclick="reviewHealthVitals(this.dataset.vital)">Compare &amp; save '+p.records.length+' readings</button><p class="small">Compare the displayed time/value with Aolon first.</p>':'')+
    (day.count?'<details><summary class="small">View saved readings</summary><div style="max-height:240px;overflow:auto">'+day.items.map(r=>'<div class="watch-function-row"><span>'+lifeEscape(r.time)+'</span><strong>'+r.value+unit+'</strong></div>').join("")+'</div></details><button type="button" class="secondary full" data-vital="'+metric+'" onclick="removeHealthVitalsDay(this.dataset.vital)">Remove this day’s readings</button>':'')+'</div>';
  }).join("");
@@ -280,11 +327,39 @@ function healthSleepPreview(){
 }
 function healthSleepDuration(r){const n=r.deep+r.light+r.rem;return Math.floor(n/60)+"h "+n%60+"m"}
 function healthSleepDetail(r){return "Deep "+r.deep+" min · Light "+r.light+" min · REM "+r.rem+" min · Awake "+r.awake+" min"}
+/* Watch-reported stage totals only; a proportional composition is not a
+ * timeline. The seven-night record set distinguishes missing nights. */
+function watchSleepStageModel(row){
+ if(!healthSleepValid(row))return null;
+ const stages=[["deep","Deep"],["light","Light"],["rem","REM"],["awake","Awake"]].map(([key,label])=>({key,label,minutes:row[key]}));
+ return {stages,asleep:row.deep+row.light+row.rem,total:stages.reduce((n,r)=>n+r.minutes,0)};
+}
+function watchSleepWeekModel(rows,date,today=lifeDateToday()){
+ if(!lifeValidDate(date)||!lifeValidDate(today))return {nights:[],reported:0,max:1};
+ const end=date>today?today:date,byDate=new Map(healthSleepMerge([],rows).map(r=>[r.date,r]));
+ const nights=Array.from({length:7},(_,i)=>{const day=plannerPlusDays(end,i-6),model=watchSleepStageModel(byDate.get(day));return {date:day,model}});
+ return {nights,reported:nights.filter(n=>n.model).length,max:Math.max(1,...nights.map(n=>n.model?.asleep||0))};
+}
+function watchSleepStageMarkup(model){
+ if(!model)return "";
+ return '<div class="watch-sleep-share" role="img" aria-label="'+lifeEscape(model.stages.map(s=>s.label+" "+s.minutes+" minutes").join(", "))+'">'+
+  '<div class="watch-sleep-stack" aria-hidden="true">'+model.stages.filter(s=>s.minutes>0).map(s=>'<i class="stage-'+s.key+'" style="flex-grow:'+s.minutes+'"></i>').join("")+'</div>'+
+  '<div class="watch-sleep-legend" aria-hidden="true">'+model.stages.map(s=>'<div><i class="stage-'+s.key+'"></i><span>'+s.label+'</span><strong>'+s.minutes+' min</strong></div>').join("")+'</div></div>'+
+  '<p class="small">Stage share of '+model.total+' reported minutes, including awake. Totals only, not a sleep timeline.</p>';
+}
+function watchSleepWeekMarkup(rows,date){
+ const week=watchSleepWeekModel(rows,date);
+ return '<div class="watch-sleep-week"><div class="section-heading"><h3>Last 7 nights</h3><small>'+week.reported+' reported</small></div><div class="watch-sleep-grid">'+week.nights.map(n=>{
+  const d=new Date(n.date+"T12:00:00Z"),label=d.toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"})+" "+n.date.slice(8),m=n.model,minutes=m?.asleep;
+  return '<button type="button" data-sleep-day="'+n.date+'" onclick="healthSelectDay(this.dataset.sleepDay)" class="watch-sleep-night'+(n.date===date?' active':'')+(m?'':' missing')+'" aria-pressed="'+(n.date===date)+'" aria-label="'+n.date+', '+(m?Math.floor(minutes/60)+' hours '+minutes%60+' minutes asleep':'no saved sleep')+'"><span>'+label+'</span><div class="watch-sleep-night-track" aria-hidden="true"><i style="width:'+(m?100*minutes/week.max:0)+'%"></i></div><strong>'+(m?Math.floor(minutes/60)+'h '+minutes%60+'m':'—')+'</strong></button>';
+ }).join("")+'</div><p class="small">Asleep only · missing nights are not zero sleep. Select a night for stage totals.</p></div>';
+}
 function renderSleepTracker(diary=healthDiaryLoad()){
  const host=document.getElementById("watchSleepHistory");if(!host)return;
- const saved=diary.sleep.find(r=>r.date===healthDiaryDay),preview=healthSleepPreview();
+ const readable=autoWatchStoredSummary().readable,saved=readable&&healthDiaryDay<=lifeDateToday()?diary.sleep.find(r=>r.date===healthDiaryDay):null,preview=healthSleepPreview();
  const pending=preview?[...preview.records].reverse():[];
- host.innerHTML='<div class="panel health-watch-card"><div class="section-heading"><h2>Sleep</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div><strong>'+(saved?healthSleepDuration(saved):"No saved sleep")+'</strong><p class="small">'+(saved?healthSleepDetail(saved):"No sleep saved for this date. Missing data is not zero sleep.")+'</p>'+
+ host.innerHTML='<div class="panel health-watch-card"><div class="section-heading"><h2>Sleep</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div><strong>'+(saved?healthSleepDuration(saved):"No saved sleep")+'</strong><p class="small">'+(saved?healthSleepDetail(saved):readable?"No sleep saved for this date. Missing data is not zero sleep.":"Saved sleep history could not be read.")+'</p>'+
+  (saved?watchSleepStageMarkup(watchSleepStageModel(saved)):"")+(readable?watchSleepWeekMarkup(diary.sleep,healthDiaryDay):"")+
   (saved?'<button type="button" class="secondary full" onclick="removeHealthSleepDay()">Remove this night</button>':'')+
   (pending.length?'<p class="small">Review each night separately against Aolon. Incomplete nights are excluded.</p>'+pending.map(r=>'<div class="watch-function-row"><div><strong>'+lifeEscape(r.date)+' · '+healthSleepDuration(r)+'</strong><p class="small">'+healthSleepDetail(r)+'</p></div></div><button type="button" class="primary full" data-sleep-date="'+r.date+'" onclick="reviewHealthSleep(this.dataset.sleepDate)">Compare &amp; save '+r.date+'</button>').join(""):'')+
   '<p class="small">Watch-reported sleep stages are estimates, not medical measurements.</p></div>';
@@ -347,12 +422,42 @@ function healthSportsDetail(r){
  detail+=" · Heart rate "+(r.avgHr===null?"Unavailable":r.avgHr+" bpm avg ("+r.minHr+"–"+r.maxHr+")");
  return detail;
 }
+/* Saved watch sessions, grouped by local start date. Only explicitly
+ * recorded duration contributes; clock spans and absent durations do not. */
+function watchSportsWeekModel(rows,date,today=lifeDateToday()){
+ if(!lifeValidDate(date)||!lifeValidDate(today))return {days:[],sessions:0,durationCount:0,seconds:0};
+ const end=date>today?today:date,dates=Array.from({length:7},(_,i)=>plannerPlusDays(end,i-6)),byDate=new Map(dates.map(date=>[date,[]]));
+ for(const r of healthSportsMerge([],rows)){
+  const day=r.start.slice(0,10);
+  if(byDate.has(day))byDate.get(day).push(r);
+ }
+ const days=dates.map(date=>{
+  const items=byDate.get(date),recorded=items.filter(r=>r.durationSeconds!==null);
+  return {date,items,count:items.length,durationCount:recorded.length,seconds:recorded.reduce((n,r)=>n+r.durationSeconds,0)};
+ });
+ return {days,sessions:days.reduce((n,d)=>n+d.count,0),durationCount:days.reduce((n,d)=>n+d.durationCount,0),seconds:days.reduce((n,d)=>n+d.seconds,0)};
+}
+function watchSportsDurationText(seconds){
+ const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
+ return [h?h+"h":"",m?m+"m":"",s?s+"s":""].filter(Boolean).join(" ")||"0s";
+}
+function watchSportsWeekMarkup(rows,date){
+ const m=watchSportsWeekModel(rows,date),max=Math.max(1,...m.days.map(d=>d.count));
+ if(!m.days.length)return "";
+ const duration=m.durationCount?watchSportsDurationText(m.seconds)+" recorded duration · "+m.durationCount+" of "+m.sessions+" sessions":"No saved recorded durations";
+ return '<div class="watch-sports-week"><div class="section-heading"><h3>Last 7 days</h3><small>'+m.sessions+' saved sessions</small></div>'+
+  '<p class="small">'+lifeEscape(duration)+'</p><div class="watch-sports-grid">'+m.days.map(d=>{
+   const label=new Date(d.date+"T12:00:00Z").toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"})+" "+d.date.slice(8),summary=d.count?d.count+" saved "+(d.count===1?"session":"sessions"):"No saved session";
+   return '<button type="button" data-sports-day="'+d.date+'" onclick="selectSavedWatchDay(this.dataset.sportsDay)" class="watch-sports-day'+(d.date===date?' active':'')+(d.count?'':' missing')+'" aria-pressed="'+(d.date===date)+'" aria-label="'+d.date+', '+summary+'"><span>'+label+'</span><div class="watch-sports-day-track" aria-hidden="true"><i style="width:'+(100*d.count/max)+'%"></i></div><strong>'+(d.count?d.count:"—")+'</strong></button>';
+  }).join("")+'</div><p class="small">Select a day for its sessions. Missing days are not confirmed rest days. Clock spans are not recorded duration.</p></div>';
+}
 function renderSportsTracker(diary=healthDiaryLoad()){
  const host=document.getElementById("watchSportsHistory");if(!host)return;
- const saved=diary.watchSports.filter(r=>r.start.slice(0,10)===healthDiaryDay),preview=healthSportsPreview(),pending=preview?[...preview.records].reverse():[];
+ const readable=autoWatchStoredSummary().readable,rows=readable?(diary.watchSports||[]):[],saved=healthDiaryDay<=lifeDateToday()?healthSportsMerge([],rows).filter(r=>r.start.slice(0,10)===healthDiaryDay):[],preview=healthSportsPreview(),pending=preview?[...preview.records].reverse():[];
  const row=(r,action)=>'<div class="watch-function-row"><div><strong>'+lifeEscape(healthSportsName(r.mode))+' · '+lifeEscape(r.start.replace("T"," "))+'</strong><p class="small">'+lifeEscape(healthSportsDetail(r))+'</p></div></div><button type="button" class="'+(action==="review"?"primary":"secondary")+' full" data-sports-key="'+lifeEscape(healthSportsKey(r))+'" onclick="'+(action==="review"?"reviewHealthSports":"removeHealthSports")+'(this.dataset.sportsKey)">'+(action==="review"?"Compare &amp; save":"Remove session")+'</button>';
  host.innerHTML='<div class="panel health-watch-card"><div class="section-heading"><h2>Watch workouts</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div>'+
-  (saved.length?saved.map(r=>row(r,"remove")).join(""):'<p class="small">No watch workouts saved for this date.</p>')+
+  (readable?watchSportsWeekMarkup(rows,healthDiaryDay):'')+
+  (saved.length?saved.map(r=>row(r,"remove")).join(""):'<p class="small">'+(readable?"No watch workouts saved for this date.":"Saved watch history could not be read.")+'</p>')+
   (pending.length?'<p class="small">Review each session against Aolon. Missing duration remains unavailable.</p>'+pending.map(r=>row(r,"review")).join(""):'')+
   '<p class="small">Watch estimates are stored separately to avoid counting the same workout or calories twice.</p></div>';
 }
@@ -475,6 +580,7 @@ function renderWatchDaySummary(diary=healthDiaryLoad()){
   const b=document.getElementById(id);b.dataset.day=readable?date:"";b.disabled=!readable||!date;b.title=readable&&date?plannerDateText(date):"No saved day";
  }
  document.getElementById("watchDayToday").disabled=healthDiaryDay===today;
+ const exportButton=document.getElementById("watchDayCsvExport");if(exportButton)exportButton.disabled=!readable||healthDiaryDay>today||!model.count;
 }
 /* Pending native previews and saved day counts are deliberately separate.
  * A response packet or test result string is not evidence of a usable import. */

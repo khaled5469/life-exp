@@ -1,4 +1,4 @@
-const CACHE_NAME = "life-exp-v42";
+const CACHE_NAME = "life-exp-v43";
 
 const FILES_TO_CACHE = [
   "./",

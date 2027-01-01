@@ -71,3 +71,43 @@ async function importWatchHistory(event){
  }catch(e){lifeToast("Could not merge watch history. Existing records were not replaced.")}
  finally{lifeSaveBusy=false}
 }
+
+/* One selected day, readable spreadsheet export. No device identifier,
+ * profile or pending native data; only actual validated saved measurements. */
+function watchDayCsvRows(data,date,today=lifeDateToday()){
+ if(!lifeValidDate(date)||!lifeValidDate(today)||date>today)throw Error("Invalid selected date");
+ const d=watchTransferRecords(data,today),rows=[];
+ const add=(type,time,mode,metric,value,unit)=>{
+  if(value!==null)rows.push(["ute-watch",type,date,time,mode,metric,value,unit]);
+ };
+ for(const r of d.steps.filter(r=>r.date===date))add("hourly_steps",String(r.hour).padStart(2,"0")+":00","","steps",r.steps,"steps");
+ for(const r of d.vitals.filter(r=>r.date===date))add("vital",r.time,"",r.metric==="heart"?"heart_rate":"blood_oxygen",r.value,r.metric==="heart"?"bpm":"percent");
+ for(const r of d.sleep.filter(r=>r.date===date))for(const stage of ["deep","light","rem","awake"])add("sleep_stage_total","","",stage,r[stage],"minutes");
+ for(const r of d.watchSports.filter(r=>r.start.slice(0,10)===date)){
+  const time=r.start.slice(11),mode=r.mode;
+  add("workout",time,mode,"session",1,"session");
+  for(const [key,metric,unit] of [["spanSeconds","clock_span","seconds"],["durationSeconds","recorded_duration","seconds"],["steps","steps","steps"],["kcal","reported_energy","kcal"],["distanceMeters","distance","metres"],["jumps","jumps","jumps"],["avgHr","average_heart_rate","bpm"],["minHr","minimum_heart_rate","bpm"],["maxHr","maximum_heart_rate","bpm"]])add("workout",time,mode,metric,r[key],unit);
+ }
+ return rows;
+}
+function watchDayCsv(rows){
+ const header=["source","record_type","local_date","local_time","activity_code","metric","value","unit"];
+ return "\ufeff"+[header,...rows].map(row=>row.map(value=>{
+  let s=String(value??"");
+  if(typeof value!=="number"&&/^\s*[=+@-]/.test(s))s="'"+s;
+  return '"'+s.replace(/"/g,'""')+'"';
+ }).join(",")).join("\r\n")+"\r\n";
+}
+async function exportWatchDayCsv(){
+ if(storageGet(KEY_LOGIN)!=="true"||lifeSaveBusy)return;
+ const date=healthDiaryDay;
+ lifeSaveBusy=true;
+ try{
+  const {raw,records}=watchTransferReadLocal(),rows=watchDayCsvRows(records,date);
+  if(!rows.length){lifeToast("No saved watch readings for this date.");return}
+  if(!await lifeConfirm("Export "+rows.length+" saved measurement rows for "+date+" as a private, unencrypted CSV? It includes only watch history for that local day, not pending readings, your profile, finances or watch identifier. Missing measurements are omitted. Keep the file in trusted storage. Use Watch history backup for a restorable JSON file.","Export saved watch day?"))return;
+  if(storageGet(KEY_LOGIN)!=="true"||healthDiaryDay!==date||localStorage.getItem(HEALTH_DIARY_KEY)!==raw)throw Error("History or selection changed");
+  if(await lifeDownloadBlob(new Blob([watchDayCsv(rows)],{type:"text/csv;charset=utf-8"}),"life-exp-watch-"+date+".csv")==="browser")lifeToast("Saved watch day exported. Keep it private.");
+ }catch(e){lifeToast("Watch day could not be exported. No records changed. Refresh and try again.")}
+ finally{lifeSaveBusy=false}
+}

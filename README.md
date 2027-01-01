@@ -69,3 +69,13 @@ Health → Workouts → Wearable lab → Inspect watch opens a native diagnostic
 Aolon advertises the GT6 Pro's Bluetooth connectivity and Strava/Apple Health sync, but direct Android Health Connect compatibility and a public GT6 Pro data protocol are not verified. See [Aolon product specifications](https://my.aolon.net/en/products/gt6pro), [Android BLE documentation](https://developer.android.com/develop/connectivity/bluetooth/ble/ble-overview), and [Gadgetbridge device support](https://gadgetbridge.org/gadgets/). Actual watch service discovery needs a physical Android device and watch. The Aolon companion v1.0.9.5 contains UTE service UUIDs and feature-dependent step sync paths, verified via static inspection of a user-provided APK without executing it. If service 55FF and read-capable 56FF/34F1 are present, a separate optional diagnostic action reads the 20-byte UTE hardware capability bitmap and reports only the step-route flag. It does not sync step history. Direct sync requires physical confirmation of the specific watch and packet format.
 
 Watch validation, sync, and display are in assets/wearable.js. The Watch tab displays saved steps, latest heart/oxygen, sleep, and workout sessions by date. Jump directly between dates with saved watch history. Missing is not zero.
+
+The Watch tab includes a read-only 24-hour step breakdown showing local saved records with explicit missing hours, numerical zero, and a partial-day total; manual review stays on the Watch tab when initiated there.
+
+- Watch sleep history includes a stage-total composition (not a timeline) and seven-night selection, distinguishing missing nights from actual recorded sleep.
+
+- Saved heart-rate and blood-oxygen history plots actual minute-stamped observations without interpolation. The numeric scale is shown for each day, and the exact saved readings remain available below each plot.
+
+- Watch workout history includes a seven-day saved-session overview and exact reported duration coverage, excluding clock spans and unavailable durations, separate from manual workout totals.
+
+- Export a selected Watch day as a CSV for private spreadsheet comparison. Only validated saved local-day measurements are emitted (actual zeros retained, unknown fields omitted; watch clock span kept separate from recorded duration); no profile, finance or device identifier. Use the existing watch-only JSON backup for restoration.

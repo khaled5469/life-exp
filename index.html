@@ -430,10 +430,18 @@
         <div id="watchDayMetrics" class="watch-day-grid"></div>
         <p id="watchDayCoverage" class="small"></p>
         <div class="watch-day-nav" aria-label="Browse saved watch days"><button id="watchDayOlder" type="button" class="secondary" onclick="selectSavedWatchDay(this.dataset.day)" disabled>‹ Older saved</button><button type="button" id="watchDayToday" class="secondary" onclick="selectSavedWatchDay(lifeDateToday())">Today</button><button id="watchDayNewer" type="button" class="secondary" onclick="selectSavedWatchDay(this.dataset.day)" disabled>Newer saved ›</button></div>
+        <button id="watchDayCsvExport" type="button" class="secondary full" onclick="exportWatchDayCsv()" disabled>Export selected day (CSV)</button>
+        <p class="small">CSV is for viewing in a spreadsheet; use Watch history backup for restore.</p>
         <p class="small">Only locally saved watch history is shown. Missing readings are not zero, and workout energy is not added to manual workout totals.</p>
       </section>
       <div class="panel"><div class="section-heading"><h2>Automatic sync</h2><button id="watchSyncNow" type="button" class="secondary" onclick="syncWatchNow()" disabled>Sync now</button></div><p class="small" id="watchAutoSyncStatus" role="status">Select your watch to begin.</p><p class="small" id="watchLastAutoCycle">No completed cycle this session.</p><p class="small" id="watchStoredHistoryNote">Stored history includes earlier manual and imported watch records.</p><div id="watchAutoSyncResults"></div><button type="button" class="secondary full" onclick="showAutoWatchDiagnostics()">Sync diagnostics</button><button type="button" class="secondary full" onclick="openWatchHistoryTransfer()">Watch history backup</button><p class="small">Watch-reported estimates; not medical measurements. Unverified blood pressure, stress and breathing remain manual diagnostics. No data is uploaded.</p></div>
       <div class="panel"><div class="section-heading"><h2>Review &amp; saved data</h2></div><p id="watchReviewSummary" class="small" role="status"></p><div id="watchReviewQueue"></div><p class="small">Only validated local previews are eligible for review. Saved records stay on this device. Missing data is not a zero reading.</p></div>
+      <section class="panel watch-hour-panel" aria-label="Saved hourly steps">
+        <div class="section-heading"><div><p class="mc-kicker">ACTIVITY / LOCAL DAY</p><h2>Hourly steps</h2></div></div>
+        <p id="watchHourlyStepNote" class="small"></p>
+        <details class="watch-hour-details" open><summary>24-hour breakdown</summary><div role="list" aria-label="Step readings by local hour" id="watchHourlySteps" class="watch-hour-grid"></div></details>
+        <p class="small">Numbered cells are actual saved readings. A dash means no report, not zero steps. Partial days may change after the next sync.</p>
+      </section>
       <div id="watchVitalHistory"></div>
       <div id="watchSleepHistory"></div>
       <div id="watchSportsHistory"></div>
@@ -582,7 +590,7 @@
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202601012027224</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202602012027225</div>
   </div>
 </div>
 </section>
