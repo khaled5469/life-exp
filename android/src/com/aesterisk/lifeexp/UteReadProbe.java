@@ -7,7 +7,7 @@ import java.util.TreeMap;
 /** A bounded, read-only-request compatibility probe. Only verified vendor query routes. */
 final class UteReadProbe {
     static final class Plan {
-        final String id,label;final byte[] request;final boolean bulk;final int[] prefixes;
+        final String id,label;final byte[] request;final boolean bulk;final int[] prefixes;int interval=10;
         Plan(String id,String label,boolean bulk,byte[] request,int... prefixes){this.id=id;this.label=label;this.bulk=bulk;this.request=request;this.prefixes=prefixes;}
         boolean accepts(int prefix){for(int p:prefixes)if(p==prefix)return true;return false;}
     }
@@ -16,12 +16,12 @@ final class UteReadProbe {
     static Plan plan(String id,byte[] first,byte[] second){
         if(first==null||second==null||first.length!=20||second.length!=20)return null;
         int f2=list(first,14),f4=list(first,8),f8=list(second,17),f9=list(second,14);
-        boolean bulk=(f9&0x1000)!=0;
+        boolean bulk=(f9&0x1000)!=0;int interval=(f8&0x200)!=0?5:10;
         switch(id){
             case "battery":return new Plan(id,"Battery",false,bytes(0xA2),0xA2);
             case "firmware":return new Plan(id,"Firmware version",false,bytes(0xA1),0xA1);
-            case "heart":{int cmd=(f2&0x4000)!=0?0xF7:0xE6;return new Plan(id,"Heart rate history",false,bytes(cmd,bulk?0xEA:0xFA),cmd);}
-            case "oxygen":return new Plan(id,"Blood oxygen history",bulk,bytes(0x34,bulk?0xEA:0xFA),0x34);
+            case "heart":{int cmd=(f2&0x4000)!=0?0xF7:0xE6;Plan p=new Plan(id,"Heart rate history",false,bytes(cmd,bulk?0xEA:0xFA),cmd);p.interval=interval;return p;}
+            case "oxygen":{Plan p=new Plan(id,"Blood oxygen history",bulk,bytes(0x34,bulk?0xEA:0xFA),0x34);p.interval=interval;return p;}
             case "pressure":return new Plan(id,"Blood pressure history",false,bytes(0xC8,0xFA),0xC8);
             case "sleep":return (f8&0x20)!=0?new Plan(id,"Sleep history",false,bytes(0xEC,1),0xEC):
                 (f4&0x40000)!=0?new Plan(id,"Sleep history",false,bytes(0x31,1),0x31,0x32):new Plan(id,"Sleep history",false,bytes(0xB3,0xFA),0xB3);
@@ -38,12 +38,25 @@ final class UteReadProbe {
     static String label(String id){Plan p=plan(id,new byte[20],new byte[20]);return p==null?"Unknown function":p.label;}
     final Plan plan;int matches,ignored;String reading="";
     final Map<String,Integer> shapes=new TreeMap<>();
-    UteReadProbe(Plan plan){this.plan=plan;}
+    final VitalHistoryPreview vital;
+    UteReadProbe(Plan plan){
+        this.plan=plan;
+        // Only the actual GT6 Pro legacy routes independently verified in the SDK.
+        boolean heart="heart".equals(plan.id)&&(plan.request[0]&255)==0xF7&&(plan.request[1]&255)==0xFA;
+        boolean oxygen="oxygen".equals(plan.id)&&!plan.bulk&&(plan.request[1]&255)==0xFA;
+        vital=heart||oxygen?new VitalHistoryPreview(plan.id,plan.interval,java.time.LocalDateTime.now()):null;
+    }
+    String summaryReading(){
+        if(!reading.isEmpty())return reading;
+        if(vital!=null&&vital.size()>0)return vital.brief();
+        return matches>0?matches+" matching packets · unverified values":"No verified response";
+    }
     boolean accept(byte[] data){
         if(data==null||data.length==0||!plan.accepts(data[0]&255)){ignored++;return false;}
         matches++;
         String shape=String.format(Locale.ROOT,"%02X / %d bytes",data[0]&255,data.length);
         if(shapes.size()<40||shapes.containsKey(shape))shapes.put(shape,shapes.getOrDefault(shape,0)+1);
+        if(vital!=null&&vital.accept(data))return true;
         if("battery".equals(plan.id)&&data.length>=2&&(data[1]&255)<=100){reading=(data[1]&255)+"%";return true;}
         if("firmware".equals(plan.id)&&data.length>=3&&data[1]!=1){
             StringBuilder value=new StringBuilder();
@@ -57,6 +70,7 @@ final class UteReadProbe {
             .append("\nMatching response packets: ").append(matches).append("\nOther packets ignored: ").append(ignored);
         if(!reading.isEmpty())s.append("\nProvisional reading: ").append(reading);
         for(Map.Entry<String,Integer> e:shapes.entrySet())s.append("\n").append(e.getKey()).append(": ").append(e.getValue());
+        if(vital!=null)s.append("\n\n").append(vital.report());
         return s.append("\nPacket counts do not verify health values or completeness. No health data saved or uploaded.").toString();
     }
 }

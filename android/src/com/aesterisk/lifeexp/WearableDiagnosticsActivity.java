@@ -463,7 +463,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if(functionMode&&foreground&&gatt==activeGatt&&functionPhase==4&&functionProbe!=null&&functionNotify!=null&&functionNotify.getUuid().equals(characteristic.getUuid())){
             boolean done=functionProbe.accept(value);
             status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · "+UteReadProbe.label(requestedFunction)+" · ":"")+"Received "+functionProbe.matches+" matching packets. Waiting…");
-            if(done)finishFunction("Device reading received.");return;
+            if(done)finishFunction(functionProbe.vital==null?"Device reading received.":"History end marker received. Review provisional values.");return;
         }
         if(!foreground||gatt!=activeGatt||!stepMode||stepPhase!=2||stepProbe==null||!UTE_NOTIFY.equals(characteristic.getUuid()))return;
         boolean shortReply=stepProbe.accept(value);
@@ -526,7 +526,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         String summary=result==null?"LIFE EXP watch function test\nFunction: "+UteReadProbe.label(requestedFunction):result.report();
         String single=summary+"\nResult: "+reason;
         if(!batchActive){reportText=single;report.setText(reportText);copyButton.setEnabled(true);}
-        recordFunction(requestedFunction,result!=null&&!result.reading.isEmpty()?result.reading:result!=null&&result.matches>0?result.matches+" matching packets · unverified values":"No verified response");
+        recordFunction(requestedFunction,result==null?"No verified response":result.summaryReading());
         recordOutcome(selectedName,result!=null&&result.matches>0?"function-preview":"failed");
         closeGatt();
         if(batchActive){
