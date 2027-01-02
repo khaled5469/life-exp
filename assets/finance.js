@@ -76,7 +76,7 @@ function plannerForecast(space,plan=plannerRead(space)){
  const overdue=(space.debts||[]).reduce((sum,d)=>sum+cents(debtOverdueAmount(d)),0);
  return {start,end,opening,income,expense,closing:balance,lowest,lowestDate,overdue,groups};
 }
-function openPlanner(){showScreen("plannerScreen");setPlannerScope(cfScope)}
+function openPlanner(){if(!lifeFeatureEnabled("planner"))return;showScreen("plannerScreen");setPlannerScope(cfScope)}
 function setPlannerScope(scope){
  if(!["personal","business"].includes(scope))return;
  cfScope=scope;
@@ -366,7 +366,7 @@ function debtPayWrite(review,data){
  lifeToast(result==="conflict"?"Finance records changed during review. Reopen and check them again.":result==="failed"?"Could not save your finance records. Device storage may be full.":"Finance save could not be confirmed. Refresh and check your records before retrying.");
  return false;
 }
-function openDebtScreen(){showScreen("debtScreen");setDebtScope(cfScope)}
+function openDebtScreen(){if(!lifeFeatureEnabled("debt"))return;showScreen("debtScreen");setDebtScope(cfScope)}
 function setDebtScope(scope){
  if(!["personal","business"].includes(scope))return;
  cfScope=scope;

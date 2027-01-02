@@ -848,7 +848,7 @@ function healthMealRowMarkup(e,editable=false,showDate=false){
 }
 let healthMealHistoryLimit=50,healthMealHistoryReviews=new Map();
 function openHealthMealHistory(){
- if(storageGet(KEY_LOGIN)!=="true")return;
+ if(storageGet(KEY_LOGIN)!=="true"||!lifeFeatureEnabled("nutrition"))return;
  if(typeof setHealthTab==="function")setHealthTab("nutrition");
  document.getElementById("healthMealHistorySearch").value="";
  document.getElementById("healthMealHistoryDateFilter").value="all";
@@ -972,6 +972,7 @@ function setHealthTab(tab){
  // Preserve older internal links while the old Progress tab is retired.
  if(tab==="progress")tab="nutrition";
  if(!["overview","nutrition","workouts","watch"].includes(tab))return;
+ if(tab!=="overview"&&!lifeFeatureEnabled(tab))tab="overview";
  healthTab=tab;
  if(tab==="overview")renderWatchCard();
  if(tab==="watch"){renderWatchFunctions();renderPersistentWatch();renderVitalTracker();renderSleepTracker();renderSportsTracker();renderWatchReviewQueue();renderWatchDaySummary();}
@@ -979,7 +980,7 @@ function setHealthTab(tab){
  document.querySelectorAll("[data-health-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.healthPanel!==tab));
 }
 function openNutritionWaterDiary(){
- if(storageGet(KEY_LOGIN)!=="true")return;
+ if(storageGet(KEY_LOGIN)!=="true"||!lifeFeatureEnabled("nutrition"))return;
  setHealthTab("nutrition");
  if(typeof activeScreenId!=="undefined"&&activeScreenId!=="healthScreen")showScreen("healthScreen");
  const title=document.getElementById("healthWaterDiaryTitle");
@@ -1048,7 +1049,7 @@ function healthWatchWorkoutText(model){
  return {value,detail:parts.join(" · ")};
 }
 function openHealthWatchWorkouts(){
- if(storageGet(KEY_LOGIN)!=="true"||activeScreenId!=="healthScreen")return;
+ if(storageGet(KEY_LOGIN)!=="true"||activeScreenId!=="healthScreen"||!lifeFeatureEnabled("watch"))return;
  setHealthTab("watch");openWatchOverviewDetail("sports");
 }
 function renderHealthWatchWorkoutSummary(view,date,now){
@@ -1060,10 +1061,11 @@ function renderHealthWatchWorkoutSummary(view,date,now){
 }
 function renderHealthPlanning(diary=healthDiaryLoad(),watchView=watchDisplaySnapshot(),now=new Date()){
  const host=document.getElementById("healthWeekStrip");if(!host)return;
- const summary=healthDailySummary(diary,healthDiaryDay),week=healthWeekDays(healthDiaryDay),watchDays=healthWatchActivityDates(watchView,week,now),fmt=n=>Math.round(n).toLocaleString("en-MY");
+ const summary=healthDailySummary(diary,healthDiaryDay),week=healthWeekDays(healthDiaryDay),watchDays=lifeFeatureEnabled("watch")?healthWatchActivityDates(watchView,week,now):new Set(),fmt=n=>Math.round(n).toLocaleString("en-MY");
+ const nutritionVisible=lifeFeatureEnabled("nutrition"),workoutVisible=lifeFeatureEnabled("workouts");
  renderHealthWatchWorkoutSummary(watchView,healthDiaryDay,now);
  host.innerHTML=week.map(day=>{
-  const d=new Date(day+"T12:00:00Z"),label=d.toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"}),manualActivity=diary.plans.some(e=>e.date===day)||diary.workouts.some(e=>e.date===day)||diary.entries.some(e=>e.date===day)||diary.water.some(e=>e.date===day)||diary.weights.some(e=>e.date===day),watchActivity=watchDays.has(day),activity=manualActivity||watchActivity;
+  const d=new Date(day+"T12:00:00Z"),label=d.toLocaleDateString("en-MY",{weekday:"short",timeZone:"UTC"}),manualActivity=(nutritionVisible&&(diary.plans.some(e=>e.date===day)||diary.entries.some(e=>e.date===day)||diary.water.some(e=>e.date===day)||diary.weights.some(e=>e.date===day)))||(workoutVisible&&diary.workouts.some(e=>e.date===day)),watchActivity=watchDays.has(day),activity=manualActivity||watchActivity;
   return '<button type="button" class="health-week-day '+(day===healthDiaryDay?"active":"")+'" aria-pressed="'+(day===healthDiaryDay)+'" data-day="'+day+'" onclick="healthSelectDay(this.dataset.day)" aria-label="'+plannerDateText(day)+(manualActivity?" · planner or diary activity":"")+(watchActivity?" · saved watch activity":"")+'"><span>'+label+'</span><strong>'+d.getUTCDate()+'</strong><i class="'+(activity?"has-activity":"")+'"></i></button>';
  }).join("");
  document.getElementById("healthDateCaption").textContent=healthDiaryDay===lifeDateToday()?"Today":plannerDateText(healthDiaryDay);

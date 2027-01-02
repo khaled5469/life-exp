@@ -39,17 +39,17 @@ test("Development is a collapsed native disclosure; ordinary review and sync sta
 });
 test("explicit stress/development navigation expands and focuses the accessible summary, not a diagnostic command",()=>{
  const vm=require("node:vm"),source=fs.readFileSync(path.join(__dirname,"../assets/wearable.js"),"utf8"),events=[];
- let login=true,tab="watch",active=null;
+ let login=true,tab="watch",active=null,visible=true;
  const disclosure={open:false},body={contains(el){return el===focusedInside}},focusedInside={};
  const summary={attributes:{},setAttribute(k,v){this.attributes[k]=v},focus(){active=this;events.push("focus")},scrollIntoView(){events.push("scroll")}};
  const nodes={watchDevelopmentDisclosure:disclosure,watchDevelopmentSummary:summary,watchDevelopmentBody:body};
- const ctx=vm.createContext({KEY_LOGIN:"login",storageGet:()=>login?"true":null,get healthTab(){return tab},document:{getElementById:id=>nodes[id]||null,get activeElement(){return active}}});
+ const ctx=vm.createContext({KEY_LOGIN:"login",storageGet:()=>login?"true":null,lifeFeatureEnabled:()=>visible,get healthTab(){return tab},document:{getElementById:id=>nodes[id]||null,get activeElement(){return active}}});
  vm.runInContext(source.slice(source.indexOf("function syncWatchDevelopmentDisclosure("),source.indexOf("function renderWatchDaySummary(")),ctx);
  const run=s=>vm.runInContext(s,ctx);
  run("syncWatchDevelopmentDisclosure()");assert.equal(summary.attributes["aria-expanded"],"false");
  login=false;run('openWatchOverviewDetail("stress")');assert.equal(disclosure.open,false);
  login=true;tab="nutrition";run('openWatchOverviewDetail("development")');assert.equal(disclosure.open,false);
- tab="watch";run('openWatchOverviewDetail("stress")');assert.equal(disclosure.open,true);assert.equal(summary.attributes["aria-expanded"],"true");assert.deepEqual(events,["focus","scroll"]);
+ tab="watch";visible=false;run('openWatchOverviewDetail("stress")');assert.equal(disclosure.open,false);visible=true;run('openWatchOverviewDetail("stress")');assert.equal(disclosure.open,true);assert.equal(summary.attributes["aria-expanded"],"true");assert.deepEqual(events,["focus","scroll"]);
  disclosure.open=false;active=focusedInside;run("syncWatchDevelopmentDisclosure()");assert.equal(summary.attributes["aria-expanded"],"false");assert.equal(active,summary);
  run('openWatchOverviewDetail("development")');assert.equal(disclosure.open,true);assert.equal(active,summary);
 });

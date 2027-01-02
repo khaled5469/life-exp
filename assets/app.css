@@ -1856,3 +1856,27 @@ body.light .eva-teaser-eyes,body.light .eva-teaser-smile{filter:none}
 .health-completed-plans{margin-top:12px;border-top:1px solid var(--border);padding-top:8px}.health-completed-plans summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:650;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}.health-completed-plans summary::-webkit-details-marker{display:none}.health-completed-plans summary:after{content:"›";margin-left:auto;font-size:20px;color:var(--accent);transform:rotate(90deg)}.health-completed-plans[open] summary:after{transform:rotate(-90deg)}.health-completed-plans summary span{font:650 11px ui-monospace,Consolas,monospace;color:var(--accent)}.health-completed-plans summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .health-meal-preview-heading{margin:12px 0 8px}.health-meal-preview-heading h3{font-size:13px;color:var(--muted);margin:0;font-weight:650}.health-meal-add{color:var(--accent);min-width:44px;min-height:44px}.health-diary-preview-row{cursor:default}.health-diary-preview-row:active{transform:none}#healthMealHistoryScreen .cashflow-header{gap:7px}#healthMealHistoryScreen .cashflow-header>div{flex:1;min-width:0}#healthMealHistoryScreen .cashflow-header h1{overflow-wrap:anywhere}#healthMealHistoryMore{margin-top:12px}
+
+/* Reversible module preference: no space or focus target for a hidden module. */
+.life-module-hidden{display:none!important}
+.life-module-options{display:grid;gap:8px;margin:12px 0}
+.life-module-options button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:12px;color:var(--text);background:var(--panel2);border:1px solid var(--border);border-radius:12px;min-height:60px}
+.life-module-options button>span:first-child{min-width:0;display:grid;gap:4px}
+.life-module-options button small{color:var(--muted);font-size:11px;line-height:1.4}
+.life-module-state{flex:none;font-size:11px;font-weight:750;color:var(--muted)}
+.life-module-options button[aria-pressed="true"] .life-module-state{color:var(--accent)}
+.life-module-options button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mission-actions[data-module-columns="1"]{grid-template-columns:1fr}
+.mission-actions[data-module-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.eva-learning-privacy{margin:14px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
+.eva-learning-privacy summary{cursor:pointer;color:var(--text);font-size:12px;font-weight:650;padding:3px 0}
+.eva-learning-privacy summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+.life-feature-hidden{display:none!important}
+.mission-grid[data-module-columns="1"]{grid-template-columns:1fr}
+.health-focus-grid:has(>button.life-feature-hidden){grid-template-columns:1fr}
+
+#healthScreen .health-tab-strip[data-visible-tabs="1"]{grid-template-columns:minmax(0,1fr)}
+#healthScreen .health-tab-strip[data-visible-tabs="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#healthScreen .health-tab-strip[data-visible-tabs="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}

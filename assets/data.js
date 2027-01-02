@@ -126,6 +126,8 @@ function lifeValidateSaveData(payload){
   const strings=["name","headline","bio","location","dateOfBirth","interests","goals","achievements","avatar","gender"];
   if(!strings.every(k=>d.profile[k]===undefined||d.profile[k]===null||text(d.profile[k])))fail();
   if(d.profile.dateOfBirth&&!lifeValidDate(d.profile.dateOfBirth))fail();
+  if(Object.hasOwn(d.profile,"modules")&&!lifeModulePrefsValid(d.profile.modules))fail();
+  if(Object.hasOwn(d.profile,"features")&&!lifeFeaturePrefsValid(d.profile.features))fail();
   if(d.profile.bloodType!==undefined&&d.profile.bloodType!==null&&!["","A+","A-","B+","B-","AB+","AB-","O+","O-"].includes(d.profile.bloodType))fail();
   if(!["height","weight"].every(k=>d.profile[k]===undefined||d.profile[k]===null||text(d.profile[k])||Number.isFinite(d.profile[k])))fail();
  }

@@ -65,12 +65,109 @@ function initializeProfileCards(){
   if(storageGet(KEY_PROFILE_CARDS)!==null)return;
   saveCards(getCards("dashboard"),"profile");
 }
+/* Reversible profile presentation preferences. They never delete records,
+ * change watch connection settings or grant E.V.A. access. Old profiles show both. */
+function lifeModulePrefsValid(value){
+ return !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===2&&Object.hasOwn(value,"finance")&&Object.hasOwn(value,"health")&&typeof value.finance==="boolean"&&typeof value.health==="boolean";
+}
+function lifeModulePrefsFromProfile(profile){
+ const value=profile?.modules;
+ return lifeModulePrefsValid(value)?{finance:value.finance,health:value.health}:{finance:true,health:true};
+}
+function lifeModulePrefs(){return lifeModulePrefsFromProfile(getProfile())}
+function lifeModuleEnabled(module){return lifeModulePrefs()[module]!==false}
+const LIFE_FEATURE_PARENT=Object.freeze({debt:"finance",planner:"finance",nutrition:"health",workouts:"health",watch:"health"});
+const LIFE_FEATURE_LABELS=Object.freeze({debt:"Debt",planner:"Financial planner",nutrition:"Nutrition",workouts:"Workouts",watch:"Smartwatch"});
+function lifeFeaturePrefsValid(value){
+ return !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===Object.keys(LIFE_FEATURE_PARENT).length&&Object.keys(LIFE_FEATURE_PARENT).every(key=>Object.hasOwn(value,key)&&typeof value[key]==="boolean");
+}
+function lifeFeaturePrefsFromProfile(profile){
+ const value=profile?.features;
+ return lifeFeaturePrefsValid(value)?{...value}:Object.fromEntries(Object.keys(LIFE_FEATURE_PARENT).map(key=>[key,true]));
+}
+function lifeFeatureVisible(feature,modules,features){
+ return Object.hasOwn(LIFE_FEATURE_PARENT,feature)&&modules[LIFE_FEATURE_PARENT[feature]]!==false&&features[feature]!==false;
+}
+function lifeFeatureEnabled(feature){
+ const profile=getProfile();return lifeFeatureVisible(feature,lifeModulePrefsFromProfile(profile),lifeFeaturePrefsFromProfile(profile));
+}
+function lifeScreenFeature(id){
+ if(id==="debtScreen")return "debt";
+ if(id==="plannerScreen")return "planner";
+ if(id==="healthMealHistoryScreen")return "nutrition";
+ if(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(id))return "watch";
+ return null;
+}
+function lifeScreenModule(id){
+ if(["financeScreen","cashFlowScreen","cashFlowAccountManagerScreen","cashFlowHistoryScreen","debtScreen","plannerScreen"].includes(id))return "finance";
+ if(["healthScreen","healthMealHistoryScreen"].includes(id)||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(id)))return "health";
+ return null;
+}
+function lifeRenderModuleVisibility(){
+ const profile=getProfile(),prefs=lifeModulePrefsFromProfile(profile),features=lifeFeaturePrefsFromProfile(profile),visible=key=>lifeFeatureVisible(key,prefs,features);
+ document.querySelectorAll("[data-life-module]").forEach(el=>el.classList.toggle("life-module-hidden",prefs[el.dataset.lifeModule]===false));
+ for(const module of ["finance","health"]){
+  const button=document.getElementById("lifeModule"+(module==="finance"?"Finance":"Health"));
+  if(button){
+   button.setAttribute("aria-pressed",String(prefs[module]));
+   button.querySelector(".life-module-state").textContent=prefs[module]?"Visible":"Hidden";
+  }
+ }
+ document.querySelectorAll("[data-life-feature]").forEach(el=>el.classList.toggle("life-feature-hidden",!visible(el.dataset.lifeFeature)));
+ document.querySelectorAll("[data-life-any-features]").forEach(el=>el.classList.toggle("life-feature-hidden",!el.dataset.lifeAnyFeatures.split(",").some(visible)));
+ for(const feature of Object.keys(LIFE_FEATURE_PARENT)){
+  const button=document.getElementById("lifeFeature"+feature[0].toUpperCase()+feature.slice(1));
+  if(button){button.setAttribute("aria-pressed",String(features[feature]));button.querySelector(".life-module-state").textContent=features[feature]?"Visible":"Hidden"}
+ }
+ const healthTabs=document.querySelector("#healthScreen .health-tab-strip");
+ if(healthTabs)healthTabs.dataset.visibleTabs=String(1+["nutrition","workouts","watch"].filter(visible).length);
+ const telemetry=document.querySelector(".mission-grid");
+ if(telemetry)telemetry.dataset.moduleColumns=String((visible("watch")?3:0)+(visible("nutrition")?1:0));
+ const actions=document.querySelector(".mission-actions");
+ if(actions){const count=(prefs.finance?2:0)+(visible("nutrition")?1:0);actions.classList.toggle("life-module-hidden",count===0);actions.dataset.moduleColumns=String(count)}
+}
+function lifeToggleModule(module){
+ if(!["finance","health"].includes(module)||activeScreenId!=="settingsScreen"||storageGet(KEY_LOGIN)!=="true")return false;
+ try{
+  const storage=window.localStorage,raw=storage.getItem(KEY_PROFILE),account=storage.getItem(KEY_ACCOUNT);
+  const profile=raw===null?null:JSON.parse(raw);
+  if(!profile||typeof profile!=="object"||Array.isArray(profile)||!account)throw Error("Profile unavailable");
+  if(Object.hasOwn(profile,"modules")&&!lifeModulePrefsValid(profile.modules))throw Error("Invalid preferences");
+  const modules=lifeModulePrefsFromProfile(profile);modules[module]=!modules[module];
+  const next=JSON.stringify({...profile,modules});
+  if(storage.getItem(KEY_PROFILE)!==raw||storage.getItem(KEY_ACCOUNT)!==account||storage.getItem(KEY_LOGIN)!=="true")throw Error("Profile changed");
+  if(!storageSet(KEY_PROFILE,next)||storage.getItem(KEY_PROFILE)!==next)throw Error("Save not confirmed");
+  lifeRenderModuleVisibility();
+  if(typeof evaLearningRender==="function")evaLearningRender();
+  lifeToast((module==="finance"?"Finance":"Health")+(modules[module]?" is visible.":" is hidden. Your records are kept."));
+  return true;
+ }catch(error){lifeToast("Could not confirm the module preference. Your finance and health records were not changed.");lifeRenderModuleVisibility();return false}
+}
+
+function lifeToggleFeature(feature){
+ if(!Object.hasOwn(LIFE_FEATURE_PARENT,feature)||activeScreenId!=="settingsScreen"||storageGet(KEY_LOGIN)!=="true")return false;
+ try{
+  const storage=window.localStorage,raw=storage.getItem(KEY_PROFILE),account=storage.getItem(KEY_ACCOUNT),profile=raw===null?null:JSON.parse(raw);
+  if(!profile||typeof profile!=="object"||Array.isArray(profile)||!account)throw Error("Profile unavailable");
+  if(Object.hasOwn(profile,"features")&&!lifeFeaturePrefsValid(profile.features)||Object.hasOwn(profile,"modules")&&!lifeModulePrefsValid(profile.modules))throw Error("Invalid preferences");
+  if(lifeModulePrefsFromProfile(profile)[LIFE_FEATURE_PARENT[feature]]===false)return false;
+  const features=lifeFeaturePrefsFromProfile(profile);features[feature]=!features[feature];
+  const next=JSON.stringify({...profile,features});
+  if(storage.getItem(KEY_PROFILE)!==raw||storage.getItem(KEY_ACCOUNT)!==account||storage.getItem(KEY_LOGIN)!=="true")throw Error("Profile changed");
+  if(!storageSet(KEY_PROFILE,next)||storage.getItem(KEY_PROFILE)!==next)throw Error("Save not confirmed");
+  lifeRenderModuleVisibility();if(typeof evaLearningRender==="function")evaLearningRender();lifeToast(LIFE_FEATURE_LABELS[feature]+(features[feature]?" is visible.":" is hidden. Your records are kept."));return true;
+ }catch(error){lifeToast("Could not confirm the feature preference. Your finance and health records were not changed.");lifeRenderModuleVisibility();return false}
+}
+
 /* NAVIGATION */
 let activeScreenId=null;
 let screenHistoryInitialized=false;
 
 function showScreen(id,options={}){
   if(id!=="loginScreen"&&storageGet(KEY_LOGIN)!=="true")id="loginScreen";
+  const module=lifeScreenModule(id);
+  if(module&&!lifeModuleEnabled(module))id="dashboardScreen";
+  else{const feature=lifeScreenFeature(id);if(feature&&!lifeFeatureEnabled(feature))id=module==="finance"?"financeScreen":"healthScreen"}
   const target=document.getElementById(id);
   if(!target){
     console.error("Screen not found:",id);
@@ -102,6 +199,8 @@ function showScreen(id,options={}){
 
   target.classList.add("active");
   activeScreenId=id;
+  lifeRenderModuleVisibility();
+  if(id==="healthScreen"&&typeof healthTab!=="undefined"&&healthTab!=="overview"&&!lifeFeatureEnabled(healthTab))setHealthTab("overview");
   if(watchDetail&&typeof setHealthTab==="function")setHealthTab("watch");
   if((id==="healthScreen"||watchDetail)&&typeof healthRefreshSelectedView==="function")healthRefreshSelectedView();
   if(id==="healthMealHistoryScreen"&&typeof renderHealthMealHistory==="function"){renderHealthMealHistory();document.getElementById("healthMealHistoryTitle")?.focus({preventScroll:true});}
@@ -140,6 +239,26 @@ window.addEventListener("popstate",event=>{
   showScreen(previousScreen,{fromHistory:true});
   if(returnFromMeals&&activeScreenId==="healthScreen")document.getElementById("healthDiaryHistoryButton")?.focus({preventScroll:true});
   if(returnFromWatch&&activeScreenId==="healthScreen")document.getElementById("watchFunctionsHeading")?.focus({preventScroll:true});
+});
+
+window.addEventListener("storage",event=>{
+ if(!lifeIsLocalStorageEvent(event)||event.key!==KEY_PROFILE||storageGet(KEY_LOGIN)!=="true")return;
+ let before,after,beforeFeatures,afterFeatures;
+ try{
+  const oldProfile=JSON.parse(event.oldValue||"null"),newProfile=JSON.parse(event.newValue||"null");
+  before=lifeModulePrefsFromProfile(oldProfile);after=lifeModulePrefsFromProfile(newProfile);
+  beforeFeatures=lifeFeaturePrefsFromProfile(oldProfile);afterFeatures=lifeFeaturePrefsFromProfile(newProfile);
+ }catch(error){return}
+ if(before.finance===after.finance&&before.health===after.health&&Object.keys(LIFE_FEATURE_PARENT).every(k=>beforeFeatures[k]===afterFeatures[k]))return;
+ lifeRenderModuleVisibility();
+ const module=lifeScreenModule(activeScreenId),feature=lifeScreenFeature(activeScreenId),noModal=!document.getElementById("lifeDialogOverlay")&&!document.getElementById("cfModal");
+ if(module&&!after[module]&&noModal)showScreen("dashboardScreen");
+ else if(feature&&!lifeFeatureVisible(feature,after,afterFeatures)&&noModal)showScreen(module==="finance"?"financeScreen":"healthScreen");
+ else if(activeScreenId==="healthScreen"&&healthTab!=="overview"&&!lifeFeatureVisible(healthTab,after,afterFeatures)&&noModal){setHealthTab("overview");healthRefreshSelectedView()}
+ else if(activeScreenId==="dashboardScreen")renderMissionDashboard();
+ else if(activeScreenId==="evaScreen")renderEvaBriefing();
+ else if(activeScreenId==="calendarScreen")renderMainCalendar();
+ else if(activeScreenId==="settingsScreen"&&typeof evaLearningRender==="function")evaLearningRender();
 });
 
 function updateBottomNavigation(screenId){
@@ -187,7 +306,7 @@ function openFinanceTab(){
   showScreen("financeScreen");
 }
 function openHealthTab(){
-  if(storageGet(KEY_LOGIN)!=="true")return;
+  if(storageGet(KEY_LOGIN)!=="true"||!lifeModuleEnabled("health"))return;
   loadHealthMeasurements();
   renderHealthDiary();
   setHealthTab(healthTab);

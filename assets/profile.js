@@ -128,6 +128,30 @@ function showProfileSaveError(text){
   alert.textContent=text;
   if(text)alert.scrollIntoView({block:"nearest"});
 }
+let profileSetupModuleDraft={finance:true,health:true},profileSetupLearningDraft=true;
+function profileRenderSetupModules(){
+ const setup=editorReturn==="setup";
+ document.getElementById("profileSetupModules")?.classList.toggle("hidden",!setup);
+ if(!setup)return;
+ for(const module of ["finance","health"]){
+  const suffix=module==="finance"?"Finance":"Health";
+  document.getElementById("profileSetup"+suffix)?.setAttribute("aria-pressed",String(profileSetupModuleDraft[module]));
+  const state=document.getElementById("profileSetup"+suffix+"State");
+  if(state)state.textContent=profileSetupModuleDraft[module]?"Visible":"Hidden";
+ }
+ document.getElementById("profileSetupLearning")?.setAttribute("aria-pressed",String(profileSetupLearningDraft));
+ const learningState=document.getElementById("profileSetupLearningState");
+ if(learningState)learningState.textContent=profileSetupLearningDraft?"On":"Off";
+}
+function profileChooseSetupModule(module){
+ if(editorReturn!=="setup"||activeScreenId!=="profileEditorScreen"||storageGet(KEY_LOGIN)!=="true"||!["finance","health"].includes(module))return;
+ profileSetupModuleDraft={...profileSetupModuleDraft,[module]:!profileSetupModuleDraft[module]};
+ profileRenderSetupModules();
+}
+function profileChooseSetupLearning(){
+ if(editorReturn!=="setup"||activeScreenId!=="profileEditorScreen"||storageGet(KEY_LOGIN)!=="true")return;
+ profileSetupLearningDraft=!profileSetupLearningDraft;profileRenderSetupModules();
+}
 let profileEditorBaseline,profileEditorAttempt=null;
 function profileEditorRead(){
   const raw=window.localStorage.getItem(KEY_PROFILE);
@@ -147,6 +171,9 @@ function loadEditor(){
   }catch(error){
     showProfileSaveError("Could not load your existing profile. Nothing will be replaced. Check device storage, then reopen this editor.");
   }
+  profileSetupModuleDraft=lifeModulePrefsFromProfile(p);
+  profileSetupLearningDraft=true;
+  profileRenderSetupModules();
   selectedAvatar=p.gender||p.avatar||"male";
   document.getElementById("profileName").value=p.name==="My Profile"?"":p.name;
   document.getElementById("profileHeadline").value=p.headline||"";
@@ -222,11 +249,15 @@ function saveProfile(){
     achievements:document.getElementById("profileAchievements").value.trim(),
     gender:selectedAvatar,avatar:selectedAvatar,columns:5
   };
+  if(editorReturn==="setup")p.modules={...profileSetupModuleDraft};
   profileEditorAttempt=JSON.stringify(p);
   if(!saveProfileData(p)){
     showProfileSaveError("Could not confirm your profile was saved. Your edits are still here. Check device storage and try again.");
     return false;
   }
+  // New-account learning starts only after the user's visible selection and
+  // the exact profile save are confirmed; an old preference is never overwritten.
+  if(editorReturn==="setup"&&profileEditorBaseline===null&&profileSetupLearningDraft&&typeof evaLearningInitializeFromSetup==="function")evaLearningInitializeFromSetup(profileEditorAttempt);
   profileEditorBaseline=profileEditorAttempt;
   profileEditorAttempt=null;
   showProfileSaveError("");

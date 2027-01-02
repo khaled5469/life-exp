@@ -7,6 +7,20 @@ const EVA_LEARNING_VERSION=1,EVA_LEARNING_MAX_DAYS=90;
 let evaLearningPausedHere=false,evaLearningReviewNote="";
 function evaLearningExactKeys(value,keys){return !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k))}
 function evaLearningScopeValid(scope){return typeof scope==="string"&&/^[a-f0-9]{32}$/.test(scope)}
+const EVA_LEARNING_SOURCES=["tasks","meals","workouts"];
+function evaLearningAccessValid(value){return evaLearningExactKeys(value,EVA_LEARNING_SOURCES)&&EVA_LEARNING_SOURCES.every(k=>typeof value[k]==="boolean")}
+function evaLearningAccessPrefs(account){
+ if(!Object.hasOwn(account,"evaLearningAccess"))return {tasks:true,meals:true,workouts:true}; // original consent already covered these counts
+ return evaLearningAccessValid(account.evaLearningAccess)?{...account.evaLearningAccess}:{tasks:false,meals:false,workouts:false};
+}
+function evaLearningPolicy(account){
+ try{
+  const raw=window.localStorage.getItem(KEY_PROFILE),profile=raw===null?{}:JSON.parse(raw);
+  if(!profile||typeof profile!=="object"||Array.isArray(profile)||Object.hasOwn(profile,"modules")&&!lifeModulePrefsValid(profile.modules)||Object.hasOwn(profile,"features")&&!lifeFeaturePrefsValid(profile.features))return null;
+  const modules=lifeModulePrefsFromProfile(profile),features=lifeFeaturePrefsFromProfile(profile),access=evaLearningAccessPrefs(account.account);
+  return {raw,access,tasks:access.tasks,meals:access.meals&&lifeFeatureVisible("nutrition",modules,features),workouts:access.workouts&&lifeFeatureVisible("workouts",modules,features),financeTasks:modules.finance,healthTasks:modules.health};
+ }catch(error){return null}
+}
 function evaLearningAccount(){
  const storage=window.localStorage;
  if(storage.getItem(KEY_LOGIN)!=="true")return null;
@@ -65,6 +79,23 @@ function evaLearningEnsureScope(account,raw){
   return saved&&saved.raw===next&&saved.scope===scope&&evaLearningMatches(saved,raw)?saved:null;
  }catch(error){return null}
 }
+// The new profile form explicitly discloses its selected-by-default learning
+// choice. Existing accounts, explicit off/reset choices, imports and corrupt
+// or other-account memory cannot be silently re-enabled by an app update.
+function evaLearningInitializeFromSetup(expectedProfile){
+ if(typeof editorReturn==="undefined"||editorReturn!=="setup"||activeScreenId!=="profileEditorScreen"||storageGet(KEY_LOGIN)!=="true"||typeof expectedProfile!=="string")return false;
+ const s=evaLearningRead();
+ if(s.status!=="off"||s.raw!==null||!s.account||s.account.scope||evaLearningPausedHere)return false;
+ try{if(window.localStorage.getItem(KEY_PROFILE)!==expectedProfile)return false}catch(error){return false}
+ const account=evaLearningEnsureScope(s.account,s.raw);
+ if(!account||!evaLearningWrite(account,s.raw,evaLearningNewRecord(account.scope,true))){
+  evaLearningPausedHere=true;
+  lifeToast("Profile saved, but learning could not be confirmed. You can review it in Settings.");
+  return false;
+ }
+ evaLearningReviewNote="";
+ return true;
+}
 function evaLearningReadLocalJson(key){
  try{const raw=window.localStorage.getItem(key);return {readable:true,raw,value:raw===null?null:JSON.parse(raw)}}catch(error){return {readable:false,raw:null,value:null}}
 }
@@ -76,17 +107,17 @@ function evaLearningPair(items,completed){
 // field-specific; malformed sources stay unknown. Only these daily COUNT
 // pairs survive. No task/meal names, source IDs, calories, times, amounts,
 // note text or device/health values are copied into learning memory.
-function evaLearningDerive(day,taskSource,healthSource){
+function evaLearningDerive(day,taskSource,healthSource,policy={tasks:true,meals:true,workouts:true,financeTasks:true,healthTasks:true}){
  if(!lifeValidDate(day))return null;
  let tasks=null,meals=null,workouts=null;
  const taskRows=taskSource.readable?taskSource.value:null;
- if(Array.isArray(taskRows)&&taskRows.length<=10000&&taskRows.every(evaTaskValid)&&new Set(taskRows.map(r=>r.id)).size===taskRows.length){
-  tasks=evaLearningPair(taskRows.filter(r=>r.date===day),r=>!!r.completedAt&&r.completedAt<=day);
+ if(policy.tasks&&Array.isArray(taskRows)&&taskRows.length<=10000&&taskRows.every(evaTaskValid)&&new Set(taskRows.map(r=>r.id)).size===taskRows.length){
+  tasks=evaLearningPair(taskRows.filter(r=>r.date===day&&(r.area!=="Finance"||policy.financeTasks)&&(r.area!=="Health"||policy.healthTasks)),r=>!!r.completedAt&&r.completedAt<=day);
  }
  const diary=healthSource.readable?healthSource.value:null;
  if(diary&&typeof diary==="object"&&!Array.isArray(diary)){
-  if(Array.isArray(diary.workouts)&&diary.workouts.length<=10000&&healthManualFieldValid("workouts",diary.workouts))workouts=evaLearningPair(diary.workouts.filter(r=>r.date===day),r=>r.done===true);
-  if(Array.isArray(diary.plans)&&diary.plans.length<=10000&&healthManualFieldValid("plans",diary.plans)){
+  if(policy.workouts&&Array.isArray(diary.workouts)&&diary.workouts.length<=10000&&healthManualFieldValid("workouts",diary.workouts))workouts=evaLearningPair(diary.workouts.filter(r=>r.date===day),r=>r.done===true);
+  if(policy.meals&&Array.isArray(diary.plans)&&diary.plans.length<=10000&&healthManualFieldValid("plans",diary.plans)){
    const planned=diary.plans.filter(r=>r.date===day);
    // Missing entries are not zero if any planned meal carries a link.
    const entries=diary.entries===undefined&&!planned.some(p=>p.loggedEntryId)?[]:diary.entries;
@@ -112,25 +143,40 @@ function evaLearningReview(){
  if(evaLearningPausedHere||!evaLearningForeground())return false;
  const snapshot=evaLearningRead();
  if(snapshot.status!=="on")return false; // off means no source reads
- const day=lifeDateToday(),tasks=evaLearningReadLocalJson(EVA_TASK_KEY),health=evaLearningReadLocalJson(HEALTH_DIARY_KEY);
+ const policy=evaLearningPolicy(snapshot.account);
+ if(!policy){evaLearningReviewNote="Source preferences could not be verified; nothing reviewed.";return false}
+ if(!EVA_LEARNING_SOURCES.some(k=>policy[k])){evaLearningReviewNote="No permitted visible sources; existing memory is retained.";return false}
+ const day=lifeDateToday(),noRead={readable:true,raw:null,value:null};
+ const tasks=policy.tasks?evaLearningReadLocalJson(EVA_TASK_KEY):noRead,health=policy.meals||policy.workouts?evaLearningReadLocalJson(HEALTH_DIARY_KEY):noRead;
  // A temporary read or parse failure must not replace an earlier verified
  // daily summary. Wait for a subsequent foreground review.
  if(!tasks.readable||!health.readable){evaLearningReviewNote="Source records could not be read; no learning change saved.";return false}
  let summary,record;
- try{summary=evaLearningDerive(day,tasks,health);record=evaLearningMerge(snapshot.record,day,summary)}catch(error){evaLearningReviewNote="Source records could not be verified; no learning change saved.";return false}
+ try{
+  summary=evaLearningDerive(day,tasks,health,policy);
+  // Pausing a category stops future reads, not prior summary retention.
+  const prior=snapshot.record.summaries.find(r=>r.date===day);
+  if(prior){
+   const combined={date:day};
+   for(const key of EVA_LEARNING_SOURCES)combined[key]=policy[key]?summary?.[key]??null:prior[key];
+   summary=EVA_LEARNING_SOURCES.some(k=>combined[k]!==null)?combined:null;
+  }
+  record=evaLearningMerge(snapshot.record,day,summary);
+ }catch(error){evaLearningReviewNote="Source records could not be verified; no learning change saved.";return false}
  if(!record)return false;
- // Never persist a stale projection if a relevant source or day changed
- // while reading. Unreadable sources remain unknown, not zero.
+ // Recheck source and profile-visibility bytes, plus consent in the account
+ // (evaLearningWrite), so an observed permission change invalidates the review.
  if(lifeDateToday()!==day||!evaLearningForeground())return false;
  try{
-  if(tasks.readable&&window.localStorage.getItem(EVA_TASK_KEY)!==tasks.raw||health.readable&&window.localStorage.getItem(HEALTH_DIARY_KEY)!==health.raw)return false;
+  const storage=window.localStorage;
+  if(storage.getItem(KEY_PROFILE)!==policy.raw||policy.tasks&&storage.getItem(EVA_TASK_KEY)!==tasks.raw||(policy.meals||policy.workouts)&&storage.getItem(HEALTH_DIARY_KEY)!==health.raw)return false;
  }catch(error){return false}
  if(!evaLearningWrite(snapshot.account,snapshot.raw,record)){
   evaLearningPausedHere=true;
   evaLearningReviewNote="Learning paused here: local save could not be confirmed. Turn off or reset to recover.";
   return false;
  }
- evaLearningReviewNote=summary?"Daily summary reviewed.":"No eligible recorded plans or tasks for today; no activity inferred.";
+ evaLearningReviewNote=summary?(EVA_LEARNING_SOURCES.every(k=>policy[k])?"Daily summary reviewed.":"Permitted sources reviewed; paused sources retain existing counts."):"No eligible recorded plans or tasks for today; no activity inferred.";
  return true;
 }
 function evaLearningView(screen){
@@ -151,23 +197,49 @@ function evaLearningRender(){
  disable.disabled=!s.account||(!evaLearningPausedHere&&!s.record?.enabled);
  review.disabled=s.status!=="on"||evaLearningPausedHere;
  reset.disabled=!s.account||s.raw===null&&!evaLearningPausedHere;
+ const policy=s.account?evaLearningPolicy(s.account):null;
+ for(const key of EVA_LEARNING_SOURCES){
+  const suffix=key[0].toUpperCase()+key.slice(1),button=document.getElementById("evaLearningSource"+suffix),label=document.getElementById("evaLearningSource"+suffix+"State");
+  if(button){
+   button.disabled=s.status!=="on"||evaLearningPausedHere||!policy;
+   button.setAttribute("aria-pressed",String(!!policy?.access[key]));
+  }
+  if(label)label.textContent=!policy?"Unavailable":s.status!=="on"||evaLearningPausedHere?"Learning off":!policy.access[key]?"Paused":policy[key]?"Allowed":"Feature hidden";
+ }
+
 }
 function evaLearningSettingsAllowed(){return activeScreenId==="settingsScreen"&&!document.hidden&&storageGet(KEY_LOGIN)==="true"&&!(typeof lifeSaveBusy!=="undefined"&&lifeSaveBusy)}
+function evaLearningToggleSource(key){
+ if(!EVA_LEARNING_SOURCES.includes(key)||!evaLearningSettingsAllowed())return false;
+ const s=evaLearningRead(),policy=s.account?evaLearningPolicy(s.account):null;
+ if(s.status!=="on"||evaLearningPausedHere||!policy||!evaLearningMatches(s.account,s.raw))return false;
+ try{
+  const access={...policy.access,[key]:!policy.access[key]},next=JSON.stringify({...s.account.account,evaLearningAccess:access});
+  if(window.localStorage.getItem(KEY_PROFILE)!==policy.raw||!evaLearningMatches(s.account,s.raw))throw Error("Consent changed");
+  window.localStorage.setItem(KEY_ACCOUNT,next);
+  const current=evaLearningAccount();
+  if(!current||current.raw!==next||!evaLearningMatches(current,s.raw))throw Error("Save not confirmed");
+  evaLearningReviewNote="Learning sources updated. Existing summaries are retained.";
+  evaLearningRender();return true;
+ }catch(error){evaLearningPausedHere=true;lifeToast("Learning source change could not be confirmed. Learning paused in this session.");evaLearningRender();return false}
+}
 async function evaLearningEnable(){
  if(!evaLearningSettingsAllowed())return;
  const s=evaLearningRead();
  if(!["off","other-account"].includes(s.status)||evaLearningPausedHere)return;
- if(!await lifeConfirm("Allow E.V.A. to keep daily counts of recorded task completion, planned meals logged on their date, and completed planner workouts. It does not save names, calories, health readings or financial details, or send anything. E.V.A. remains locked and no AI model runs. Up to 90 daily summaries stay on this device. You can turn learning off or reset it at any time."+(s.status==="other-account"?" This creates a fresh memory for this local account.":""),"Enable local learning?"))return;
+ if(!await lifeConfirm("Allow E.V.A. to keep daily counts of permitted visible sources: recorded task completion, planned meals logged on their date, and completed planner workouts. It does not save names, calories, health readings or financial details, or send anything. E.V.A. remains locked and no AI model runs. Up to 90 daily summaries stay on this device. You can turn learning off or reset it at any time."+(s.status==="other-account"?" This creates a fresh memory for this local account.":""),"Enable local learning?"))return;
  if(!evaLearningSettingsAllowed()||!evaLearningMatches(s.account,s.raw)){lifeToast("Local learning settings changed. Review them and try again.");evaLearningRender();return}
  const account=evaLearningEnsureScope(s.account,s.raw);
  const record=account?(s.record?{...s.record,enabled:true}:evaLearningNewRecord(account.scope,true)):null;
  if(!account||!record||!evaLearningWrite(account,s.raw,record)){evaLearningPausedHere=true;lifeToast("Could not confirm learning consent. Paused here until you turn it off or reset.");evaLearningRender();return}
  evaLearningPausedHere=false;evaLearningReviewNote="";evaLearningReview();evaLearningRender();
 }
-function evaLearningDisable(){
+async function evaLearningDisable(){
  if(!evaLearningSettingsAllowed())return;
  const s=evaLearningRead();
  if(!s.account)return;
+ if(!await lifeConfirm("Pause E.V.A. local learning? Existing summaries will be kept, and you can enable learning again later.","Turn off learning?"))return;
+ if(!evaLearningSettingsAllowed()||!evaLearningMatches(s.account,s.raw)){lifeToast("Local learning settings changed. Review them and try again.");evaLearningRender();return}
  evaLearningPausedHere=true;
  const ok=s.raw===null?evaLearningMatches(s.account,null):s.record&&!s.record.restorePending&&evaLearningWrite(s.account,s.raw,{...s.record,enabled:false});
  if(ok){evaLearningPausedHere=false;evaLearningReviewNote="";lifeToast("Local learning turned off. Existing summaries are retained.")}

@@ -7,6 +7,7 @@ function openCalendarTab(){if(storageGet(KEY_LOGIN)!=="true")return;const d=new 
 function shiftMainCalendar(n){mainCalendarMonth=new Date(mainCalendarMonth.getFullYear(),mainCalendarMonth.getMonth()+n,1);renderMainCalendar()}
 function selectMainCalendarDate(v){mainCalendarSelected=v;renderMainCalendar()}
 function calendarDebtEvents(){
+ if(!lifeFeatureEnabled("debt"))return [];
  const data=cfLoad(),events=[];
  for(const scope of ["personal","business"]){
   for(const debt of data[scope].debts){
@@ -18,7 +19,7 @@ function calendarDebtEvents(){
  }
  return events;
 }
-function openCalendarDebt(scope){showScreen("debtScreen");setDebtScope(scope)}
+function openCalendarDebt(scope){if(!lifeFeatureEnabled("debt"))return;showScreen("debtScreen");setDebtScope(scope)}
 function renderMainCalendar(){
  const grid=document.getElementById("mainCalendarGrid");if(!grid)return;
  const y=mainCalendarMonth.getFullYear(),m=mainCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=lifeDateToday(),events=[...calendarLoadEvents(),...calendarDebtEvents(),...evaCalendarTasks()];
@@ -148,17 +149,17 @@ function openEvaTaskActions(id){
 }
 /* EVA LOCAL BRIEFING */
 function evaBriefData(){
- const today=lifeDateToday(),end=plannerPlusDays(today,6),data=cfLoad();
- const scopes=["personal","business"].map(scope=>{
+ const today=lifeDateToday(),end=plannerPlusDays(today,6),showDebt=lifeFeatureEnabled("debt"),showPlanner=lifeFeatureEnabled("planner"),showNutrition=lifeFeatureEnabled("nutrition"),showWorkouts=lifeFeatureEnabled("workouts"),data=showDebt||showPlanner?cfLoad():null;
+ const scopes=data?["personal","business"].map(scope=>{
   const space=data[scope],debts=space.debts||[],p=space.planner;
-  const outstanding=debts.reduce((sum,d)=>sum+Math.round(debtOutstandingAmount(d)*100),0);
-  const overdue=debts.reduce((sum,d)=>sum+Math.round(debtOverdueAmount(d)*100),0);
-  const forecast=plannerValid(p)?plannerForecast(space,p):null;
+  const outstanding=showDebt?debts.reduce((sum,d)=>sum+Math.round(debtOutstandingAmount(d)*100),0):null;
+  const overdue=showDebt?debts.reduce((sum,d)=>sum+Math.round(debtOverdueAmount(d)*100),0):null;
+  const forecast=showPlanner&&plannerValid(p)?plannerForecast(space,p):null;
   return {scope,outstanding,overdue,forecast,stale:!!forecast&&forecast.end<today};
- });
+ }):[];
  const events=[...calendarLoadEvents(),...calendarDebtEvents()].filter(e=>e.date>=today&&e.date<=end).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||"")||String(a.title).localeCompare(String(b.title)));
- const diary=healthDiaryLoad(),calories=diary.entries.filter(e=>e.date===today).reduce((sum,e)=>sum+e.kcal,0);
- return {today,end,scopes,events,calories,target:diary.target,health:healthDailySummary(diary,today),tasks:evaTaskGroups(evaTaskLoad(),today,end)};
+ const diary=showNutrition||showWorkouts?healthDiaryLoad():null,calories=showNutrition?diary.entries.filter(e=>e.date===today).reduce((sum,e)=>sum+e.kcal,0):null;
+ return {today,end,scopes,events,calories,target:showNutrition?diary.target:null,health:diary?healthDailySummary(diary,today):null,water:showNutrition?healthWaterSum(diary,today):null,showDebt,showPlanner,showNutrition,showWorkouts,tasks:evaTaskGroups(evaTaskLoad(),today,end)};
 }
 function openEvaBriefing(){renderEvaBriefing();showScreen("evaScreen")}
 // A task-specific link always opens the open-task list, not a previously selected Completed filter.
@@ -171,7 +172,7 @@ function openEvaOpenTask(id){
  const row=Array.from(document.querySelectorAll("#evaTaskList [data-eva-task-row]")).find(el=>el.dataset.evaTaskRow===id);
  if(row){row.focus({preventScroll:true});row.scrollIntoView({block:"center",behavior:"instant"})}
 }
-function evaOpenPlanner(scope){showScreen("plannerScreen");setPlannerScope(scope)}
+function evaOpenPlanner(scope){if(!lifeFeatureEnabled("planner"))return;showScreen("plannerScreen");setPlannerScope(scope)}
 function renderEvaBriefing(){
  const brief=evaBriefData(),money=c=>cfMoney(c/100),kcal=n=>Math.round(n).toLocaleString("en-MY")+" kcal";
  document.getElementById("evaBriefDate").textContent=plannerDateText(brief.today);
@@ -179,10 +180,13 @@ function renderEvaBriefing(){
  renderEvaTasks();
  document.getElementById("evaFinanceBrief").innerHTML=brief.scopes.map(s=>{
   const f=s.forecast,forecastText=f&&!s.stale?"Projected closing: "+money(f.closing)+(f.lowest<0?" · shortfall "+money(-f.lowest)+" on "+plannerDateText(f.lowestDate):"")+" ("+plannerDateText(f.start)+" – "+plannerDateText(f.end)+")":s.stale?"Your forecast period has ended. Update its dates.":"Set up a cash forecast for this space.";
-  return '<div class="debt-item"><div class="debt-item-top"><strong>'+(s.scope==="personal"?"Personal":"Business")+'</strong><button type="button" class="secondary" data-scope="'+s.scope+'" onclick="evaOpenPlanner(this.dataset.scope)">View planner</button></div><div class="debt-item-meta"><span>Outstanding '+money(s.outstanding)+'</span><span class="'+(s.overdue>0?"planner-negative":"")+'">Overdue '+money(s.overdue)+'</span></div><p class="small" style="margin:0">'+cfEscape(forecastText)+'</p></div>';
+  return '<div class="debt-item"><div class="debt-item-top"><strong>'+(s.scope==="personal"?"Personal":"Business")+'</strong>'+(brief.showPlanner?'<button type="button" class="secondary" data-scope="'+s.scope+'" onclick="evaOpenPlanner(this.dataset.scope)">View planner</button>':'')+'</div>'+(brief.showDebt?'<div class="debt-item-meta"><span>Outstanding '+money(s.outstanding)+'</span><span class="'+(s.overdue>0?"planner-negative":"")+'">Overdue '+money(s.overdue)+'</span></div>':'')+(brief.showPlanner?'<p class="small" style="margin:0">'+cfEscape(forecastText)+'</p>':'')+'</div>';
  }).join("");
  document.getElementById("evaCalendarBrief").innerHTML=brief.events.length?brief.events.slice(0,5).map(e=>'<div class="planner-row"><div><span>'+cfEscape(e.title)+'</span><small>'+plannerDateText(e.date)+(e.generated?" · Debt":" · Event")+'</small></div></div>').join("")+(brief.events.length>5?'<p class="small">+'+(brief.events.length-5)+' more in Calendar</p>':''):cfEmpty("No saved events or debt due dates in the next 7 days.");
- document.getElementById("evaHealthBrief").textContent=kcal(brief.calories)+" logged today"+(brief.target?" · "+kcal(brief.target)+" chosen target":"")+" · "+brief.health.plannedDone+"/"+brief.health.plans.length+" planned meals logged · "+brief.health.workoutDone+"/"+brief.health.workouts.length+" workouts completed"+(brief.health.burnedCount?" · "+kcal(brief.health.burnedKcal)+" workout energy reported":"")+" · "+healthWaterSum(healthDiaryLoad(),brief.today).toLocaleString("en-MY")+" ml water logged.";
+ const healthParts=[];
+ if(brief.showNutrition)healthParts.push(kcal(brief.calories)+" logged today"+(brief.target?" · "+kcal(brief.target)+" chosen target":""),brief.health.plannedDone+"/"+brief.health.plans.length+" planned meals logged",brief.water.toLocaleString("en-MY")+" ml water logged");
+ if(brief.showWorkouts)healthParts.push(brief.health.workoutDone+"/"+brief.health.workouts.length+" workouts completed"+(brief.health.burnedCount?" · "+kcal(brief.health.burnedKcal)+" workout energy reported":""));
+ document.getElementById("evaHealthBrief").textContent=healthParts.join(" · ");
 }
 
 
@@ -272,20 +276,20 @@ function missionOpenAction(button){
  else if(lifeValidDate(date)){mainCalendarSelected=date;openCalendarTab()}
 }
 function missionOpenHealth(tab){
- if(storageGet(KEY_LOGIN)!=="true")return;
+ if(storageGet(KEY_LOGIN)!=="true"||!lifeModuleEnabled("health")||(tab!=="overview"&&!lifeFeatureEnabled(tab)))return;
  healthSetDiaryDay(lifeDateToday());healthTab=tab;openHealthTab();
 }
 function missionOpenFinance(){
- if(storageGet(KEY_LOGIN)!=="true")return;
+ if(storageGet(KEY_LOGIN)!=="true"||!lifeModuleEnabled("finance"))return;
  cfScope="personal";openCashFlow();setCashFlowTab("accounts");
 }
 function missionQuickExpense(receipt){
- if(storageGet(KEY_LOGIN)!=="true")return;
+ if(storageGet(KEY_LOGIN)!=="true"||!lifeModuleEnabled("finance"))return;
  cfScope="personal";openCashFlow();openCashFlowTransactionForm(null,"expense");
  if(receipt)document.querySelector(".receipt-form-card")?.scrollIntoView({block:"nearest"});
 }
 function missionQuickMeal(){
- if(storageGet(KEY_LOGIN)!=="true")return;
+ if(storageGet(KEY_LOGIN)!=="true"||!lifeFeatureEnabled("nutrition"))return;
  missionOpenHealth("nutrition");openHealthMealForm();
 }
 // Local-calendar and saved-diary refresh only: no extra watch commands.

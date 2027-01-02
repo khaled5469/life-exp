@@ -85,5 +85,6 @@ test("Nutrition contains water and weight panels and retired Progress alias rout
  assert.match(nutrition,/id="healthWaterDiaryCard"/);assert.match(nutrition,/id="healthWeightDiaryCard"/);
  assert.doesNotMatch(html,/data-health-tab="progress"|data-health-panel="progress"/);
  assert.equal((html.match(/id="healthWaterTotal"/g)||[]).length,1);assert.equal((html.match(/id="healthWeightList"/g)||[]).length,1);
- const f=fixture();f.ctx.document.querySelectorAll=()=>[];f.run("setHealthTab('progress')");assert.equal(f.run("healthTab"),"nutrition");
+ const f=fixture();f.ctx.document.querySelectorAll=()=>[];f.ctx.lifeFeatureEnabled=()=>true;f.run("setHealthTab('progress')");assert.equal(f.run("healthTab"),"nutrition");
+ f.ctx.lifeFeatureEnabled=()=>false;f.ctx.renderWatchCard=()=>{};f.run("setHealthTab('nutrition')");assert.equal(f.run("healthTab"),"overview");
 });

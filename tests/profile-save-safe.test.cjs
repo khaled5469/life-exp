@@ -20,6 +20,7 @@ function fixture(raw=JSON.stringify(initial)){
   activeScreenId:"profileEditorScreen",loadHealthMeasurements:()=>state.recalcs++,updateIdentityHeaders:()=>state.identity++,showDashboard:()=>state.routes.push("dashboardScreen"),
   showProfilePage:()=>state.routes.push("profileScreen"),showScreen:id=>state.routes.push(id)});
  vm.runInContext(core.slice(0,core.indexOf("function getCards(")),ctx);
+ vm.runInContext(core.slice(core.indexOf("function lifeModulePrefsValid("),core.indexOf("/* NAVIGATION */")),ctx);
  vm.runInContext(profile.slice(profile.indexOf("function profileSaveAlert("),profile.indexOf("function backFromEditor(")),ctx);
  const run=s=>vm.runInContext(s,ctx);
  return {state,el,run,load(returnTo="profile"){run("editorReturn="+JSON.stringify(returnTo)+";loadEditor()")},save:()=>run("saveProfile()")};
@@ -28,6 +29,20 @@ test("initial setup write quota failure retains draft and only opens Dashboard u
  const f=fixture(null);f.load("setup");f.el("profileName").value="Synthetic";f.el("profileHeight").value="172";f.el("profileWeight").value="75";f.state.mode="quota";
  assert.equal(f.save(),false);assert.equal(f.state.raw,null);assert.deepEqual(f.state.routes,[]);assert.equal(f.el("profileName").value,"Synthetic");assert.match(f.el("profileSaveAlert").textContent,/edits are still here/);
  f.state.mode="ok";assert.equal(f.save(),true);assert.deepEqual(f.state.routes,["dashboardScreen"]);assert.equal(JSON.parse(f.state.raw).name,"Synthetic");assert.equal(f.el("profileSaveAlert").textContent,"");
+});
+test("Setup module choice stays in draft until successful save, while routine profile edit retains choices",()=>{
+ const f=fixture(null);f.load("setup");f.el("profileName").value="Synthetic";
+ f.run("profileChooseSetupModule('health')");assert.equal(f.state.raw,null);assert.equal(f.el("profileSetupHealth").attributes["aria-pressed"],"false");
+ f.state.mode="quota";assert.equal(f.save(),false);assert.equal(f.state.raw,null);assert.equal(f.el("profileSetupHealth").attributes["aria-pressed"],"false");
+ f.state.mode="ok";assert.equal(f.save(),true);assert.deepEqual(JSON.parse(f.state.raw).modules,{finance:true,health:false});
+ f.load("profile");f.run("profileChooseSetupModule('finance')");f.el("profileName").value="Edited";assert.equal(f.save(),true);assert.deepEqual(JSON.parse(f.state.raw).modules,{finance:true,health:false});
+});
+test("Setup's default-on learning is a visible choice and starts only after the verified profile write",()=>{
+ const f=fixture(null);const calls=[];f.run("globalThis.evaLearningInitializeFromSetup=function(raw){setupCalls.push(raw)}");f.run("globalThis.setupCalls=[]");
+ f.load("setup");assert.equal(f.el("profileSetupLearning").attributes["aria-pressed"],"true");
+ f.state.mode="quota";assert.equal(f.save(),false);assert.equal(f.run("setupCalls.length"),0);
+ f.state.mode="ok";assert.equal(f.save(),true);assert.equal(f.run("setupCalls.length"),1);
+ const g=fixture(null);g.run("globalThis.evaLearningInitializeFromSetup=function(raw){setupCalls.push(raw)}");g.run("globalThis.setupCalls=[]");g.load("setup");g.run("profileChooseSetupLearning()");assert.equal(g.el("profileSetupLearning").attributes["aria-pressed"],"false");assert.equal(g.save(),true);assert.equal(g.run("setupCalls.length"),0);
 });
 test("profile and Settings edits retain previous bytes on failed write or silent noop; retry preserves extra fields",()=>{
  for(const [route,mode] of [["profile","quota"],["settings","noop"]]){

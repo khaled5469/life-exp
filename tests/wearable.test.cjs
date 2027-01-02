@@ -113,7 +113,7 @@ test("live manual test exposes checklist, listens only and stops with safe count
 
 test("My Watch card is the first Health overview card",()=>{
  const overview=page.slice(page.indexOf('<div data-health-panel="overview">'),page.indexOf('<div data-health-panel="nutrition"'));
- assert.match(overview,/^<div data-health-panel="overview">\s*<div class="panel health-watch-card">/);
+ assert.match(overview,/^<div data-health-panel="overview">\s*<div class="panel health-watch-card" data-life-feature="watch">/);
  assert.equal((overview.match(/id="healthWatchStatus"/g)||[]).length,1);
  assert.ok(overview.indexOf('health-watch-card')<overview.indexOf('health-focus-card'));
  assert.match(overview,/onclick="setHealthTab\('watch'\)">Watch functions/);

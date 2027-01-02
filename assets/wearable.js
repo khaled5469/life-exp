@@ -1435,7 +1435,7 @@ function openWatchDevelopment(){
  summary.focus({preventScroll:true});summary.scrollIntoView({block:"start",behavior:"auto"});
 }
 function openWatchOverviewDetail(id){
- if(storageGet(KEY_LOGIN)!=="true"||healthTab!=="watch")return;
+ if(storageGet(KEY_LOGIN)!=="true"||healthTab!=="watch"||!lifeFeatureEnabled("watch"))return;
  if(id==="stress"||id==="development")return openWatchDevelopment();
  if(!Object.hasOwn(WATCH_DETAIL_ROUTES,id))return;
  showScreen(WATCH_DETAIL_ROUTES[id]);

@@ -4,11 +4,12 @@ const vm=require("node:vm");
 const fs=require("node:fs"),path=require("node:path");
 const app=require("./source.cjs").readAppSource();
 const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
-let raw="{}";
+let raw="{}",profile={};
 const data={personal:{debts:[{id:"bill",name:"Test postpaid",type:"postpaid",billPastDue:80,billCurrentDue:120,billUnbilled:30,dueDate:"2027-01-15"},{id:"paid",name:"Paid loan",outstanding:0,minimumPayment:100,dueDate:"2027-01-15"}]},business:{debts:[{id:"loan",name:"Test loan",outstanding:500,minimumPayment:50,dueDate:"2027-01-20"}]}};
-const context=vm.createContext({lifeDateToday:()=>"2027-01-01",cfToday:()=>"2027-01-01",cfLoad:()=>data,storageGet:()=>raw,cfMoney:v=>"RM "+v});
+const context=vm.createContext({lifeDateToday:()=>"2027-01-01",cfToday:()=>"2027-01-01",cfLoad:()=>data,storageGet:()=>raw,cfMoney:v=>"RM "+v,getProfile:()=>profile});
 vm.runInContext(section("/* HEALTH DIARY */","/* CASH FLOW SYSTEM */"),context);
 vm.runInContext(section("/* DEBT TRACKER */","function cfToday()"),context);
+vm.runInContext(section("function lifeModulePrefsValid(","/* NAVIGATION */"),context);
 vm.runInContext(section("function calendarDebtEvents()","function openCalendarDebt("),context);
 const run=code=>vm.runInContext(code,context);
 test("dates reject invalid day and malformed input",()=>{
@@ -28,4 +29,6 @@ test("calendar derives unpaid obligations from both scopes on demand",()=>{
  assert.equal(run("calendarDebtEvents()[1].notes"),"Business debt · RM 50");
  data.personal.debts[0].billCurrentDue=0;
  assert.equal(run("calendarDebtEvents().length"),1);
+ profile={modules:{finance:false,health:true}};assert.equal(run("calendarDebtEvents().length"),0);
+ profile={};assert.equal(run("calendarDebtEvents().length"),1);
 });
