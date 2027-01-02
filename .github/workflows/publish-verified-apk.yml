@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK 239
+on:
+  push:
+    branches: [apk-release-build239]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo 'f2ccc34b3a50a934712b0b80ccd4985b0988ff0d57c6db7c1a1017c0dd027c4a  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '94313fdda76efd6eedfac7869f8c67feed1063070507930d42b26145dd4422b3  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-239 LIFE-EXP.apk -R "$GH_REPO" --target 877dd57f8d8e53df5c869b0808d83cb2fd9a4644 --title 'LIFE EXP Alpha 1 · Build 239' --notes 'Five improvements: latest weight updates profile and BMI; optional self-reported blood type; native universal BLE discovery with verified Aolon-only data driver; estimated sweetness calorie adjustments; four Malaysian Extra Joss flavours and mamak susu variants with fixed powder calories and editable condensed milk. 335 JavaScript tests twice, 17 native host/harness checks and 320/390 px synthetic browser tests passed. Restaurant calories and spoon sizes are estimates, not measured recipes. New Bluetooth discovery not physically tested. Export a private backup before updating.' --latest
