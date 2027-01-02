@@ -136,6 +136,7 @@ function lifeValidateSaveData(payload){
  if(d.calendar!==null&&(!Array.isArray(d.calendar)||!d.calendar.every(e=>obj(e)&&text(e.id)&&lifeValidDate(e.date)&&text(e.title)&&(e.time==null||text(e.time))&&(e.notes==null||text(e.notes)))||!unique(d.calendar)))fail();
  if(d.health!==null){
   if(!obj(d.health))fail();
+  if(d.health.foods!==undefined&&!healthFoodListValid(d.health.foods))fail();
   if(d.health.plans!==undefined&&(!Array.isArray(d.health.plans)||!d.health.plans.every(healthPlanValid)||!unique(d.health.plans)))fail();
   if(d.health.workouts!==undefined&&(!Array.isArray(d.health.workouts)||!d.health.workouts.every(healthWorkoutValid)||!unique(d.health.workouts)))fail();
   if(d.health.water!==undefined&&(!Array.isArray(d.health.water)||!d.health.water.every(healthWaterValid)||!unique(d.health.water)))fail();
@@ -143,7 +144,7 @@ function lifeValidateSaveData(payload){
   try{watchTransferValidate(d.health)}catch(e){fail()}
   if(d.health.weights!==undefined&&(!Array.isArray(d.health.weights)||!d.health.weights.every(healthWeightValid)||!unique(d.health.weights)||new Set(d.health.weights.map(w=>w.date)).size!==d.health.weights.length))fail();
   if(!(d.health.target==null||(Number.isFinite(d.health.target)&&d.health.target>0)))fail();
-  if(Object.hasOwn(d.health,"entries")&&(!Array.isArray(d.health.entries)||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal)))||!unique(d.health.entries)))fail();
+  if(Object.hasOwn(d.health,"entries")&&(!Array.isArray(d.health.entries)||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal))&&(e.foodPortion===undefined||healthFoodPortionMatches(e)))||!unique(d.health.entries)))fail();
  }
  if(d.tasks!=null&&(!Array.isArray(d.tasks)||!d.tasks.every(evaTaskValid)||!unique(d.tasks)))fail();
  if(![null,"light","dark","system"].includes(d.theme)||![null,"small","big"].includes(d.cashFlowMode))fail();

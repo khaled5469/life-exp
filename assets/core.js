@@ -102,6 +102,7 @@ function showScreen(id,options={}){
   if((id==="healthScreen"||watchDetail)&&typeof healthRefreshSelectedView==="function")healthRefreshSelectedView();
   if(id==="dashboardScreen"&&typeof renderMissionDashboard==="function")renderMissionDashboard();
   if(id==="financeScreen"&&typeof renderMcFinanceHub==="function")renderMcFinanceHub();
+  if(id==="debtScreen"&&typeof renderDebts==="function")renderDebts();
   updateBottomNavigation(id);
   if(typeof evaLearningView==="function")evaLearningView(id);
   window.scrollTo(0,0);

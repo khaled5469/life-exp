@@ -137,13 +137,15 @@ public final class MainActivity extends Activity {
         // Sync build assets, not any arbitrary requested path.
         if (!name.equals("index.html") && !name.equals("manifest.json") && !name.equals("service-worker.js") &&
             !name.matches("assets/icons/[a-zA-Z0-9_.-]+\\.(png|svg)") && !name.matches("assets/(receipt|exercises|core|health|wearable|watch-transfer|finance-state|calendar-eva|finance|data|profile|eva-learning|eva-development|ui)\\.js") && !name.equals("assets/app.css") &&
+            !name.equals("assets/statement-pdf.mjs") && !name.matches("assets/pdf/(pdf\\.min\\.mjs|pdf\\.worker\\.min\\.mjs|LICENSE\\.txt)") &&
             !name.matches("assets/ocr/(tesseract\\.min\\.js|worker\\.min\\.js|tesseract-core-lstm\\.(js|wasm)|eng\\.traineddata\\.gz)")) return notFound();
         String mime = name.endsWith(".html") ? "text/html" : name.endsWith(".json") ? "application/json" :
-            name.endsWith(".js") ? "application/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".wasm") ? "application/wasm" :
+            (name.endsWith(".js") || name.endsWith(".mjs")) ? "application/javascript" : name.endsWith(".txt") ? "text/plain" : name.endsWith(".css") ? "text/css" : name.endsWith(".wasm") ? "application/wasm" :
             name.endsWith(".gz") ? "application/octet-stream" : name.endsWith(".svg") ? "image/svg+xml" : "image/png";
         try {
             Map<String,String> headers = new HashMap<>();
             headers.put("Cache-Control", "no-store");
+            if (name.endsWith(".mjs")) headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'; object-src 'none'");
             if (name.equals("index.html")) headers.put("Content-Security-Policy",
                 "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'");
             return new WebResourceResponse(mime, (mime.startsWith("image/") || name.endsWith(".wasm") || name.endsWith(".gz"))?null: "UTF-8", 200, "OK", headers, getAssets().open(name));

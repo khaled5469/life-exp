@@ -45,11 +45,40 @@ async function deleteCalendarEvent(id){const a=calendarLoadEvents(),e=a.find(x=>
 const EVA_TASK_KEY="life_exp_eva_tasks_v1";
 const EVA_TASK_PRIORITIES=["High","Normal","Low"],EVA_TASK_AREAS=["Personal","Finance","Health","Work","Other"];
 let evaShowCompleted=false;
+let evaTaskRowReviews=new Map();
 function evaTaskValid(t){
  return !!t&&typeof t.id==="string"&&/^[a-zA-Z0-9_-]{1,100}$/.test(t.id)&&typeof t.title==="string"&&!!t.title.trim()&&t.title.length<=120&&lifeValidDate(t.date)&&EVA_TASK_PRIORITIES.includes(t.priority)&&EVA_TASK_AREAS.includes(t.area)&&typeof t.notes==="string"&&t.notes.length<=500&&(t.completedAt===null||lifeValidDate(t.completedAt));
 }
 function evaTaskLoad(){try{const a=JSON.parse(storageGet(EVA_TASK_KEY)||"[]");return Array.isArray(a)?a.filter(evaTaskValid):[]}catch{return []}}
-function evaTaskSave(a){return storageSet(EVA_TASK_KEY,JSON.stringify(a))}
+// Mutation reads must not turn invalid or unavailable storage into an empty list.
+function evaTaskMutationRead(){
+ try{
+  const storage=window.localStorage;
+  if(storage.getItem(KEY_LOGIN)!=="true")return null;
+  const account=storage.getItem(KEY_ACCOUNT),raw=storage.getItem(EVA_TASK_KEY),items=raw===null?[]:JSON.parse(raw);
+  if(!Array.isArray(items)||!items.every(evaTaskValid)||new Set(items.map(t=>t.id)).size!==items.length)return null;
+  return {account,raw,items};
+ }catch{return null}
+}
+function evaTaskReview(state,t){return {account:state.account,record:JSON.stringify(t)}}
+function evaTaskReviewedTarget(state,id,review){
+ if(!state||!review||state.account!==review.account)return null;
+ const t=state.items.find(x=>x.id===id);
+ return t&&JSON.stringify(t)===review.record?t:null;
+}
+function evaTaskMutationSave(state,items){
+ try{
+  const storage=window.localStorage,bytes=JSON.stringify(items);
+  // Compare the last observed list/account immediately before writing. LocalStorage is not a cross-tab CAS.
+  if(storage.getItem(KEY_LOGIN)!=="true"||storage.getItem(KEY_ACCOUNT)!==state.account||storage.getItem(EVA_TASK_KEY)!==state.raw)return "stale";
+  try{storage.setItem(EVA_TASK_KEY,bytes)}catch{return "failed"}
+  return storage.getItem(EVA_TASK_KEY)===bytes?"saved":"stale";
+ }catch{return "failed"}
+}
+function evaTaskMutationNotice(state){
+ if(storageGet(KEY_LOGIN)==="true"&&activeScreenId==="evaScreen")renderEvaBriefing();
+ lifeToast(state?"Task changed. Review the current task before trying again.":"Task data is unavailable. Nothing was changed.");
+}
 function evaTaskGroups(tasks,today,end){
  const sort=(a,b)=>a.date.localeCompare(b.date)||EVA_TASK_PRIORITIES.indexOf(a.priority)-EVA_TASK_PRIORITIES.indexOf(b.priority)||a.title.localeCompare(b.title);
  const open=tasks.filter(t=>!t.completedAt).sort(sort);
@@ -59,37 +88,63 @@ function evaCalendarTasks(){return evaTaskLoad().filter(t=>!t.completedAt).map(t
 function setEvaTaskFilter(done){evaShowCompleted=!!done;renderEvaTasks()}
 function renderEvaTasks(){
  const host=document.getElementById("evaTaskList");if(!host)return;
- const today=lifeDateToday(),end=plannerPlusDays(today,6),g=evaTaskGroups(evaTaskLoad(),today,end);
+ const state=evaTaskMutationRead(),items=state?state.items:evaTaskLoad(),today=lifeDateToday(),end=plannerPlusDays(today,6),g=evaTaskGroups(items,today,end);
+ evaTaskRowReviews=new Map(state?items.map(t=>[t.id,evaTaskReview(state,t)]):[]);
  for(const [id,active] of [["evaOpenTasksTab",!evaShowCompleted],["evaDoneTasksTab",evaShowCompleted]]){const b=document.getElementById(id);b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))}
  const row=t=>'<div class="account-row eva-task-row" data-eva-task-row="'+lifeEscape(t.id)+'" tabindex="-1" role="group" aria-label="'+lifeEscape(t.title)+'"><button type="button" class="secondary eva-task-check" data-task-id="'+lifeEscape(t.id)+'" onclick="toggleEvaTask(this.dataset.taskId)" aria-label="'+(t.completedAt?"Reopen task":"Complete task")+'">'+(t.completedAt?"✓":"○")+'</button><span class="account-row-name"><strong style="'+(t.completedAt?"text-decoration:line-through":"")+'">'+lifeEscape(t.title)+'</strong><small>'+plannerDateText(t.date)+' · '+lifeEscape(t.priority)+' · '+lifeEscape(t.area)+'</small>'+(t.notes?'<small>'+lifeEscape(t.notes)+'</small>':"")+'</span><button type="button" class="secondary" data-task-id="'+lifeEscape(t.id)+'" onclick="openEvaTaskActions(this.dataset.taskId)" aria-label="Task actions">⋯</button></div>';
  const group=(label,items)=>items.length?'<div class="small" style="font-weight:700;margin:12px 0 5px">'+label+' · '+items.length+'</div>'+items.map(row).join(""):"";
  const html=evaShowCompleted?group("Completed",g.done):group("Overdue",g.overdue)+group("Today",g.today)+group("Next 7 days",g.upcoming)+group("Later",g.later);
  host.innerHTML=html||cfEmpty(evaShowCompleted?"No completed tasks yet.":"No open tasks. Add a task to organize your day.");
 }
-async function openEvaTaskForm(id=null){
- const current=evaTaskLoad(),old=id?current.find(t=>t.id===id):null;if(id&&!old)return;
+async function openEvaTaskForm(id=null,review=null){
+ const initial=evaTaskMutationRead(),old=id?evaTaskReviewedTarget(initial,id,review||evaTaskRowReviews.get(id)):null;
+ if(!initial||id&&!old){evaTaskMutationNotice(initial);return}
+ const reviewed=old?evaTaskReview(initial,old):null,account=initial.account;
  const options=a=>a.map(x=>({value:x,label:x}));
- const values=await lifeAskForm(old?"Edit task":"New task",[{label:"Task title",value:old?.title||"",required:true},{label:"Due date",type:"date",value:old?.date||lifeDateToday(),required:true},{label:"Priority",type:"select",value:old?.priority||"Normal",options:options(EVA_TASK_PRIORITIES)},{label:"Area",type:"select",value:old?.area||"Personal",options:options(EVA_TASK_AREAS)},{label:"Notes (optional)",value:old?.notes||""}],old?"Save":"Add task");
- if(!values)return;
- const task={id:old?.id||"task-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),title:values[0].trim(),date:values[1],priority:values[2],area:values[3],notes:values[4].trim(),completedAt:old?.completedAt||null};
- if(!evaTaskValid(task))return lifeToast("Enter a task title (up to 120 characters), valid date and notes up to 500 characters.");
- const items=evaTaskLoad();
- if(old){const i=items.findIndex(t=>t.id===old.id);if(i<0)return;items[i]=task}else items.push(task);
- if(evaTaskSave(items)){if(!old)evaShowCompleted=false;renderEvaBriefing();lifeToast(old?"Task updated.":"Task added.")}else lifeToast("Could not save this task.");
+ let draft=[old?.title||"",old?.date||lifeDateToday(),old?.priority||"Normal",old?.area||"Personal",old?.notes||""];
+ while(true){
+  const values=await lifeAskForm(old?"Edit task":"New task",[{label:"Task title",value:draft[0],required:true},{label:"Due date",type:"date",value:draft[1],required:true},{label:"Priority",type:"select",value:draft[2],options:options(EVA_TASK_PRIORITIES)},{label:"Area",type:"select",value:draft[3],options:options(EVA_TASK_AREAS)},{label:"Notes (optional)",value:draft[4]}],old?"Save":"Add task");
+  if(!values)return;
+  draft=values;
+  const task={...(old||{}),id:old?.id||"task-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),title:values[0].trim(),date:values[1],priority:values[2],area:values[3],notes:values[4].trim(),completedAt:old?.completedAt||null};
+  if(!evaTaskValid(task)){lifeToast("Enter a task title (up to 120 characters), valid date and notes up to 500 characters.");continue}
+  const state=evaTaskMutationRead();
+  if(!state||state.account!==account||old&&!evaTaskReviewedTarget(state,id,reviewed)){evaTaskMutationNotice(state);return}
+  const items=state.items.slice();
+  if(old)items[items.findIndex(t=>t.id===id)]=task;
+  else {if(items.some(t=>t.id===task.id)){evaTaskMutationNotice(state);return}items.push(task)}
+  const result=evaTaskMutationSave(state,items);
+  if(result==="saved"){if(!old)evaShowCompleted=false;renderEvaBriefing();lifeToast(old?"Task updated.":"Task added.");return}
+  if(result==="stale"){evaTaskMutationNotice(state);return}
+  // Keep the draft visible; saving again is a separate, explicit action.
+  lifeToast("Could not save this task. Your draft is still here.");
+ }
 }
 function toggleEvaTask(id){
- const items=evaTaskLoad(),t=items.find(x=>x.id===id);if(!t)return;
- t.completedAt=t.completedAt?null:lifeDateToday();
- if(evaTaskSave(items)){renderEvaBriefing();lifeToast(t.completedAt?"Task completed. Reopen it from Completed if needed.":"Task reopened.")}else lifeToast("Could not save this task.");
+ const state=evaTaskMutationRead(),t=evaTaskReviewedTarget(state,id,evaTaskRowReviews.get(id));
+ if(!t){evaTaskMutationNotice(state);return}
+ const updated={...t,completedAt:t.completedAt?null:lifeDateToday()},result=evaTaskMutationSave(state,state.items.map(x=>x.id===id?updated:x));
+ if(result==="saved"){renderEvaBriefing();lifeToast(updated.completedAt?"Task completed. Reopen it from Completed if needed.":"Task reopened.")}
+ else if(result==="stale")evaTaskMutationNotice(state);
+ else lifeToast("Could not save this task.");
 }
-async function deleteEvaTask(id){
- const items=evaTaskLoad(),t=items.find(x=>x.id===id);if(!t)return;
+async function deleteEvaTask(id,review){
+ const initial=evaTaskMutationRead(),t=evaTaskReviewedTarget(initial,id,review);
+ if(!t){evaTaskMutationNotice(initial);return}
  if(!await lifeConfirm('Delete "'+t.title+'"?',"Delete task?"))return;
- if(evaTaskSave(evaTaskLoad().filter(x=>x.id!==id))){renderEvaBriefing();lifeToast("Task deleted.")}else lifeToast("Could not delete this task.");
+ const state=evaTaskMutationRead();
+ if(!evaTaskReviewedTarget(state,id,review)){evaTaskMutationNotice(state);return}
+ const result=evaTaskMutationSave(state,state.items.filter(x=>x.id!==id));
+ if(result==="saved"){renderEvaBriefing();lifeToast("Task deleted.")}
+ else if(result==="stale")evaTaskMutationNotice(state);
+ else lifeToast("Could not delete this task.");
 }
 function openEvaTaskActions(id){
- const t=evaTaskLoad().find(x=>x.id===id);if(!t)return;
- lifeOpenDialog("Task actions",'<p>'+lifeEscape(t.title)+'</p><div class="account-action-stack"><button type="button" class="secondary" data-task-id="'+lifeEscape(t.id)+'" onclick="lifeCloseDialog(null);openEvaTaskForm(this.dataset.taskId)">Edit task</button><button type="button" class="danger" data-task-id="'+lifeEscape(t.id)+'" onclick="lifeCloseDialog(null);deleteEvaTask(this.dataset.taskId)">Delete task</button></div>');
+ const state=evaTaskMutationRead(),review=evaTaskRowReviews.get(id),t=evaTaskReviewedTarget(state,id,review);
+ if(!t){evaTaskMutationNotice(state);return}
+ const overlay=lifeOpenDialog("Task actions",'<p>'+lifeEscape(t.title)+'</p><div class="account-action-stack"><button type="button" class="secondary" id="evaEditReviewedTask">Edit task</button><button type="button" class="danger" id="evaDeleteReviewedTask">Delete task</button></div>');
+ overlay.querySelector("#evaEditReviewedTask").addEventListener("click",()=>{lifeCloseDialog(null);openEvaTaskForm(id,review)});
+ overlay.querySelector("#evaDeleteReviewedTask").addEventListener("click",()=>{lifeCloseDialog(null);deleteEvaTask(id,review)});
 }
 /* EVA LOCAL BRIEFING */
 function evaBriefData(){
@@ -244,6 +299,7 @@ function lifeRefreshLocalCalendar(resume=false){
  if((activeScreenId==="healthScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)))&&(changed||resume||dirty||typeof healthRenderedPastView!=="undefined"&&healthRenderedPastView&&typeof watchPastViewChanged==="function"&&watchPastViewChanged(healthRenderedPastView,watchPastDisplay())))healthRefreshSelectedView();
  else if(activeScreenId==="dashboardScreen"&&(changed||resume||dirty||hubDirty||typeof missionWatchPastRendered!=="undefined"&&missionWatchPastRendered&&watchPastViewChanged(missionWatchPastRendered,watchPastDisplay())))renderMissionDashboard();
  else if(activeScreenId==="financeScreen"&&(changed||resume||hubDirty))renderMcFinanceHub();
+ else if(activeScreenId==="debtScreen"&&(changed||resume||hubDirty))renderDebts();
  else if(changed||resume){
   if(activeScreenId==="cashFlowScreen")renderCashFlow();
   else if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();
@@ -257,7 +313,7 @@ function lifeRefreshLocalCalendar(resume=false){
 // never trust event contents or persist a display projection. A finance edit
 // invalidates both hubs; task and calendar edits affect only the Dashboard.
 // Keep inactive views dirty until they render naturally on navigation.
-const lifeExternalHubDirty={dashboardScreen:false,financeScreen:false};
+const lifeExternalHubDirty={dashboardScreen:false,financeScreen:false,debtScreen:false};
 function lifeHubNeedsRefresh(screen){return lifeExternalHubDirty[screen]===true}
 function lifeHubRendered(screen){if(Object.hasOwn(lifeExternalHubDirty,screen))lifeExternalHubDirty[screen]=false}
 function lifeExternalVisibleViewDirty(){
@@ -288,7 +344,7 @@ function lifeHandleExternalViewChange(event){
  if(!diary&&!finance&&!agenda)return;
  if(diary)watchMarkViewsDirty();
  if(finance||agenda)lifeExternalHubDirty.dashboardScreen=true;
- if(finance)lifeExternalHubDirty.financeScreen=true;
+ if(finance){lifeExternalHubDirty.financeScreen=true;lifeExternalHubDirty.debtScreen=true;}
  lifeQueueExternalViewRefresh();
 }
 function lifeResumeLocalViews(){
