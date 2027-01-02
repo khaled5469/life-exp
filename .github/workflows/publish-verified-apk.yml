@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK
+on:
+  push:
+    branches: [apk-release-build228]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '70023ecbcf75050cfbaae33dc27b237b0654bcf34a0dba8c875465449d6e0799  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '630d02551ff62f637cc377b44b64170d8f3e584c0b6324c773017a2c3c2ee191  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-228 LIFE-EXP.apk -R "$GH_REPO" --target 3d714cad0982f4daaec8e70f2035a93ff9ef580a --title 'LIFE EXP alpha build 228' --notes 'Five local watch review improvements: saved-date browsing, midnight rollover, pending preview coverage, safe refresh while forms are open, and same-origin diary refresh. 160 JavaScript and 14 native host tests passed. No new Bluetooth protocol changes. Physical watch comparison pending; export a private backup before updating.' --latest
