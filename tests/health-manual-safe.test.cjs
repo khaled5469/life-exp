@@ -7,7 +7,7 @@ function fixture(){
  let raw=JSON.stringify({steps:[step],vitals:[{bad:true}],sleep:"damaged",watchSports:null,unknown:{keep:true},plans:[plan],workouts:[workout]}),logged=true,failRead=false,failWrite=false,unconfirmed=false,writes=0,refreshes=0,confirm=true,change=null,formValues=null,readCount=0;
  const notices=[],els={healthMealFood:{value:"Sample meal"},healthMealKcal:{value:"123"},healthMealDate:{value:date,dataset:{}},healthMealType:{value:"Lunch"}};
  const storage={getItem:()=>{readCount++;if(failRead)throw Error("read failed");return raw}};
- const ctx=vm.createContext({window:{localStorage:storage},KEY_LOGIN:"login",lifeDateToday:()=>date,storageGet:k=>k==="login"?(logged?"true":null):raw,storageSet:(k,v)=>{writes++;if(failWrite)return false;if(!unconfirmed)raw=v;return true},lifeSaveBusy:false,lifeToast:s=>notices.push(s),document:{getElementById:id=>els[id]},lifeAskForm:async()=>{if(change)change();return formValues},lifeConfirm:async()=>{if(change)change();return confirm},cfCloseModal(){},exerciseSelectedValid:()=>true});
+ const ctx=vm.createContext({window:{localStorage:storage},KEY_LOGIN:"login",lifeDateToday:()=>date,storageGet:k=>k==="login"?(logged?"true":null):raw,storageSet:(k,v)=>{writes++;if(failWrite)return false;if(!unconfirmed)raw=v;return true},lifeSaveBusy:false,lifeToast:s=>notices.push(s),document:{getElementById:id=>els[id]},lifeAskForm:async()=>{if(change)change();return formValues},lifeConfirm:async()=>{if(change)change();return confirm},cfShowModal(){},lifeEscape:String,cfCloseModal(){},exerciseSelectedValid:()=>true});
  vm.runInContext(src,ctx);ctx.renderHealthDiary=()=>refreshes++;ctx.evt={preventDefault(){},currentTarget:{reportValidity:()=>true}};
  return {ctx,notices,els,run:code=>vm.runInContext(code,ctx),get data(){return JSON.parse(raw)},get raw(){return raw},get writes(){return writes},get refreshes(){return refreshes},get readCount(){return readCount},seed:v=>raw=JSON.stringify(v),seedRaw:v=>raw=v,failRead:v=>failRead=v,failWrite:v=>failWrite=v,unconfirmed:v=>unconfirmed=v,confirm:v=>confirm=v,change:v=>change=v,formValues:v=>formValues=v,logout:()=>logged=false};
 }
@@ -22,10 +22,10 @@ test("manual meal, water and workout controls preserve exact watch and unrelated
  f.run('toggleHealthWorkout("w1")');assert.equal(f.writes,3);assert.equal(f.data.workouts[0].done,true);assert.equal(f.data.workouts[0].extension,"keep");preserved(f.data,before,["workouts"]);
 });
 test("planned meal linked save and deletion are atomic and leave extensions/unrelated watch data intact",async()=>{
- const f=fixture(),before=f.data;f.run('healthPlanSourceId="plan-1";saveHealthMeal(evt)');
+ const f=fixture(),before=f.data;f.run('openHealthMealForm(null,"plan-1");saveHealthMeal(evt)');
  const id=f.data.entries[0].id;assert.equal(f.data.plans[0].loggedEntryId,id);assert.equal(f.data.plans[0].extra,"keep");
  preserved(f.data,before,["plans"]);f.ctx.id=id;
- f.confirm(false);await f.run("healthEditingId=id;deleteHealthMeal()");assert.equal(f.writes,1);
+ f.confirm(false);await f.run("openHealthMealForm(id);deleteHealthMeal()");assert.equal(f.writes,1);
  f.confirm(true);await f.run("deleteHealthMeal()");assert.equal(f.writes,2);assert.equal(f.data.entries.length,0);assert.equal(f.data.plans[0].loggedEntryId,null);preserved(f.data,before,["plans"]);
 });
 test("invalid affected array, duplicate ids, or invalid root fail closed without clearing watch history",()=>{
@@ -59,4 +59,28 @@ test("raw diary changing during edit or a failed linked save never overwrites th
  assert.equal(f.writes,0);assert.deepEqual(f.data.unknown,{newer:true});assert.ok(!("water" in f.data));
  f.seed({...f.data,plans:[{bad:true}]});const before=f.raw;f.run('healthPlanSourceId="plan-1";saveHealthMeal(evt)');
  assert.equal(f.writes,0);assert.equal(f.raw,before);assert.ok(!("entries" in f.data));
+});
+const meal={id:"meal-a",date,food:"Sample meal",meal:"Lunch",kcal:123,extension:{preserve:true}};
+const other={id:"meal-b",date,food:"Other meal",meal:"Snack",kcal:50};
+test("stale opened meal cannot overwrite a newer same-id diary entry, and a current edit can preserve unrelated updates",()=>{
+ const f=fixture();f.seed({...f.data,entries:[meal,other]});f.run('openHealthMealForm("meal-a")');
+ f.els.healthMealFood.value="Changed name";f.seed({...f.data,entries:[{...meal,kcal:456},other]});const newer=f.raw;
+ f.run("saveHealthMeal(evt)");assert.equal(f.writes,0);assert.equal(f.raw,newer);assert.equal(f.els.healthMealFood.value,"Changed name");assert.match(f.notices.at(-1),/Reopen it to review before saving/);
+ f.run('openHealthMealForm("meal-a")');f.els.healthMealKcal.value="456";f.seed({...f.data,entries:[{...meal,kcal:456},{...other,kcal:70}]});f.run("saveHealthMeal(evt)");
+ assert.equal(f.writes,1);assert.equal(f.data.entries[0].food,"Changed name");assert.equal(f.data.entries[0].kcal,456);assert.deepEqual(f.data.entries[0].extension,meal.extension);assert.equal(f.data.entries[1].kcal,70);
+});
+test("stale deletion after confirmation preserves changed meal and current plan links",async()=>{
+ const f=fixture();f.seed({...f.data,entries:[meal,other],plans:[{...plan,loggedEntryId:meal.id}]});f.run('openHealthMealForm("meal-a")');
+ f.change(()=>f.seed({...f.data,entries:[{...meal,kcal:456},other]}));await f.run("deleteHealthMeal()");assert.equal(f.writes,0);assert.equal(f.data.entries[0].kcal,456);assert.equal(f.data.plans[0].loggedEntryId,meal.id);assert.match(f.notices.at(-1),/Reopen it to review before deleting/);
+ f.change(null);f.run('openHealthMealForm("meal-a")');await f.run("deleteHealthMeal()");assert.equal(f.writes,1);assert.deepEqual(f.data.entries,[other]);assert.equal(f.data.plans[0].loggedEntryId,null);
+});
+test("changed or removed planned source is not silently logged or duplicated",()=>{
+ const f=fixture();f.run('openHealthMealForm(null,"plan-1")');f.seed({...f.data,plans:[{...plan,kcal:456}]});const newer=f.raw;
+ f.run("saveHealthMeal(evt)");assert.equal(f.writes,0);assert.equal(f.raw,newer);assert.match(f.notices.at(-1),/planned meal changed/);
+ f.run('openHealthMealForm(null,"plan-1")');f.els.healthMealKcal.value="456";f.run("saveHealthMeal(evt)");assert.equal(f.writes,1);assert.equal(f.data.entries[0].kcal,456);assert.equal(f.data.plans[0].loggedEntryId,f.data.entries[0].id);
+});
+test("quota failure on an existing meal leaves revision and draft available for a safe retry",()=>{
+ const f=fixture();f.seed({...f.data,entries:[meal]});f.run('openHealthMealForm("meal-a")');f.els.healthMealFood.value="Changed name";const prior=f.raw;
+ f.failWrite(true);f.run("saveHealthMeal(evt)");assert.equal(f.raw,prior);assert.equal(f.writes,1);assert.ok(!f.notices.includes("Meal saved."));assert.equal(f.els.healthMealFood.value,"Changed name");
+ f.failWrite(false);f.run("saveHealthMeal(evt)");assert.equal(f.data.entries[0].food,"Changed name");assert.equal(f.writes,2);assert.equal(f.data.entries.length,1);
 });

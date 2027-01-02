@@ -28,7 +28,7 @@ function healthRefreshSelectedView(){
  }
  return false;
 }
-let healthEditingId=null;
+let healthEditingId=null,healthMealRevision=null,healthPlanSourceRevision=null;
 function lifeValidDate(value){
  return typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T12:00:00Z"))&&new Date(value+"T12:00:00Z").toISOString().slice(0,10)===value;
 }
@@ -111,6 +111,7 @@ function openHealthMealForm(id=null,planId=null){
  if((id&&!old)||(planId&&!plan)){lifeToast("This meal or plan is no longer available. Refresh and try again.");return}
  if(plan&&healthPlanIsLogged(plan,diary)){lifeToast("This planned meal is already logged. Open its existing log.");return}
  healthEditingId=old?.id||null;healthPlanSourceId=plan?.id||null;
+ healthMealRevision=old?JSON.stringify(old):null;healthPlanSourceRevision=plan?JSON.stringify(plan):null;
  const draft=old||plan,linkedPlan=plan||(old&&diary.plans.find(p=>p.loggedEntryId===old.id));
  const dateNote=linkedPlan?"Calories count on the actual diary date. The planned meal remains on "+healthPlanLoggedDate(linkedPlan.date)+".":"";
  const meals=["Breakfast","Lunch","Dinner","Snack","Other"];
@@ -125,13 +126,15 @@ function saveHealthMeal(event){
  if(healthManualMutation(healthPlanSourceId?["entries","plans"]:["entries"],diary=>{
   const plan=healthPlanSourceId?diary.plans.find(e=>e.id===healthPlanSourceId):null;
   if(healthPlanSourceId&&(!plan||healthPlanIsLogged(plan,diary))){lifeToast("This planned meal is already logged or no longer available.");return false}
-  if(healthEditingId){const i=diary.entries.findIndex(e=>e.id===healthEditingId);if(i<0){lifeToast("Meal no longer exists.");return false}diary.entries[i]={...diary.entries[i],...entry}}else diary.entries.push(entry);
+  if(plan&&JSON.stringify(plan)!==healthPlanSourceRevision){lifeToast("The planned meal changed. Reopen it to review before logging.");return false}
+  if(healthEditingId){const i=diary.entries.findIndex(e=>e.id===healthEditingId);if(i<0||JSON.stringify(diary.entries[i])!==healthMealRevision){lifeToast("The meal changed or was removed. Reopen it to review before saving.");return false}diary.entries[i]={...diary.entries[i],...entry}}else diary.entries.push(entry);
   if(plan)plan.loggedEntryId=entry.id;
- })){healthPlanSourceId=null;healthSetDiaryDay(date);cfCloseModal();renderHealthDiary();lifeToast("Meal saved.")}
+ })){healthEditingId=null;healthPlanSourceId=null;healthMealRevision=null;healthPlanSourceRevision=null;healthSetDiaryDay(date);cfCloseModal();renderHealthDiary();lifeToast("Meal saved.")}
 }
 async function deleteHealthMeal(){
- const id=healthEditingId;if(!id||!await lifeConfirm("Delete this meal from your diary?","Delete meal?"))return;
- if(healthManualMutation(["entries","plans"],diary=>{if(!diary.entries.some(e=>e.id===id))return false;diary.entries=diary.entries.filter(e=>e.id!==id);diary.plans.forEach(p=>{if(p.loggedEntryId===id)p.loggedEntryId=null})})){cfCloseModal();renderHealthDiary();lifeToast("Meal deleted.")}
+ const id=healthEditingId,revision=healthMealRevision;if(!id||!await lifeConfirm("Delete this meal from your diary?","Delete meal?"))return;
+ if(healthEditingId!==id||healthMealRevision!==revision)return;
+ if(healthManualMutation(["entries","plans"],diary=>{const current=diary.entries.find(e=>e.id===id);if(!current||JSON.stringify(current)!==revision){lifeToast("The meal changed or was removed. Reopen it to review before deleting.");return false}diary.entries=diary.entries.filter(e=>e.id!==id);diary.plans.forEach(p=>{if(p.loggedEntryId===id)p.loggedEntryId=null})})){healthEditingId=null;healthMealRevision=null;healthPlanSourceId=null;healthPlanSourceRevision=null;cfCloseModal();renderHealthDiary();lifeToast("Meal deleted.")}
 }
 async function editHealthDiaryTarget(){
  const diary=healthDiaryLoad(),values=await lifeAskForm("Daily calorie target",[{label:"Your chosen daily target (kcal). Leave blank to clear.",type:"number",min:1,step:1,value:diary.target??""}]);

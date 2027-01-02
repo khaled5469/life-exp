@@ -250,6 +250,7 @@ function lifeRefreshLocalCalendar(resume=false){
   else if(activeScreenId==="cashFlowHistoryScreen")renderCashFlowHistory();
  }
  if(typeof refreshWatchRecentCharts==="function")refreshWatchRecentCharts();
+ if(changed&&typeof evaLearningView==="function")evaLearningView(activeScreenId);
  return changed;
 }
 // A storage event comes from another document; reload current local bytes,

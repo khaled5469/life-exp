@@ -18,12 +18,12 @@ test("linked other-date meal is not same-day success, and calories belong only t
  assert.equal(f.writes,0);
 });
 test("actual cross-date log is atomic, a stale duplicate log is rejected, existing action opens edit instead of creation",()=>{
- const f=fixture();f.run('healthPlanSourceId="p1";saveHealthMeal(evt)');
+ const f=fixture();f.run('openHealthMealForm(null,"p1");saveHealthMeal(evt)');
  assert.equal(f.data.entries.length,1);const id=f.data.entries[0].id;assert.equal(f.data.plans[0].loggedEntryId,id);assert.equal(f.data.entries[0].date,next);assert.equal(f.writes,1);
  f.run('healthPlanSourceId="p1";saveHealthMeal(evt)');assert.equal(f.data.entries.length,1);assert.equal(f.writes,1);assert.match(f.notices.at(-1),/already logged/);
  f.run('logHealthPlan("p1")');assert.equal(f.logOpen.at(-1),"Edit meal");assert.equal(f.run("healthEditingId"),id);assert.match(f.modal,/actual diary date/);
- f.run('openHealthMealForm(null,"p1")');assert.equal(f.logOpen.length,1);assert.match(f.notices.at(-1),/already logged/);
- f.run('openHealthMealForm("missing")');assert.equal(f.logOpen.length,1);assert.match(f.notices.at(-1),/no longer available/);
+ f.run('openHealthMealForm(null,"p1")');assert.equal(f.logOpen.length,2);assert.match(f.notices.at(-1),/already logged/);
+ f.run('openHealthMealForm("missing")');assert.equal(f.logOpen.length,2);assert.match(f.notices.at(-1),/no longer available/);
 });
 test("moving the linked entry or plan date changes completion only, deletion clears links; dangling legacy links can be logged",async()=>{
  const f=fixture({plans:[{...plan,loggedEntryId:entry.id}],entries:[entry],workouts:[]});
@@ -33,7 +33,7 @@ test("moving the linked entry or plan date changes completion only, deletion cle
  f.seed({...f.data,plans:[{...f.data.plans[0],date:next}]});
  assert.equal(f.run('healthDailySummary(healthDiaryLoad(),"2027-01-03").plannedOtherDay'),1);
  assert.equal(f.run('healthDailySummary(healthDiaryLoad(),"2027-01-02").calories'),400);
- await f.run('healthEditingId="e1";deleteHealthMeal()');assert.equal(f.data.entries.length,0);assert.equal(f.data.plans[0].loggedEntryId,null);
+ await f.run('openHealthMealForm("e1");deleteHealthMeal()');assert.equal(f.data.entries.length,0);assert.equal(f.data.plans[0].loggedEntryId,null);
  f.seed({...f.data,plans:[{...f.data.plans[0],loggedEntryId:"legacy-dangling"}]});
  assert.equal(f.run("healthPlanIsLogged(healthDiaryLoad().plans[0],healthDiaryLoad())"),false);
  f.run('logHealthPlan("p1")');assert.equal(f.logOpen.at(-1),"Log meal");assert.equal(f.run("healthPlanSourceId"),"p1");

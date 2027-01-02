@@ -13,7 +13,7 @@ WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/assets/assets/icons" "$WORK/res/drawable-nodpi" "$WORK/classes" "$WORK/dex"
 cp "$ROOT/index.html" "$ROOT/manifest.json" "$ROOT/service-worker.js" "$WORK/assets/"
 cp "$ROOT"/assets/icons/icon-{192,512}.png "$ROOT/assets/icons/icon.svg" "$WORK/assets/assets/icons/"
-cp "$ROOT/assets/receipt.js" "$ROOT/assets/exercises.js" "$ROOT"/assets/{app.css,core.js,health.js,wearable.js,watch-transfer.js,finance-state.js,calendar-eva.js,finance.js,data.js,profile.js,ui.js} "$WORK/assets/assets/"
+cp "$ROOT/assets/receipt.js" "$ROOT/assets/exercises.js" "$ROOT"/assets/{app.css,core.js,health.js,wearable.js,watch-transfer.js,finance-state.js,calendar-eva.js,finance.js,data.js,profile.js,eva-learning.js,eva-development.js,ui.js} "$WORK/assets/assets/"
 cp -R "$ROOT/assets/ocr" "$WORK/assets/assets/"
 mkdir -p "$WORK/assets/docs"
 cp "$ROOT/docs/third-party-aolon-cyberpunk-license.txt" "$WORK/assets/docs/"

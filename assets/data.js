@@ -313,12 +313,16 @@ async function readLifeSaveData(event){
   let save;
   try{save=lifeValidateSaveData(JSON.parse(await file.text()))}catch(error){lifeToast(cfDuplicateBackupFeedback(error,"import")||"Invalid or unsupported LIFE EXP save data. Nothing was changed.");return}
   const expected=lifeCaptureSaveKeys(),p=save.preview;
-  if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events, "+p.meals+" meals and "+p.tasks+" tasks and "+p.receipts+" receipts, "+p.watchRecords+" watch records. Import replaces existing save data and images on this device, including newer watch history. For watch records only, cancel and use Watch history backup. Export your current data first if needed and close other LIFE EXP tabs. Your local login and PIN stay unchanged.","Import full save data?"))return;
+  if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events, "+p.meals+" meals and "+p.tasks+" tasks and "+p.receipts+" receipts, "+p.watchRecords+" watch records. Import replaces existing save data and images on this device, including newer watch history. For watch records only, cancel and use Watch history backup. Export your current data first if needed and close other LIFE EXP tabs. Your local login and PIN stay unchanged. This import clears this device’s E.V.A. learning summaries and turns learning off; learning is not part of your backup. If the import fails and prior data is safely recovered, we will try to recover its previous learning memory too.","Import full save data?"))return;
   if(storageGet(KEY_LOGIN)!=="true"||!lifeSaveKeysMatch(expected)){lifeToast("Your records changed. Review the file again before importing.");return}
-  try{await lifeRestoreSaveData(save,expected)}catch(error){const outcome=["review-changed","recovered","conflict","partial","media-committed"].includes(error?.restoreOutcome)?error.restoreOutcome:"unconfirmed";console.warn("LIFE EXP save import failed:",outcome);lifeToast(lifeRestoreFeedback(outcome));return}
+  let learningRestore=null;
+  try{if(typeof evaLearningPrepareRestore==="function")learningRestore=evaLearningPrepareRestore()}
+  catch(error){lifeToast("Could not pause local learning safely. Import cancelled; review E.V.A. learning in Settings.");return}
+  try{await lifeRestoreSaveData(save,expected)}catch(error){const outcome=["review-changed","recovered","conflict","partial","media-committed"].includes(error?.restoreOutcome)?error.restoreOutcome:"unconfirmed";console.warn("LIFE EXP save import failed:",outcome);const learningOk=typeof evaLearningFinishRestore!=="function"||evaLearningFinishRestore(learningRestore,outcome==="recovered"||outcome==="review-changed");lifeToast(lifeRestoreFeedback(outcome)+(learningOk?"":" Check learning in Settings."));return}
+  const learningOk=typeof evaLearningFinishRestore!=="function"||evaLearningFinishRestore(learningRestore,false);
   // Only discard watch preparation after a confirmed restore; auto save was paused.
   try{window.LifeExpAndroid?.discardStepPreview?.()}catch(e){}
-  lifeToast("Save data imported. Reloading LIFE EXP…");setTimeout(()=>location.reload(),700);
+  lifeToast(learningOk?"Save data imported. Reloading LIFE EXP…":"Save data imported. Learning remains paused; check Settings after reload.");setTimeout(()=>location.reload(),700);
  }catch(e){lifeToast("Could not confirm local records. Refresh and check your data.")}
  finally{lifeSaveBusy=false}
 }

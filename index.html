@@ -677,6 +677,18 @@
     <span class="settings-list-copy"><strong>Finance Backup</strong><small>Export or restore private local records.</small></span>
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
+  <section class="appearance-setting" aria-labelledby="evaLearningTitle">
+    <div class="appearance-heading"><span class="settings-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14v10H5zM12 4v4M8 12h1M15 12h1M9 15h6M3 11v4M21 11v4"/></svg></span><div><strong id="evaLearningTitle">E.V.A. local learning</strong><small>Optional preparation while E.V.A. is locked.</small></div></div>
+    <p class="small">If enabled, learning keeps only daily counts of recorded tasks, planned meals logged that day and completed planner workouts. Missing records do not mean inactivity. No names, descriptions, calories, health readings or financial amounts are retained. No AI model or data upload.</p>
+    <p class="small" id="evaLearningStatus" role="status" aria-live="polite">Learning off.</p>
+    <div class="cashflow-form-actions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button type="button" class="primary" id="evaLearningEnable" onclick="evaLearningEnable()">Enable learning</button><button type="button" class="secondary" id="evaLearningDisable" onclick="evaLearningDisable()" disabled>Turn off</button><button type="button" class="secondary" id="evaLearningReview" onclick="evaLearningReviewNow()" disabled>Review now</button><button type="button" class="danger" id="evaLearningReset" onclick="evaLearningReset()" disabled>Reset memory</button></div>
+    <p class="small">Up to 90 daily summaries, reviewed while signed in and using the app. Older dates are removed on the next enabled review. Turning off keeps existing memory; Reset clears it. Memory stays on this device across in-place updates, but is not included in backups or preserved on reinstall. A full save import resets it.</p>
+  </section>
+  <button type="button" class="settings-list-item" id="evaDevReportEntry" onclick="openEvaDevReport()">
+    <span class="settings-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8"/></svg></span>
+    <span class="settings-list-copy"><strong>E.V.A. development report</strong><small>Preview synthetic diagnostics and export manually.</small></span>
+    <span class="settings-chevron" aria-hidden="true">›</span>
+  </button>
   <p class="mc-kicker mc-settings-group">03 / APP STATUS</p>
   <button type="button" class="settings-list-item hidden" id="lifePwaUpdate" onclick="lifePwaCheckUpdate()">
     <span class="settings-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 5.3M20 4v7h-7M4 13v7h7"/></svg></span>
@@ -684,7 +696,7 @@
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202602012027234</div>
+    <div id="evaDevBuild" style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202602012027235</div>
   </div>
 </div>
 </section>
@@ -728,6 +740,8 @@
 <script src="./assets/finance.js"></script>
 <script src="./assets/data.js"></script>
 <script src="./assets/profile.js"></script>
+<script src="./assets/eva-learning.js"></script>
+<script src="./assets/eva-development.js"></script>
 <script src="./assets/ui.js"></script>
 
 </body>

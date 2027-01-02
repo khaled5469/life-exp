@@ -157,8 +157,8 @@ async function deletePlannerItem(id){
 
 /* DEBT TRACKER */
 let debtEditingId=null;
-let debtEditingScope=null;
-let debtPaymentContext=null;
+let debtEditingScope=null,debtEditingSnapshot=null;
+let debtPaymentContext=null,debtPaymentBusy=false;
 
 function debtAmount(value){const n=Number(value);return Number.isFinite(n)&&n>0?Math.round(n*100)/100:0}
 function debtCents(value){return Math.round(debtAmount(value)*100)}
@@ -171,6 +171,87 @@ function debtOverdueAmount(debt){
  if(debtIsBill(debt))return debt.dueDate&&debt.dueDate<cfToday()?outstanding:Math.min(outstanding,debtAmount(debt.billPastDue));
  const missed=Math.max(0,Math.floor(Number(debt.missedPayments)||0));
  return Math.min(outstanding,Math.max(0,(debtCents(debt.minimumPayment)*missed-debtCents(debt.overdueCredit))/100));
+}
+// Linked payments use bounded integer sen and immutable before/after balance states.
+function debtPayId(prefix){return prefix+"-"+(globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2))}
+function debtPayToken(value){return typeof value==="string"&&/^debt-(?:pay|rev)-[a-zA-Z0-9_-]{1,90}$/.test(value)}
+function debtPaySen(raw,allowZero=false){
+ if(!["string","number"].includes(typeof raw))return null;
+ const value=String(raw).trim();
+ if(value.length>22||!/^(?:[0-9]+(?:[.][0-9]{0,2})?|[.][0-9]{1,2})$/.test(value))return null;
+ const [whole,fraction=""]=value.split("."),exact=BigInt(whole||"0")*100n+BigInt(fraction.padEnd(2,"0"));
+ if(exact>BigInt(Number.MAX_SAFE_INTEGER)||(!allowZero&&exact===0n))return null;
+ const sen=Number(exact);return Number(value)===sen/100?sen:null;
+}
+function debtPayState(debt){
+ if(debtIsBill(debt)){
+  const past=debtPaySen(debt.billPastDue,true),current=debtPaySen(debt.billCurrentDue,true);
+  if(past===null||current===null||!Number.isSafeInteger(past+current))return null;
+  return {past,current};
+ }
+ const outstanding=debtPaySen(debt.outstanding,true),minimum=debtPaySen(debt.minimumPayment??0,true),missed=Number(debt.missedPayments??0),credit=debtPaySen(debt.overdueCredit??0,true);
+ if(outstanding===null||minimum===null||credit===null||!Number.isSafeInteger(missed)||missed<0||!Number.isSafeInteger(minimum*missed)||credit>minimum*missed)return null;
+ return {outstanding,minimum,missed,credit};
+}
+function debtPayStateValid(type,state){
+ if(!state||typeof state!=="object"||Array.isArray(state))return false;
+ const valid=v=>Number.isSafeInteger(v)&&v>=0&&debtPaySen(v/100,true)===v;
+ if(type==="postpaid")return Object.keys(state).length===2&&valid(state.past)&&valid(state.current)&&valid(state.past+state.current);
+ return type==="instalment"&&Object.keys(state).length===4&&valid(state.outstanding)&&valid(state.minimum)&&Number.isSafeInteger(state.missed)&&state.missed>=0&&valid(state.credit)&&valid(state.minimum*state.missed)&&state.credit<=state.minimum*state.missed;
+}
+function debtPayTotals(type,state){return type==="postpaid"?{total:state.past+state.current,arrears:state.past}:{total:state.outstanding,arrears:Math.min(state.outstanding,state.minimum*state.missed-state.credit)}}
+function debtPayNext(type,before,paid,allocated){
+ if(!debtPayStateValid(type,before)||!Number.isSafeInteger(paid)||!Number.isSafeInteger(allocated))return null;
+ const {total,arrears}=debtPayTotals(type,before);
+ if(paid<=0||paid>total||allocated<0||allocated>paid||allocated>arrears||paid-allocated>total-arrears)return null;
+ if(type==="postpaid"){const after={past:arrears-allocated,current:total-arrears-(paid-allocated)};return debtPayStateValid(type,after)?after:null}
+ const after={...before,outstanding:total-paid};
+ if(allocated>0||!after.outstanding){
+  const remaining=Math.min(after.outstanding,arrears-allocated);
+  after.missed=after.minimum>0?Math.ceil(remaining/after.minimum):0;after.credit=after.minimum>0?after.missed*after.minimum-remaining:0;
+ }
+ return debtPayStateValid(type,after)?after:null;
+}
+function debtPayStateSame(a,b){return !!a&&!!b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k])}
+function debtPayApply(debt,type,state,revision){
+ if(type==="postpaid"){debt.billPastDue=state.past/100;debt.billCurrentDue=state.current/100;debt.outstanding=(state.past+state.current)/100}
+ else{debt.outstanding=state.outstanding/100;debt.missedPayments=state.missed;debt.overdueCredit=state.credit/100}
+ if(revision)debt.paymentRevision=revision;else delete debt.paymentRevision;
+}
+function debtPaymentLinked(t){return t?.debtPayment!==undefined||typeof t?.id==="string"&&t.id.startsWith("debt-pay-")}
+function debtPayAccount(space,id){
+ const a=space.accounts.find(a=>String(a.id)===String(id));
+ return a&&typeof a.name==="string"&&a.name.length>0&&space.accounts.filter(x=>x.name===a.name).length===1&&space.accounts.filter(x=>String(x.id)===String(id)).length===1?a:null;
+}
+function debtPayLinkValid(t,space){
+ if(!debtPaymentLinked(t))return true;
+ const p=t.debtPayment,a=p&&debtPayAccount(space,p.accountId);
+ if(!p||typeof p!=="object"||Array.isArray(p)||Object.keys(p).length!==11||p.version!==1||typeof p.debtId!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(p.debtId)||typeof p.debtName!=="string"||!p.debtName||p.debtName.length>80||typeof p.accountId!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(p.accountId)||!a||t.account!==a.name||t.type!=="expense"||t.recurring===true||t.receiptId!=null||!debtPayToken(t.id)||!t.id.startsWith("debt-pay-")||p.date!==t.date||!lifeValidDate(t.date)||debtPaySen(t.amount)!==p.paid||!(p.previousRevision===null||debtPayToken(p.previousRevision))||p.previousRevision===t.id)return false;
+ if(p.previousRevision?.startsWith("debt-pay-")){
+  const prior=space.transactions.find(x=>x.id===p.previousRevision)?.debtPayment;
+  if(!prior||prior.debtId!==p.debtId||prior.type!==p.type||!debtPayStateSame(prior.after,p.before))return false;
+ }
+ return debtPayStateValid(p.type,p.before)&&debtPayStateValid(p.type,p.after)&&debtPayStateSame(debtPayNext(p.type,p.before,p.paid,p.allocated),p.after);
+}
+function debtPayRevisionValid(debt,space){
+ if(debt.paymentRevision===undefined)return true;
+ if(!debtPayToken(debt.paymentRevision))return false;
+ if(!debt.paymentRevision.startsWith("debt-pay-"))return true;
+ const tx=space.transactions.find(t=>t.id===debt.paymentRevision),p=tx?.debtPayment;
+ return debtPayLinkValid(tx,space)&&!!p&&p.debtId===String(debt.id)&&p.type===(debtIsBill(debt)?"postpaid":"instalment")&&debtPayStateSame(debtPayState(debt),p.after)&&!space.transactions.some(t=>t.debtPayment?.previousRevision===tx.id);
+}
+function debtPayRead(scope){
+ const review=cfReadTransactionState(scope);
+ if(!Object.hasOwn(review.space,"debts"))review.space.debts=[];
+ if(!Array.isArray(review.space.debts)||review.space.debts.some(d=>!d||typeof d!=="object"||Array.isArray(d)))throw Error("Unreadable debt records.");
+ if(new Set(review.space.debts.map(d=>String(d.id))).size!==review.space.debts.length)throw Error("Ambiguous debt records.");
+ return review;
+}
+function debtPayWrite(review,data){
+ const result=cfPersistTransactionState({...review,data});
+ if(result==="saved")return true;
+ lifeToast(result==="conflict"?"Finance records changed during review. Reopen and check them again.":result==="failed"?"Could not save your finance records. Device storage may be full.":"Finance save could not be confirmed. Refresh and check your records before retrying.");
+ return false;
 }
 function openDebtScreen(){showScreen("debtScreen");setDebtScope(cfScope)}
 function setDebtScope(scope){
@@ -227,7 +308,7 @@ function debtUpdateForm(){
 }
 function openDebtForm(id){
  const old=(cfSpace().debts||[]).find(d=>String(d.id)===String(id));
- debtEditingId=old?String(id):null;debtEditingScope=cfScope;
+ debtEditingId=old?String(id):null;debtEditingScope=cfScope;debtEditingSnapshot=old?JSON.stringify(old):null;
  const bill=old&&debtIsBill(old),oldOutstanding=old?debtOutstandingAmount(old):0,oldOverdue=old?debtOverdueAmount(old):0;
  const body='<form id="debtForm" onsubmit="saveDebt(event)"><div class="debt-form-grid"><div class="field full-width"><label for="debtType">Debt type</label><select id="debtType"><option value="instalment" '+(!bill?"selected":"")+'>Instalment / loan</option><option value="postpaid" '+(bill?"selected":"")+'>Postpaid / recurring bill</option></select></div><div class="field full-width"><label for="debtName">Debt name</label><input id="debtName" maxlength="80" required value="'+cfEscape(old?.name||"")+'" placeholder="e.g. Phone bill"></div><div class="field full-width"><label for="debtLender">Lender / provider</label><input id="debtLender" maxlength="80" value="'+cfEscape(old?.lender||"")+'" placeholder="Optional"></div></div>'+
  '<div id="debtInstalmentFields" class="debt-form-grid">'+
@@ -258,9 +339,10 @@ function saveDebt(event){
  const form=event.currentTarget;if(!form.reportValidity())return;
  const name=debtFormValue("debtName").trim();if(!name){lifeToast("Enter a debt name.");return}
  const bill=debtFormValue("debtType")==="postpaid";
- const data=cfLoad(),space=data[debtEditingScope],old=(space.debts||[]).find(d=>String(d.id)===String(debtEditingId));
- if(debtEditingId&&!old){lifeToast("This debt is no longer available.");return}
- const debt={...old,id:old?.id||("debt-"+Date.now()),type:bill?"postpaid":"instalment",name,lender:debtFormValue("debtLender").trim(),dueDate:debtFormDate("debtDue"),lateCharges:debtFormMoney("debtLate"),note:debtFormValue("debtNote").trim()};
+ let review;try{review=debtPayRead(debtEditingScope)}catch(e){return lifeToast("Finance records could not be checked.")}
+ const data=review.data,space=data[debtEditingScope],old=(space.debts||[]).find(d=>String(d.id)===String(debtEditingId));
+ if(debtEditingId&&(!old||JSON.stringify(old)!==debtEditingSnapshot)){lifeToast("Debt changed. Reopen and review its balances.");return}
+ const debt={...old,id:old?.id||("debt-"+Date.now()),paymentRevision:debtPayId("debt-rev"),type:bill?"postpaid":"instalment",name,lender:debtFormValue("debtLender").trim(),dueDate:debtFormDate("debtDue"),lateCharges:debtFormMoney("debtLate"),note:debtFormValue("debtNote").trim()};
  if(bill){
   Object.assign(debt,{billPlan:debtFormMoney("debtBillPlan"),billPastDue:debtFormMoney("debtBillPast"),billCurrentDue:debtFormMoney("debtBillCurrent"),billUnbilled:debtFormMoney("debtBillUnbilled"),billDigital:debtFormMoney("debtBillDigital")});
   debt.outstanding=debtOutstandingAmount(debt);
@@ -270,47 +352,98 @@ function saveDebt(event){
   if(debtCents(debt.overdueCredit)>debtCents(debt.minimumPayment)*debt.missedPayments){lifeToast("Paid toward missed payments cannot exceed their total.");return}
  }
  if(old)space.debts[space.debts.findIndex(d=>String(d.id)===String(old.id))]=debt;else space.debts.push(debt);
- if(cfSave(data)){cfCloseModal();renderDebts();lifeToast(old?"Debt updated":"Debt added")}
+ if(debtPayWrite(review,data)){cfCloseModal();renderDebts();lifeToast(old?"Debt updated":"Debt added")}
 }
 function recordDebtPayment(id){
- const debt=(cfSpace().debts||[]).find(d=>String(d.id)===String(id));if(!debt)return;
- const outstanding=debtOutstandingAmount(debt),arrears=debtIsBill(debt)?debtAmount(debt.billPastDue):debtOverdueAmount(debt);
- if(outstanding<=0)return;
- debtPaymentContext={id:String(id),scope:cfScope};
- const mixed=arrears>0&&arrears<outstanding;
- const body='<form id="debtPaymentForm" onsubmit="saveDebtPayment(event)"><p class="small">Remaining billed / outstanding: '+cfMoney(outstanding)+'. Record the allocation shown by your provider. This does not create a Cash Flow transaction.</p><div class="debt-form-grid">'+debtNumberField("debtPaymentAmount","Payment amount (RM)","",true,0.01)+(mixed?debtNumberField("debtPaymentArrears",debtIsBill(debt)?"Applied to previous unpaid (RM)":"Applied to overdue (RM)","",true):"")+'</div>'+(mixed?'<p class="small">Up to '+cfMoney(arrears)+' can be applied to '+(debtIsBill(debt)?"the previous unpaid balance":"overdue")+'. Enter 0 if none was applied.</p>':'')+'<div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ const space=cfSpace(),debt=space.debts.find(d=>String(d.id)===String(id));if(!debt)return;
+ const type=debtIsBill(debt)?"postpaid":"instalment",before=debtPayState(debt);
+ if(!before)return lifeToast("Review your provider balances before recording a payment. Amounts must be valid sen.");
+ const {total,arrears}=debtPayTotals(type,before);if(total<=0)return;
+ const active=space.accounts.filter(a=>!a.archived&&debtPayAccount(space,a.id));
+ debtPaymentContext={id:String(id),scope:cfScope,debt:JSON.stringify(debt),accounts:active.map(a=>({id:String(a.id),name:a.name}))};
+ const mixed=arrears>0&&arrears<total;
+ const options='<option value="">Choose active account</option>'+active.map(a=>'<option value="'+cfEscape(a.id)+'">'+cfEscape(a.name)+'</option>').join("");
+ const body='<form id="debtPaymentForm" onsubmit="saveDebtPayment(event)"><p class="small">Remaining billed / outstanding: '+cfMoney(total/100)+'. Enter the allocation shown by your provider. The app cannot make a payment.</p><div class="debt-form-grid">'+debtNumberField("debtPaymentAmount","Payment amount (RM)","",true,0.01)+(mixed?debtNumberField("debtPaymentArrears",type==="postpaid"?"Applied to previous unpaid (RM)":"Applied to overdue (RM)","",true):"")+'</div>'+(mixed?'<p class="small">Up to '+cfMoney(arrears/100)+' can be applied to '+(type==="postpaid"?"the previous unpaid balance":"overdue")+'. Enter 0 if none was applied.</p>':'')+'<div class="field"><label for="debtPaymentMode">Record in</label><select id="debtPaymentMode"><option value="debt">Debt only (no extra expense)</option>'+(active.length?'<option value="cash">Debt + new Cash Flow expense</option>':"")+'</select><small class="small">Use Debt only if you already recorded the Cash Flow expense. Choose both only if the money really left your chosen account and is not already recorded.</small></div><div id="debtPaymentCashFields" class="debt-form-grid hidden"><div class="field full-width"><label for="debtPaymentAccount">Paid from</label><select id="debtPaymentAccount">'+options+'</select></div><div class="field full-width"><label for="debtPaymentDate">Actual payment date</label><input id="debtPaymentDate" type="date" value="'+cfToday()+'"></div></div><p id="debtPaymentCashNote" class="small">'+(active.length?"No money is sent.":"No active account is available for a linked expense.")+'</p><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Review</button></div></form>';
  cfShowModal("Record debt payment",body);
+ document.getElementById("debtPaymentMode").addEventListener("change",debtPaymentModeChanged);
+ debtPaymentModeChanged();
 }
-function saveDebtPayment(event){
- event.preventDefault();if(!event.currentTarget.reportValidity()||!debtPaymentContext)return;
- const {id,scope}=debtPaymentContext,data=cfLoad(),debt=data[scope].debts.find(d=>String(d.id)===id);if(!debt)return;
- const total=debtCents(debtOutstandingAmount(debt)),bill=debtIsBill(debt),arrears=bill?debtCents(debt.billPastDue):debtCents(debtOverdueAmount(debt));
- const paid=debtCents(debtFormMoney("debtPaymentAmount")),allocationInput=document.getElementById("debtPaymentArrears");
- const allocated=allocationInput?debtCents(allocationInput.value):arrears===total?paid:0;
- if(paid<=0||paid>total||allocated>paid||allocated>arrears||paid-allocated>total-arrears){
-  lifeToast("Check the payment and its allocation against the remaining balances.");return;
- }
- if(bill){
-  debt.billPastDue=(arrears-allocated)/100;
-  debt.billCurrentDue=(total-arrears-(paid-allocated))/100;
-  debt.outstanding=debtOutstandingAmount(debt);
- }else{
-  debt.outstanding=(total-paid)/100;
-  if(allocated>0||!debt.outstanding){
-   const remaining=Math.min(total-paid,arrears-allocated),minimum=debtCents(debt.minimumPayment);
-   debt.missedPayments=minimum>0?Math.ceil(remaining/minimum):0;
-   debt.overdueCredit=minimum>0?(debt.missedPayments*minimum-remaining)/100:0;
+function debtPaymentModeChanged(){
+ const show=debtFormValue("debtPaymentMode")==="cash",fields=document.getElementById("debtPaymentCashFields");
+ fields.classList.toggle("hidden",!show);
+
+}
+async function saveDebtPayment(event){
+ event.preventDefault();const context=debtPaymentContext,form=event.currentTarget;
+ if(debtPaymentBusy||!context||!form.reportValidity())return;
+ debtPaymentBusy=true;
+ try{
+  const review=debtPayRead(context.scope),space=review.space,debt=space.debts.find(d=>String(d.id)===context.id);
+  if(!debt||JSON.stringify(debt)!==context.debt)return lifeToast("Debt changed. Reopen the payment and review its balances.");
+  if(!debtPayRevisionValid(debt,space))return lifeToast("Current debt payment linkage needs review. No data changed.");
+  const type=debtIsBill(debt)?"postpaid":"instalment",before=debtPayState(debt);
+  if(!before)return lifeToast("Review your provider balances before recording a payment.");
+  const {total,arrears}=debtPayTotals(type,before),paid=debtPaySen(debtFormValue("debtPaymentAmount")),allocationInput=document.getElementById("debtPaymentArrears");
+  const allocated=allocationInput?debtPaySen(allocationInput.value,true):arrears===total?paid:0;
+  const after=debtPayNext(type,before,paid,allocated);
+  if(!after)return lifeToast("Check the payment and its allocation against the remaining balances.");
+  const linked=debtFormValue("debtPaymentMode")==="cash",date=linked?debtFormDate("debtPaymentDate"):"",account=linked?debtPayAccount(space,debtFormValue("debtPaymentAccount")):null;
+  if(linked&&(!account||account.archived||!context.accounts.some(a=>a.id===String(account.id)&&a.name===account.name)||!lifeValidDate(date)||date>cfToday()))return lifeToast("Choose an unchanged active account and actual payment date, no later than today.");
+  const newId=debtPayId(linked?"debt-pay":"debt-rev");
+  if(space.transactions.some(t=>String(t.id)===newId)||space.debts.some(d=>d.paymentRevision===newId))return lifeToast("Payment identifier already exists. Try again.");
+  const similar=linked&&space.transactions.some(t=>t.type==="expense"&&t.account===account.name&&t.date===date&&debtPaySen(t.amount)===paid);
+  const msg=[debt.name+" · "+(context.scope==="personal"?"Personal":"Business"),"Payment: "+cfMoney(paid/100),"Applied to "+(type==="postpaid"?"previous unpaid":"overdue")+": "+cfMoney(allocated/100),"Remaining outstanding: "+cfMoney(debtPayTotals(type,after).total/100),"Remaining "+(type==="postpaid"?"previous unpaid":"overdue")+": "+cfMoney(debtPayTotals(type,after).arrears/100),linked?"New expense from "+account.name+" on "+date.split("-").reverse().join("/")+". Confirm this expense is not already in Cash Flow.":"Debt only. No new Cash Flow expense.",(similar?"An existing expense matches this date, account and amount. Use Debt only if it is the same payment; confirm only if this is a different payment.":""),"No money will be sent."].filter(Boolean).join(String.fromCharCode(10));
+  if(!await lifeConfirm(msg,"Confirm recorded payment?",true))return;
+  if(debtPaymentContext!==context||cfScope!==context.scope||document.getElementById("debtPaymentForm")!==form||storageGet(KEY_LOGIN)!=="true")return;
+  if(linked&&date>cfToday())return lifeToast("Local date changed. Review the payment date again.");
+  if(linked){
+   const tx={id:newId,type:"expense",amount:paid/100,title:("Debt payment · "+debt.name).slice(0,80),category:type==="postpaid"?"Bills & utilities":null,account:account.name,date,recurring:false,note:"Recorded from Debt. Provider allocation: "+cfMoney(allocated/100)+" to overdue / previous unpaid.",debtPayment:{version:1,debtId:String(debt.id),debtName:debt.name,type,accountId:String(account.id),date,paid,allocated,previousRevision:debt.paymentRevision??null,before,after}};
+   if(!debtPayLinkValid(tx,space))return lifeToast("Linked payment could not be verified. No data changed.");
+   space.transactions.push(tx);
   }
- }
- if(cfSave(data)){debtPaymentContext=null;cfCloseModal();renderDebts();lifeToast("Payment recorded. Remaining: "+cfMoney(debtOutstandingAmount(debt)))}
+  debtPayApply(debt,type,after,newId);
+  if(debtPayWrite(review,review.data)){debtPaymentContext=null;cfCloseModal();renderDebts();lifeToast("Payment recorded. Remaining: "+cfMoney(debtOutstandingAmount(debt)))}
+ }catch(e){lifeToast("Payment not saved. Finance records could not be checked.")}
+ finally{debtPaymentBusy=false}
 }
 async function deleteDebt(id){
  const scope=cfScope;
- if(!await lifeConfirm("Delete this debt record? This cannot be undone.","Delete debt?"))return;
- const data=cfLoad();data[scope].debts=(data[scope].debts||[]).filter(d=>String(d.id)!==String(id));
- if(cfSave(data)){renderDebts();lifeToast("Debt deleted")}
+ try{
+  const review=debtPayRead(scope),space=review.space,debt=space.debts.find(d=>String(d.id)===String(id));if(!debt)return;
+  const linked=space.transactions.some(t=>t.debtPayment?.debtId===String(id));
+  if(!await lifeConfirm(linked?"Delete this debt record? Its linked cash expenses remain in history, but linked payment undo will no longer be available.":"Delete this debt record? This cannot be undone.","Delete debt?"))return;
+  if(storageGet(KEY_LOGIN)!=="true")return;
+  space.debts=space.debts.filter(d=>String(d.id)!==String(id));
+  if(debtPayWrite(review,review.data)){renderDebts();lifeToast("Debt deleted")}
+ }catch(e){lifeToast("Debt could not be checked. No data changed.")}
 }
-
+function debtPayUndoStatus(tx,space){
+ const p=tx?.debtPayment,debt=p&&space.debts.find(d=>String(d.id)===p.debtId);
+ if(!debt)return {ok:false,reason:"The debt record no longer exists. The cash expense remains in history."};
+ if(!debtPayLinkValid(tx,space)||debt.paymentRevision!==tx.id||p.type!==(debtIsBill(debt)?"postpaid":"instalment")||!debtPayStateSame(debtPayState(debt),p.after))return {ok:false,reason:"The debt has changed since this payment. Undo is unavailable; the recorded expense remains intact."};
+ return {ok:true,debt};
+}
+function openLinkedDebtPayment(tx){
+ cfCloseModal();
+ const space=cfSpace(),p=tx.debtPayment,status=debtPayUndoStatus(tx,space);
+ cfShowModal("Linked debt payment",'<p class="small">Previously recorded payment. This entry is linked to Debt and protected from ordinary edits and deletion.</p><div class="debt-bill-breakdown"><div><span>Debt</span><strong>'+cfEscape(p?.debtName||tx.title)+'</strong></div><div><span>Payment</span><strong>'+cfEscape(cfMoney(tx.amount))+'</strong></div><div><span>Payment date</span><strong>'+cfEscape(String(tx.date||"").split("-").reverse().join("/"))+'</strong></div><div><span>Paid from</span><strong>'+cfEscape(tx.account)+'</strong></div></div><p class="small">'+(status.ok?"Undo is available for the latest unchanged linked payment only.":"")+cfEscape(status.reason||"")+'</p><div class="cashflow-form-actions">'+(status.ok?'<button type="button" class="danger" data-tx-id="'+cfEscape(tx.id)+'" onclick="undoLinkedDebtPayment(this.dataset.txId)">Undo linked payment</button>':"")+'<button type="button" class="secondary" onclick="cfCloseModal()">Done</button></div>');
+}
+async function undoLinkedDebtPayment(id){
+ if(debtPaymentBusy)return;debtPaymentBusy=true;
+ try{
+  const scope=cfScope,review=debtPayRead(scope),space=review.space,tx=space.transactions.find(t=>String(t.id)===String(id));
+  if(!tx||!debtPaymentLinked(tx))return lifeToast("Linked payment no longer exists.");
+  const status=debtPayUndoStatus(tx,space);if(!status.ok)return lifeToast(status.reason);
+  const p=tx.debtPayment;
+  if(!await lifeConfirm("Undo the recorded "+cfMoney(tx.amount)+" payment for "+p.debtName+"? This will restore outstanding to "+cfMoney(debtPayTotals(p.type,p.before).total/100)+" and remove the linked expense from Cash Flow. Only correct a mistaken record; this does not reverse a real bank payment.","Undo linked debt payment?",true))return;
+  if(storageGet(KEY_LOGIN)!=="true"||cfScope!==scope)return;
+  debtPayApply(status.debt,p.type,p.before,p.previousRevision);
+  space.transactions=space.transactions.filter(t=>String(t.id)!==String(id));
+  if(!debtPayRevisionValid(status.debt,space))return lifeToast("Previous debt state cannot be verified. No data changed.");
+  if(debtPayWrite(review,review.data)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();lifeToast("Linked recording undone. No money moved.")}
+ }catch(e){lifeToast("Undo could not be verified. No data changed.")}
+ finally{debtPaymentBusy=false}
+}
 function cfToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 function openCashFlow(){showScreen("cashFlowScreen");setCashFlowScope(cfScope);setCashFlowTab("transactions")}
 function setCashFlowScope(scope){if(!["personal","business"].includes(scope))return;cfScope=scope;const personal=scope==="personal";const personalButton=document.getElementById("cfPersonalScope"),businessButton=document.getElementById("cfBusinessScope");personalButton.classList.toggle("active",personal);businessButton.classList.toggle("active",!personal);personalButton.setAttribute("aria-pressed",String(personal));businessButton.setAttribute("aria-pressed",String(!personal));renderCashFlow()}
@@ -527,9 +660,20 @@ function cfRefreshHistoryAccountOptions(selected){
 function openCashFlowHistory(accountId=null,returnTo="cashflow"){cfHistoryReturn=returnTo;cfRefreshHistoryAccountOptions(accountId===null?"all":"account:"+String(accountId));renderCashFlowHistory();showScreen("cashFlowHistoryScreen")}
 function closeCashFlowHistory(){cfExitBulkSelectMode();const route=cfHistoryReturn;cfHistoryReturn="cashflow";if(route==="account"&&managedAccount()){renderCashFlowAccountManager();showScreen("cashFlowAccountManagerScreen")}else showScreen("cashFlowScreen")}
 function cfSortedTransactions(){return [...(cfSpace().transactions||[])].sort((a,b)=>b.date.localeCompare(a.date))}
-let cfBulkSelectMode=false,cfSelectedTransactionIds=[];
-function cfToggleBulkSelectMode(){if(cfBulkSelectMode){cfExitBulkSelectMode();return}cfBulkSelectMode=true;cfSelectedTransactionIds=[];cfUpdateBulkActions();renderCashFlowHistory()}
-function cfExitBulkSelectMode(){cfBulkSelectMode=false;cfSelectedTransactionIds=[];cfUpdateBulkActions();renderCashFlowHistory()}
+let cfBulkSelectMode=false,cfSelectedTransactionIds=[],cfBulkReviews=new Map(),cfHistoryReviews=new Map(),cfHistoryReviewScope=null;
+function cfClearTransactionSelection(){cfSelectedTransactionIds=[];cfBulkReviews.clear()}
+function cfToggleReviewedSelection(id){
+ const key=String(id),index=cfSelectedTransactionIds.indexOf(key);
+ if(index>=0){cfSelectedTransactionIds.splice(index,1);cfBulkReviews.delete(key);return true}
+ const row=cfHistoryReviews.get(key);
+ if(cfHistoryReviewScope!==cfScope||!row){lifeToast("Transaction changed or is unavailable. Refresh history and select again.");return false}
+ let rendered;try{rendered=JSON.parse(row)}catch(e){lifeToast("Transaction snapshot unavailable. Refresh history.");return false}
+ if(debtPaymentLinked(rendered)){lifeToast("Linked debt payments cannot be bulk deleted. Open the payment for reviewed undo.");return false}
+ if([...cfBulkReviews.values()].some(review=>review.scope!==cfScope))cfClearTransactionSelection();
+ cfSelectedTransactionIds.push(key);cfBulkReviews.set(key,{scope:cfScope,fingerprint:row});return true;
+}
+function cfToggleBulkSelectMode(){if(cfBulkSelectMode){cfExitBulkSelectMode();return}cfBulkSelectMode=true;cfClearTransactionSelection();cfUpdateBulkActions();renderCashFlowHistory()}
+function cfExitBulkSelectMode(){cfBulkSelectMode=false;cfClearTransactionSelection();cfUpdateBulkActions();renderCashFlowHistory()}
 function cfUpdateBulkActions(){
  const actions=document.getElementById("cfBulkActions"),count=document.getElementById("cfBulkSelectedCount"),button=document.getElementById("cfBulkDeleteButton"),toggle=document.getElementById("cfBulkSelectToggle");
  if(actions)actions.hidden=!cfBulkSelectMode;
@@ -541,9 +685,8 @@ let cfTransactionHoldTimer=null,cfTransactionHoldId=null,cfTransactionHoldPointe
 function cfCancelTransactionHold(){if(cfTransactionHoldTimer!==null)clearTimeout(cfTransactionHoldTimer);cfTransactionHoldTimer=null;cfTransactionHoldId=null;cfTransactionHoldPointer=null}
 function cfSelectTransactionByHold(id){
  const key=String(id);
+ if(!cfToggleReviewedSelection(key))return;
  if(!cfBulkSelectMode)cfBulkSelectMode=true;
- const index=cfSelectedTransactionIds.indexOf(key);
- if(index>=0)cfSelectedTransactionIds.splice(index,1);else cfSelectedTransactionIds.push(key);
  cfUpdateBulkActions();renderCashFlowHistory();
  cfSuppressNextTransactionClick=true;
  if(cfTransactionSuppressTimer!==null)clearTimeout(cfTransactionSuppressTimer);
@@ -571,8 +714,7 @@ function cfStopTransactionPress(){
  cfTransactionPressTimer=null;cfTransactionPressRow=null;cfTransactionPressStart=null;
 }
 function cfToggleTransactionSelection(id){
- const key=String(id),index=cfSelectedTransactionIds.indexOf(key);
- if(index>=0)cfSelectedTransactionIds.splice(index,1);else cfSelectedTransactionIds.push(key);
+ const key=String(id);if(!cfToggleReviewedSelection(key))return;
  cfBulkSelectMode=true;cfUpdateBulkActions();renderCashFlowHistory();
 }
 function cfBindTransactionInteractions(){
@@ -613,22 +755,37 @@ function cfBindTransactionInteractions(){
  });
 }
 async function cfDeleteSelectedTransactions(){
- if(!cfSelectedTransactionIds.length)return;
- const count=cfSelectedTransactionIds.length;
- const confirmed=await lifeConfirm("Delete "+count+" selected transaction"+(count===1?"":"s")+"? This action cannot be undone.","Delete transaction"+(count===1?"":"s")+"?");
- if(!confirmed)return;
- const data=cfLoad(),space=data[cfScope];
- const removed=space.transactions.filter(t=>cfSelectedTransactionIds.includes(String(t.id)));space.transactions=(space.transactions||[]).filter(t=>!cfSelectedTransactionIds.includes(String(t.id)));
- if(cfSave(data)){for(const t of removed)if(t.receiptId)await receiptDeleteBlob(t.receiptId);cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlow();}
+ if(!cfSelectedTransactionIds.length||cfTransactionSaving)return;
+ const scope=cfScope,ids=[...cfSelectedTransactionIds],reviews=ids.map(id=>cfBulkReviews.get(id)),count=ids.length;
+ const stale=()=>{cfExitBulkSelectMode();lifeToast("Selected transactions changed. Nothing was deleted. Review and select them again.")};
+ if(reviews.some(r=>!r||r.scope!==scope))return stale();
+ const matches=state=>ids.every((id,i)=>cfTransactionFingerprint(cfUniqueTransaction(state.space,id))===reviews[i].fingerprint);
+ let state;
+ try{state=cfReadTransactionState(scope)}catch(error){return stale()}
+ if(!matches(state))return stale();
+ if(ids.some(id=>debtPaymentLinked(cfUniqueTransaction(state.space,id))))return lifeToast("Linked debt payments cannot be bulk deleted. Nothing was deleted.");
+ if(!await lifeConfirm("Delete "+count+" selected transaction"+(count===1?"":"s")+"? This action cannot be undone.","Delete transaction"+(count===1?"":"s")+"?"))return;
+ if(storageGet(KEY_LOGIN)!=="true"||cfScope!==scope||!cfBulkSelectMode||JSON.stringify(cfSelectedTransactionIds)!==JSON.stringify(ids))return stale();
+ try{state=cfReadTransactionState(scope)}catch(error){return stale()}
+ if(!matches(state))return stale();
+ if(ids.some(id=>debtPaymentLinked(cfUniqueTransaction(state.space,id))))return lifeToast("Linked debt payments cannot be bulk deleted. Nothing was deleted.");
+ const removed=state.space.transactions.filter(t=>ids.includes(String(t.id)));
+ state.space.transactions=state.space.transactions.filter(t=>!ids.includes(String(t.id)));
+ const result=cfPersistTransactionState(state);
+ if(result==="conflict")return stale();
+ if(result==="unconfirmed"){cfExitBulkSelectMode();return lifeToast("Deletion could not be confirmed. Refresh and review your records before retrying.")}
+ if(result!=="saved")return lifeToast("Could not save your finance records. Selection was kept.");
+ cfExitBulkSelectMode();renderCashFlow();
+ for(const t of removed)if(t.receiptId)await cfDeleteUnreferencedReceipt(t.receiptId);
 }
 function cfTransactionRow(t,asOf=cfToday()){
- const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense",sign=type==="transfer"?"⇄ ":type==="income"?"+":"−",selected=cfSelectedTransactionIds.includes(String(t.id));
- return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'" tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(cfLedgerDate(t.date)&&t.date>asOf?'<small class="small" style="display:block">Future · '+cfEscape(cfDate(t.date))+'</small>':'')+(t.receiptId?' <small class="small" aria-label="Receipt attached">📎</small>':"")+(type==="transfer"?'<small class="small" style="display:block">'+cfEscape(t.account)+' → '+cfEscape(t.toAccount)+'</small>':"")+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense",sign=type==="transfer"?"⇄ ":type==="income"?"+":"−",selected=cfSelectedTransactionIds.includes(String(t.id)),protectedRow=debtPaymentLinked(t);
+ return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode&&!protectedRow?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'"'+(cfBulkSelectMode&&protectedRow?' aria-disabled="true"':"")+' tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(debtPaymentLinked(t)?'<small class="small" style="display:block">Linked debt payment · protected</small>':"")+(cfLedgerDate(t.date)&&t.date>asOf?'<small class="small" style="display:block">Future · '+cfEscape(cfDate(t.date))+'</small>':'')+(t.receiptId?' <small class="small" aria-label="Receipt attached">📎</small>':"")+(type==="transfer"?'<small class="small" style="display:block">'+cfEscape(t.account)+' → '+cfEscape(t.toAccount)+'</small>':"")+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function cfTransactionPreviewRow(t,asOf=cfToday()){
  const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense";
  const sign=type==="transfer"?"⇄ ":type==="income"?"+":"−";
- return '<div class="cashflow-item"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(cfLedgerDate(t.date)&&t.date>asOf?'<small class="small" style="display:block">Future · '+cfEscape(cfDate(t.date))+'</small>':'')+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ return '<div class="cashflow-item"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(debtPaymentLinked(t)?'<small class="small" style="display:block">Linked debt payment · protected</small>':"")+(cfLedgerDate(t.date)&&t.date>asOf?'<small class="small" style="display:block">Future · '+cfEscape(cfDate(t.date))+'</small>':'')+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
 function renderCashFlowTransactions(asOf=cfToday()){
  const list=cfSortedTransactions();
@@ -644,20 +801,122 @@ function renderCashFlowHistory(asOf=cfToday()){
  const filtered=all.filter(t=>(accountFilter==="all"||(accountFilter==="__unassigned__"?!accounts.some(a=>a.name===t.account):selectedAccount&&cfTransactionLinked(t,selectedAccount.name)))&&(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account,t.toAccount].join(" ").toLowerCase().includes(search));
  document.getElementById("cfAllTransactionCount").textContent=filtered.length+" records";
  const list=document.getElementById("cfAllTransactionList");
+ if(cfHistoryReviewScope!==null&&cfHistoryReviewScope!==cfScope){cfBulkSelectMode=false;cfClearTransactionSelection();cfUpdateBulkActions()}
+ cfHistoryReviewScope=cfScope;cfHistoryReviews=new Map();
+ for(const row of filtered){const id=String(row.id);cfHistoryReviews.set(id,cfHistoryReviews.has(id)?null:cfTransactionFingerprint(row))}
  list.innerHTML=filtered.length?filtered.map(t=>cfTransactionRow(t,asOf)).join(""):cfEmpty("No matching transactions found.");
  cfBindTransactionInteractions();
 }
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function cfShowModal(title,body){let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="life-dialog-head"><h2>'+cfEscape(title)+'</h2><button type="button" class="popup-close-button life-dialog-close" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
-function cfCloseModal(){receiptResetDraft();const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
+function cfCloseModal(){cfTransactionReview=null;receiptResetDraft();const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
+let cfTransactionReview=null;
+// Read exact raw bytes and preserve other scopes and extension fields. Do
+// not use the display fallback to overwrite malformed stored finance data.
+function cfReadTransactionState(scope){
+ if(!["personal","business"].includes(scope))throw Error("Unknown finance space");
+ const raw=localStorage.getItem(CF_STORAGE_KEY),data=raw===null?cfLoad():JSON.parse(raw);
+ const obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
+ if(!obj(data))throw Error("Unreadable finance records");
+ if(!Object.hasOwn(data,scope))data[scope]=cfLoad()[scope];
+ const space=data[scope];
+ if(!obj(space))throw Error("Unreadable finance space");
+ for(const key of ["transactions","accounts"]){
+  if(!Object.hasOwn(space,key))space[key]=[];
+  if(!Array.isArray(space[key])||space[key].some(row=>!obj(row)))throw Error("Unreadable finance records");
+ }
+ return {scope,raw,data,space};
+}
+function cfPersistTransactionState(state){
+ const intended=JSON.stringify(state.data);
+ try{if(localStorage.getItem(CF_STORAGE_KEY)!==state.raw)return "conflict"}catch(error){return "unconfirmed"}
+ try{localStorage.setItem(CF_STORAGE_KEY,intended)}catch(error){
+  try{return localStorage.getItem(CF_STORAGE_KEY)===state.raw?"failed":"unconfirmed"}catch(readError){return "unconfirmed"}
+ }
+ try{return localStorage.getItem(CF_STORAGE_KEY)===intended?"saved":"unconfirmed"}catch(error){return "unconfirmed"}
+}
+function cfUniqueTransaction(space,id){
+ const rows=space.transactions.filter(t=>String(t.id)===String(id));return rows.length===1?rows[0]:null;
+}
+function cfTransactionFingerprint(row){return row?JSON.stringify(row):null}
+function cfAccountIdentity(space,name){
+ const matches=space.accounts.filter(a=>a.name===name);
+ if(!matches.length)return {kind:"missing"};
+ if(matches.length!==1||matches[0].id===null||matches[0].id===undefined||space.accounts.filter(a=>String(a.id)===String(matches[0].id)).length!==1)return {kind:"ambiguous"};
+ const a=matches[0];return {kind:"account",id:String(a.id),name:a.name,archived:a.archived===true};
+}
+function cfNewTransactionReview(state,old,kind,presetType=null,presetAccountId=null){
+ const accounts=new Map();for(const a of state.space.accounts)if(typeof a.name==="string")accounts.set(a.name,cfAccountIdentity(state.space,a.name));
+ return {scope:state.scope,id:old?String(old.id):null,old:old?JSON.parse(JSON.stringify(old)):null,
+  fingerprint:cfTransactionFingerprint(old),accounts,kind,presetType,presetAccountId,form:null,blocked:false};
+}
+function cfReviewedAccount(review,space,name,historical=false){
+ if(name==="")return review.kind==="regular";
+ const previous=review.accounts.get(name)||{kind:"missing"},current=cfAccountIdentity(space,name);
+ if(previous.kind==="missing")return historical&&current.kind==="missing"&&review.kind==="regular";
+ if(previous.kind!=="account"||JSON.stringify(previous)!==JSON.stringify(current))return false;
+ return !current.archived||historical;
+}
+function cfExactTransactionAmount(value){
+ const text=String(value).trim();if(text.length>22||!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(text))return null;
+ const [whole,fraction=""]=text.split("."),sen=BigInt(whole||"0")*100n+BigInt(fraction.padEnd(2,"0")||"0");
+ if(sen<=0n||sen>BigInt(Number.MAX_SAFE_INTEGER))return null;
+ const amount=Number(sen)/100;return cfToSen(amount)===sen?amount:null;
+}
+function cfReviewIsLive(review){return !!review&&cfTransactionReview===review&&review.form?.isConnected&&cfScope===review.scope&&storageGet(KEY_LOGIN)==="true"}
+function cfReviewedRecordMatches(review,state){return review.id===null||cfTransactionFingerprint(cfUniqueTransaction(state.space,review.id))===review.fingerprint}
+function cfBlockTransactionReview(review,message){
+ if(review?.form?.isConnected&&cfTransactionReview===review){
+  review.blocked=true;
+  let box=review.form.querySelector("[data-cf-review-issue]");
+  if(!box){
+   box=document.createElement("div");box.dataset.cfReviewIssue="";box.className="field full-width";box.setAttribute("role","alert");box.style.cssText="padding:12px;border:1px solid currentColor;border-radius:12px;margin-bottom:10px";
+   const text=document.createElement("p");text.className="small";box.append(text);
+   const button=document.createElement("button");button.type="button";button.className="secondary full";button.textContent="Review latest records";
+   button.onclick=async()=>{
+    if(!await lifeConfirm("Reopen from the latest records? Your unsaved draft will be discarded only if you confirm.","Review latest records?"))return;
+    if(!cfReviewIsLive(review))return lifeToast("Close this draft and reopen the reviewed finance space.");
+    if(review.id!==null){
+     let latest=null;try{latest=cfUniqueTransaction(cfReadTransactionState(review.scope).space,review.id)}catch(error){}
+     if(!latest)return lifeToast("This transaction is no longer available. Close this draft to see history.");
+     editCashFlowTransaction(review.id);
+    }else if(review.kind==="transfer")openCashFlowTransfer(null,review.presetAccountId);
+    else openCashFlowTransactionForm(null,review.presetType,review.presetAccountId);
+   };
+   box.append(button);review.form.prepend(box);
+  }
+  box.querySelector("p").textContent=message+" Your unsaved draft is still here.";
+  review.form.querySelectorAll('button[type="submit"],button.danger').forEach(button=>button.disabled=true);box.scrollIntoView({block:"nearest"});
+ }
+ lifeToast(message);
+}
+// Delete only an image that is no longer referenced by any current record.
+// A failed/ambiguous read is not permission to delete an image.
+async function cfDeleteUnreferencedReceipt(id){
+ if(!id)return;
+ try{
+  const raw=localStorage.getItem(CF_STORAGE_KEY);
+  const data=raw===null?{}:JSON.parse(raw);if(!data||typeof data!=="object"||Array.isArray(data))return;
+  for(const scope of ["personal","business"]){
+   const space=data[scope];if(space===undefined)continue;
+   if(!space||!Array.isArray(space.transactions)||space.transactions.some(t=>!t||typeof t!=="object"||Array.isArray(t)||t.receiptId===id))return;
+  }
+  if(localStorage.getItem(CF_STORAGE_KEY)===raw)await receiptDeleteBlob(id);
+ }catch(error){}
+}
 function openCashFlowTransactionForm(id,presetType,presetAccountId=null){
- const space=cfSpace(),old=(space.transactions||[]).find(t=>String(t.id)===String(id)),accounts=space.accounts||[],type=old?.type||presetType||"expense";cfEditingId=id==null?null:String(id);receiptBeginDraft(old?.receiptId);
+ let state;try{state=cfReadTransactionState(cfScope)}catch(error){return lifeToast("Could not read finance records. Nothing was changed.")}
+ const space=state.space,old=id==null?null:cfUniqueTransaction(space,id),accounts=space.accounts||[];
+ if(debtPaymentLinked(old))return openLinkedDebtPayment(old);
+ if(id!=null&&(!old||!["income","expense"].includes(old.type)))return lifeToast("Transaction not found or changed. Review history.");
+ const type=old?.type||presetType||"expense",review=cfNewTransactionReview(state,old,"regular",presetType,presetAccountId);
+ cfEditingId=id==null?null:String(id);receiptBeginDraft(old?.receiptId);
  const options=accounts.filter(a=>!a.archived||old?.account===a.name);
- const selected=old?(options.some(a=>a.name===old.account)?old.account:""):(options.find(a=>String(a.id)===String(presetAccountId))?.name||options[0]?.name||"");
- const accountOptions='<option value="" '+(selected===""?"selected":"")+'>Unassigned</option>'+options.map(a=>'<option value="'+cfEscape(a.name)+'" '+(selected===a.name?"selected":"")+'>'+cfEscape(a.name)+(a.archived?" (archived)":"")+'</option>').join("");
+ const selected=old?(typeof old.account==="string"?old.account:""):(options.find(a=>String(a.id)===String(presetAccountId))?.name||options[0]?.name||"");
+ const accountOptions='<option value="" '+(selected===""?"selected":"")+'>Unassigned</option>'+(old&&selected&&!options.some(a=>a.name===selected)?'<option value="'+cfEscape(selected)+'" selected>'+cfEscape(selected)+' (historical account unavailable)</option>':"")+options.map(a=>'<option value="'+cfEscape(a.name)+'" '+(selected===a.name?"selected":"")+'>'+cfEscape(a.name)+(a.archived?" (archived)":"")+'</option>').join("");
  const actions=old?'<div class="cashflow-form-actions"><button type="submit" class="save-button">Save</button><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="button" class="danger" data-transaction-id="'+cfEscape(String(id))+'" onclick="deleteCashFlowTransaction(this.dataset.transactionId)">Delete</button></div>':'<div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div>';
  cfShowModal(old?"Edit transaction":"Add transaction",'<form id="cfTransactionForm" onsubmit="saveCashFlowTransaction(event)">'+receiptFormMarkup()+'<div class="cashflow-form-grid"><div class="field"><label>Type</label><select id="cfFormType" onchange="cfUpdateCategoryOptions()"><option value="expense" '+(type==="expense"?"selected":"")+'>Expense</option><option value="income" '+(type==="income"?"selected":"")+'>Income</option></select></div><div class="field"><label>Amount (RM)</label><input id="cfFormAmount" type="number" min="0.01" step="0.01" required value="'+(old?.amount||"")+'" placeholder="0.00"></div><div class="field full-width"><label>Description</label><input id="cfFormTitle" required maxlength="80" value="'+cfEscape(old?.title||"")+'" placeholder="e.g. Monthly salary"></div><div class="field"><label for="cfFormCategory">Category</label><select id="cfFormCategory"></select></div><div class="field"><label>Account</label><select id="cfFormAccount">'+accountOptions+'</select></div><div class="field"><label>Date</label><input id="cfFormDate" type="date" required value="'+(old?.date||cfToday())+'"></div><div class="field"><label>Repeat</label><select id="cfFormRecurring"><option value="no">One-time</option><option value="yes" '+(old?.recurring?"selected":"")+'>Recurring reminder</option></select></div><div class="field full-width"><label>Notes (optional)</label><input id="cfFormNote" maxlength="200" value="'+cfEscape(old?.note||"")+'" placeholder="Additional details"></div></div>'+actions+'</form>');
- cfRenderCategorySelect(type,old?old.category:undefined);receiptRefreshDraft();
+ review.form=document.getElementById("cfTransactionForm");cfTransactionReview=review;cfRenderCategorySelect(type,old?old.category:undefined);receiptRefreshDraft();
 }
 function cfRenderCategorySelect(type,selected){const select=document.getElementById("cfFormCategory");if(!select)return;const cats=cfGetCategories(type);select.innerHTML='<option value="">Uncategorized</option>'+cats.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c)+'</option>').join("");select.value=selected===null||selected===""?"":cats.includes(selected)?selected:(cats[0]||"");select.dataset.lastCategory=select.value;if(select._lifeSelectButton)lifeSelectSync(select)}
 function cfUpdateCategoryOptions(){const type=document.getElementById("cfFormType").value,select=document.getElementById("cfFormCategory"),previous=select.dataset.lastCategory||select.value;cfRenderCategorySelect(type,cfGetCategories(type).includes(previous)?previous:null)}
@@ -674,28 +933,69 @@ async function cfEditCategory(type,oldName){const values=await lifeAskForm("Edit
 async function cfDeleteCategory(type,name){if(!await lifeConfirm('Delete "'+name+'"? Existing transactions and budgets will be kept, but their category will be set to null.',"Delete category?"))return;const data=cfLoad(),space=data[cfScope];(space.transactions||[]).forEach(t=>{if(t.type===type&&t.category===name)t.category=null});if(type==="expense")(space.budgets||[]).forEach(b=>{if(b.category===name)b.category=null});space.categories[type]=(space.categories[type]||[]).filter(x=>x!==name);if(cfSave(data)){renderCashFlow();cfManageCategories(type);lifeToast("Category deleted. History was preserved.")}}
 let cfTransactionSaving=false;
 async function saveCashFlowTransaction(event){
- event.preventDefault();if(cfTransactionSaving)return;const scope=cfScope,editing=cfEditingId,draft=receiptDraft,data=cfLoad(),space=data[scope],old=space.transactions.find(t=>String(t.id)===String(editing)),type=document.getElementById("cfFormType").value,amount=Number(document.getElementById("cfFormAmount").value),title=document.getElementById("cfFormTitle").value.trim();
- if(!title||!Number.isFinite(amount)||amount<=0)return lifeToast("Enter a description and a valid amount.");
- const tx={id:editing||"tx-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),type,amount,title,category:document.getElementById("cfFormCategory").value,account:document.getElementById("cfFormAccount").value,date:document.getElementById("cfFormDate").dataset.lifeDateValue||document.getElementById("cfFormDate").value,recurring:document.getElementById("cfFormRecurring").value==="yes",note:document.getElementById("cfFormNote").value.trim()};
- if(!lifeValidDate(tx.date)){lifeToast("Choose a valid transaction date.");return}
- if(editing&&!old)return lifeToast("Transaction not found.");
+ event.preventDefault();if(cfTransactionSaving)return;
+ const review=cfTransactionReview,draft=receiptDraft,draftToken=draft?.token;
+ if(!cfReviewIsLive(review)||review.kind!=="regular"||review.blocked)return;
+ if(debtPaymentLinked(review.old))return cfBlockTransactionReview(review,"Linked debt payments cannot be edited here. Open the payment for reviewed undo.");
+ const scope=review.scope,old=review.old,type=document.getElementById("cfFormType").value,amount=cfExactTransactionAmount(document.getElementById("cfFormAmount").value),title=document.getElementById("cfFormTitle").value.trim();
+ if(!title||amount===null||!["income","expense"].includes(type))return lifeToast("Enter a description and an exact amount in RM (up to 2 decimal places).");
+ const account=document.getElementById("cfFormAccount").value,historical=!!old&&account===old.account;
+ const tx={...old,id:old?.id??("tx-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),type,amount,title,category:document.getElementById("cfFormCategory").value,account:account===""&&old&&old.account==null?old.account:account,date:document.getElementById("cfFormDate").dataset.lifeDateValue||document.getElementById("cfFormDate").value,recurring:document.getElementById("cfFormRecurring").value==="yes",note:document.getElementById("cfFormNote").value.trim()};
+ delete tx.receiptId;
+ if(!lifeValidDate(tx.date))return lifeToast("Choose a valid transaction date.");
  if(draft?.busy&&!draft.blob)return lifeToast("Wait for the receipt image to finish loading.");
- cfTransactionSaving=true;let newReceiptId=null;
+ const check=state=>!debtPaymentLinked(cfUniqueTransaction(state.space,review.id))&&cfReviewedRecordMatches(review,state)&&cfReviewedAccount(review,state.space,account,historical)&&
+  (review.id!==null||!state.space.transactions.some(t=>String(t.id)===String(tx.id)));
+ let state;
+ try{state=cfReadTransactionState(scope)}catch(error){return cfBlockTransactionReview(review,"Current finance records could not be checked. Review before saving.")}
+ if(!check(state))return cfBlockTransactionReview(review,"Transaction or account changed. Review the latest records before saving.");
+ cfTransactionSaving=true;let newReceiptId=null,saved=false;
  try{
   newReceiptId=await receiptCommitDraft(tx,old);
-  if(draft!==receiptDraft||storageGet(KEY_LOGIN)!=="true"){if(newReceiptId)await receiptDeleteBlob(newReceiptId);return}
-  const latest=cfLoad(),target=latest[scope];
-  if(editing){const i=target.transactions.findIndex(t=>String(t.id)===String(editing));if(i<0){if(newReceiptId)await receiptDeleteBlob(newReceiptId);return lifeToast("Transaction not found.")}target.transactions[i]=tx}else target.transactions.push(tx);
-  if(cfSave(latest)){
-   if(old?.receiptId&&old.receiptId!==tx.receiptId)await receiptDeleteBlob(old.receiptId);
-   cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()
-  }else if(newReceiptId)await receiptDeleteBlob(newReceiptId);
- }catch(error){if(newReceiptId)await receiptDeleteBlob(newReceiptId);lifeToast("Could not save the receipt. No transaction was created. Check storage and try again.")}
- finally{cfTransactionSaving=false}
-
+  if(!cfReviewIsLive(review)||draft!==receiptDraft)return;
+  if(draft?.token!==draftToken)return lifeToast("Receipt draft changed while saving. Review the draft and save again.");
+  try{state=cfReadTransactionState(scope)}catch(error){return cfBlockTransactionReview(review,"Current finance records could not be checked. Review before saving.")}
+  if(!check(state))return cfBlockTransactionReview(review,"Transaction or account changed while preparing the receipt. Review before saving.");
+  if(review.id!==null){const i=state.space.transactions.findIndex(t=>String(t.id)===review.id);state.space.transactions[i]=tx}else state.space.transactions.push(tx);
+  const result=cfPersistTransactionState(state);
+  if(result==="saved"){
+   saved=true;cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();
+   if(old?.receiptId&&old.receiptId!==tx.receiptId)await cfDeleteUnreferencedReceipt(old.receiptId);
+  }else if(result==="failed")lifeToast("Could not save your finance records. Device storage may be full.");
+  else cfBlockTransactionReview(review,"Save could not be confirmed or finance changed. Review the latest records before retrying.");
+ }catch(error){if(!saved)lifeToast("Could not prepare the receipt or verify the save. Review records and check storage.")}
+ finally{
+  if(!saved&&newReceiptId)await cfDeleteUnreferencedReceipt(newReceiptId);
+  cfTransactionSaving=false;
+ }
 }
-function editCashFlowTransaction(id){const t=cfSpace().transactions.find(x=>String(x.id)===String(id));if(t?.type==="transfer")openCashFlowTransfer(id);else openCashFlowTransactionForm(id)}
-async function deleteCashFlowTransaction(id){if(!await lifeConfirm("Delete this transaction? This cannot be undone.","Delete transaction?"))return;const data=cfLoad(),old=data[cfScope].transactions.find(t=>String(t.id)===String(id));data[cfScope].transactions=data[cfScope].transactions.filter(t=>String(t.id)!==String(id));if(cfSave(data)){if(old?.receiptId)await receiptDeleteBlob(old.receiptId);cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}}
+function editCashFlowTransaction(id){
+ let state;try{state=cfReadTransactionState(cfScope)}catch(error){return lifeToast("Could not read finance records.")}
+ const t=cfUniqueTransaction(state.space,id);if(!t)return lifeToast("Transaction not found or changed. Review history.");
+ if(debtPaymentLinked(t))return openLinkedDebtPayment(t);
+ if(t.type==="transfer")openCashFlowTransfer(id);else openCashFlowTransactionForm(id);
+}
+async function deleteCashFlowTransaction(id){
+ if(cfTransactionSaving)return;
+ const scope=cfScope,review=cfTransactionReview;
+ let state;try{state=cfReadTransactionState(scope)}catch(error){return lifeToast("Could not read finance records. Nothing was deleted.")}
+ const old=cfUniqueTransaction(state.space,id),fingerprint=cfTransactionFingerprint(old);
+ if(debtPaymentLinked(old))return lifeToast("Linked debt payments cannot be deleted here. Open the payment for reviewed undo.");
+ const stale=()=>cfBlockTransactionReview(review,"Transaction changed. Nothing was deleted. Review the latest record.");
+ if(!old||review&&(!cfReviewIsLive(review)||review.id!==String(id)||review.blocked||review.fingerprint!==fingerprint))return stale();
+ if(!await lifeConfirm("Delete this transaction? This cannot be undone.","Delete transaction?"))return;
+ if(storageGet(KEY_LOGIN)!=="true"||cfScope!==scope||review&&!cfReviewIsLive(review))return stale();
+ try{state=cfReadTransactionState(scope)}catch(error){return stale()}
+ if(debtPaymentLinked(cfUniqueTransaction(state.space,id))||cfTransactionFingerprint(cfUniqueTransaction(state.space,id))!==fingerprint)return stale();
+ state.space.transactions=state.space.transactions.filter(t=>String(t.id)!==String(id));
+ const result=cfPersistTransactionState(state);
+ if(result==="saved"){
+  cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();
+  if(old.receiptId)await cfDeleteUnreferencedReceipt(old.receiptId);
+ }else if(result==="failed")lifeToast("Could not save your finance records. Device storage may be full.");
+ else if(result==="conflict")stale();
+ else cfBlockTransactionReview(review,"Deletion could not be confirmed. Review the latest records before retrying.");
+}
 /* ACCOUNT MANAGEMENT */
 let cfManagedAccountId=null,cfAccountAmountsHidden=false,cfHistoryReturn="cashflow";
 const CF_ACCOUNT_GROUPS=["Bank","Cash","E-wallet","Savings","Other"];
@@ -715,21 +1015,31 @@ function cfAccountStats(space,a,asOf=cfToday()){
 }
 function cfAccountOverview(space,asOf=cfToday()){return cfLedgerSnapshot(space,asOf)}
 async function openCashFlowTransfer(id=null,presetId=null){
- const scope=cfScope,space=cfLoad()[scope],old=id==null?null:space.transactions.find(t=>String(t.id)===String(id)&&t.type==="transfer");
- if(id!=null&&!old)return lifeToast("Transfer not found.");
+ const scope=cfScope;let state;try{state=cfReadTransactionState(scope)}catch(error){return lifeToast("Could not read finance records.")}
+ const space=state.space,old=id==null?null:cfUniqueTransaction(space,id);
+ if(debtPaymentLinked(old))return openLinkedDebtPayment(old);
+ if(id!=null&&(!old||old.type!=="transfer"))return lifeToast("Transfer not found or changed.");
+ if(old&&[old.account,old.toAccount].some(name=>cfAccountIdentity(space,name).kind!=="account"))return lifeToast("Original transfer account unavailable or ambiguous. Review account history before editing.");
+ const review=cfNewTransactionReview(state,old,"transfer",null,presetId);
  const eligible=space.accounts.filter(a=>!a.archived||(old&&(a.name===old.account||a.name===old.toAccount)));
  if(eligible.length<2)return lifeToast("Add or restore a second account first.");
  const first=old?.account||eligible.find(a=>String(a.id)===String(presetId))?.name||eligible[0].name,second=old?.toAccount||eligible.find(a=>a.name!==first)?.name;
  const opts=(value)=>eligible.map(a=>'<option value="'+cfEscape(a.name)+'" '+(a.name===value?"selected":"")+'>'+cfEscape(a.name)+(a.archived?" (archived)":"")+'</option>').join("");
  cfShowModal(old?"Edit transfer":"Record transfer",'<form id="cfTransferForm"><p class="small">Record money moved between your own accounts in this financial space. This does not send money or count as income or spending.</p><div class="cashflow-form-grid"><div class="field full-width"><label>From account</label><select id="cfTransferFrom">'+opts(first)+'</select></div><div class="field full-width"><label>To account</label><select id="cfTransferTo">'+opts(second)+'</select></div><div class="field"><label>Amount (RM)</label><input id="cfTransferAmount" type="number" min="0.01" step="0.01" required value="'+cfEscape(old?.amount??"")+'" placeholder="0.00"></div><div class="field"><label>Date</label><input id="cfTransferDate" type="date" required value="'+cfEscape(old?.date||cfToday())+'"></div><div class="field full-width"><label>Description</label><input id="cfTransferTitle" maxlength="80" required value="'+cfEscape(old?.title||"Account transfer")+'"></div><div class="field full-width"><label>Notes (optional)</label><input id="cfTransferNote" maxlength="200" value="'+cfEscape(old?.note||"")+'"></div></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button>'+(old?'<button type="button" class="danger" data-transaction-id="'+cfEscape(String(old.id))+'" onclick="deleteCashFlowTransaction(this.dataset.transactionId)">Delete</button>':"")+'</div></form>');
- document.getElementById("cfTransferForm").addEventListener("submit",event=>{
-  event.preventDefault();
-  const value=key=>document.getElementById(key).value;
-  const latest=cfLoad(),current=latest[scope],from=value("cfTransferFrom"),to=value("cfTransferTo");
-  const tx={id:old?.id||"transfer-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),type:"transfer",title:value("cfTransferTitle").trim(),account:from,toAccount:to,amount:Number(value("cfTransferAmount")),date:document.getElementById("cfTransferDate").dataset.lifeDateValue||value("cfTransferDate"),category:null,recurring:false,note:value("cfTransferNote").trim()};
-  if(!tx.title||!cfTransferValid(tx,current)||current.accounts.some(a=>a.archived&&[from,to].includes(a.name)&&!(old&&[old.account,old.toAccount].includes(a.name))))return lifeToast("Choose two different eligible accounts, a date and a valid amount.");
-  if(old){const idx=current.transactions.findIndex(t=>String(t.id)===String(old.id));if(idx<0)return lifeToast("Transfer not found.");current.transactions[idx]=tx}else current.transactions.push(tx);
-  if(cfSave(latest)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();lifeToast("Transfer recorded. No money was moved by the app.")}
+ review.form=document.getElementById("cfTransferForm");cfTransactionReview=review;
+ review.form.addEventListener("submit",event=>{
+  event.preventDefault();if(cfTransactionSaving||review.blocked||!cfReviewIsLive(review))return;
+  const value=key=>document.getElementById(key).value,from=value("cfTransferFrom"),to=value("cfTransferTo"),amount=cfExactTransactionAmount(value("cfTransferAmount"));
+  const tx={...old,id:old?.id??("transfer-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),type:"transfer",title:value("cfTransferTitle").trim(),account:from,toAccount:to,amount,date:document.getElementById("cfTransferDate").dataset.lifeDateValue||value("cfTransferDate"),category:null,recurring:false,note:value("cfTransferNote").trim()};
+  let latest;try{latest=cfReadTransactionState(scope)}catch(error){return cfBlockTransactionReview(review,"Current finance records could not be checked. Review before saving.")}
+  if(debtPaymentLinked(cfUniqueTransaction(latest.space,review.id))||!cfReviewedRecordMatches(review,latest)||!cfReviewedAccount(review,latest.space,from,!!old&&old.account===from)||!cfReviewedAccount(review,latest.space,to,!!old&&old.toAccount===to))return cfBlockTransactionReview(review,"Transfer or account changed. Review the latest records before saving.");
+  if(!tx.title||amount===null||!cfTransferValid(tx,latest.space))return lifeToast("Choose two different eligible accounts, a date and an exact amount (up to 2 decimals).");
+  if(old){const i=latest.space.transactions.findIndex(t=>String(t.id)===review.id);latest.space.transactions[i]=tx}
+  else{if(latest.space.transactions.some(t=>String(t.id)===String(tx.id)))return cfBlockTransactionReview(review,"Transfer reference changed. Review the latest records.");latest.space.transactions.push(tx)}
+  const result=cfPersistTransactionState(latest);
+  if(result==="saved"){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();lifeToast("Transfer recorded. No money was moved by the app.")}
+  else if(result==="failed")lifeToast("Could not save your finance records. Device storage may be full.");
+  else cfBlockTransactionReview(review,"Save could not be confirmed or finance changed. Review the latest records before retrying.");
  });
 }
 function cfBalanceDifference(recorded,statement){return cfSenNumber((cfToSen(statement)||0n)-(cfToSen(recorded)||0n))}
@@ -797,7 +1107,8 @@ async function addCashFlowAccount(){
  if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account added.")}
 }
 async function editCashFlowAccount(id){
- const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
+ let review;try{review=debtPayRead(cfScope)}catch(e){return lifeToast("Finance records could not be checked.")}
+ const data=review.data,space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
  if(!account)return lifeToast("Account not found.");
  const values=await lifeAskForm("Edit account",[{label:"Account name",value:account.name||"",required:true},{label:"Account type",type:"select",options:[{value:"Cash",label:"Cash"},{value:"Bank",label:"Bank"},{value:"E-wallet",label:"E-wallet"},{value:"Savings",label:"Savings"},{value:"Other",label:"Other"}],value:account.type||"Bank"}],"Save changes");
  if(!values)return;
@@ -806,19 +1117,21 @@ async function editCashFlowAccount(id){
  if(space.accounts.some(a=>String(a.id)!==String(id)&&(a.name||"").trim().toLowerCase()===name.toLowerCase()))return lifeToast("Another account already uses this name.");
  const oldName=account.name;account.name=name;account.type=type;
  if(oldName!==name)(space.transactions||[]).forEach(t=>{if(t.account===oldName)t.account=name;if(t.type==="transfer"&&t.toAccount===oldName)t.toAccount=name});
- if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account updated.")}
+ if(debtPayWrite(review,data)){renderCashFlowAccounts();lifeToast("Account updated.")}
 }
 async function deleteCashFlowAccount(id){
- const data=cfLoad(),space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
+ let review;try{review=debtPayRead(cfScope)}catch(e){return lifeToast("Finance records could not be checked.")}
+ const data=review.data,space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
  if(!account)return lifeToast("Account not found.");
  if(!account.archived&&space.accounts.filter(a=>!a.archived).length<=1)return lifeToast("Keep at least one active account. Restore or add another first.");
+ if(space.transactions.some(t=>debtPaymentLinked(t)&&(String(t.debtPayment?.accountId)===String(id)||cfTransactionLinked(t,account.name))))return lifeToast("This account has linked debt payments. Archive it instead to preserve their history.");
  if(space.transactions.some(t=>t.type==="transfer"&&cfTransactionLinked(t,account.name)))return lifeToast("This account has linked transfers. Archive it instead to preserve both sides of each transfer.");
  const linked=(space.transactions||[]).filter(t=>t.account===account.name).length;
  const message=linked?"Delete "+account.name+"? "+linked+" linked transaction(s) will remain in your history but will no longer be linked to an account.":"Delete "+account.name+"? This cannot be undone.";
  if(!await lifeConfirm(message,"Delete account?"))return;
  space.accounts=space.accounts.filter(a=>String(a.id)!==String(id));
  if(linked)(space.transactions||[]).forEach(t=>{if(t.account===account.name)t.account=""});
- if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account deleted.")}
+ if(debtPayWrite(review,data)){renderCashFlowAccounts();lifeToast("Account deleted.")}
 }
 // Recurring monthly category limits: past months use the current limits,
 // never pretend that a historical budget snapshot has been saved.
@@ -941,6 +1254,9 @@ function cfValidateBackup(payload){
    error.financeBackupIssue="duplicate-account-name";error.financeBackupScope=scope;throw error;
   }
   if(!s.transactions.every(t=>(["expense","income"].includes(t.type)||(t.type==="transfer"&&cfTransferValid(t,s)))&&(t.receiptId==null||(t.type!=="transfer"&&receiptIdValid(t.receiptId)))&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
+  if(!s.transactions.every(t=>(t.debtPayment===undefined&&!String(t.id).startsWith("debt-pay-"))||debtPayLinkValid(t,s))||!s.debts.every(d=>d.paymentRevision===undefined||debtPayRevisionValid(d,s)))fail();
+  const predecessors=s.transactions.map(t=>t.debtPayment?.previousRevision).filter(v=>v?.startsWith("debt-pay-"));
+  if(new Set(predecessors).size!==predecessors.length)fail();
   if(!s.budgets.every(b=>num(b.amount)&&b.amount>0&&optionalStr(b.category)))fail();
   if(!s.debts.every(d=>{
    if(!str(d.name)||!optionalStr(d.lender)||!optionalStr(d.note)||!optionalNum(d.lateCharges)||!(d.dueDate==null||d.dueDate===""||date(d.dueDate)))return false;

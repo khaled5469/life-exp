@@ -136,7 +136,7 @@ public final class MainActivity extends Activity {
         if (name.isEmpty()) name = "index.html";
         // Sync build assets, not any arbitrary requested path.
         if (!name.equals("index.html") && !name.equals("manifest.json") && !name.equals("service-worker.js") &&
-            !name.matches("assets/icons/[a-zA-Z0-9_.-]+\\.(png|svg)") && !name.matches("assets/(receipt|exercises|core|health|wearable|watch-transfer|finance-state|calendar-eva|finance|data|profile|ui)\\.js") && !name.equals("assets/app.css") &&
+            !name.matches("assets/icons/[a-zA-Z0-9_.-]+\\.(png|svg)") && !name.matches("assets/(receipt|exercises|core|health|wearable|watch-transfer|finance-state|calendar-eva|finance|data|profile|eva-learning|eva-development|ui)\\.js") && !name.equals("assets/app.css") &&
             !name.matches("assets/ocr/(tesseract\\.min\\.js|worker\\.min\\.js|tesseract-core-lstm\\.(js|wasm)|eng\\.traineddata\\.gz)")) return notFound();
         String mime = name.endsWith(".html") ? "text/html" : name.endsWith(".json") ? "application/json" :
             name.endsWith(".js") ? "application/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".wasm") ? "application/wasm" :

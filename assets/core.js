@@ -103,6 +103,7 @@ function showScreen(id,options={}){
   if(id==="dashboardScreen"&&typeof renderMissionDashboard==="function")renderMissionDashboard();
   if(id==="financeScreen"&&typeof renderMcFinanceHub==="function")renderMcFinanceHub();
   updateBottomNavigation(id);
+  if(typeof evaLearningView==="function")evaLearningView(id);
   window.scrollTo(0,0);
   if(watchDetail)document.getElementById(id+"Title")?.focus({preventScroll:true});
 }
