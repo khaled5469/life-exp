@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK
+on:
+  push:
+    branches: [apk-release-build234]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '921e831422f5e5a7edac38dbd52d2ea26a97fe06b0a9f0c497975f5015348447  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '515e398d858b11bb07deee13a45599fea8af9ed61dea1e1836d52da5f2d65bb5  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-234 LIFE-EXP.apk -R "$GH_REPO" --target 14fb0930fdd0beae00a533421f558689cddca86e --title "LIFE EXP Alpha Build 234" --notes "E.V.A heading and tab label, safer finance-only backup restoration, correct meal-plan date linkage, frozen recorded-balance planner snapshots, and direct open-task shortcuts. Same offline Android signing identity. 259 web and 16 native host tests passed; no physical APK re-verification." --latest
