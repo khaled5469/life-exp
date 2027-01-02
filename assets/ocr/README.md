@@ -1,3 +1,0 @@
-# Offline receipt OCR assets
-Tesseract.js 6.0.1 (Apache-2.0) and Tesseract.js-core 6.0.0 (Apache-2.0), from the official npm packages. The generic LSTM WebAssembly core avoids requiring SIMD support on older devices. English recognition data is from the official @tesseract.js-data/eng 1.0.0 package (package metadata MIT), 4.0.0_best_int, derived from Tesseract OCR language data. See https://github.com/naptha/tesseract.js and https://github.com/naptha/tessdata for sources and license information. The Apache license is included with the core.
-No remote recognition service is involved. All runtime assets are served from the installed app's origin.
