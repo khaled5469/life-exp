@@ -1,0 +1,62 @@
+name: LIFE EXP verified APK emulator smoke
+on:
+  push:
+    branches: [android-emulator-lab-242]
+permissions:
+  contents: read
+concurrency:
+  group: life-exp-single-emulator
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Confirm exact public release and hardware acceleration
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          gh api repos/khaled5469/life-exp/releases/tags/build-242 --jq '.target_commitish' | grep -Fx '3a8d225124dfbe1fea9cee7c8bebbbe27a89c7ac'
+          curl --fail --location --retry 3 https://github.com/khaled5469/life-exp/releases/download/build-242/LIFE-EXP.apk -o "$RUNNER_TEMP/LIFE-EXP.apk"
+          echo "016ceb12d36104a739d847cc6f07f7df791c60cbb52ed25c78b21bde96a18977  $RUNNER_TEMP/LIFE-EXP.apk" | sha256sum -c -
+      - name: Install official virtual Android device components
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          IMAGE="system-images;android-34;default;x86_64"
+          sdkmanager --install "platform-tools" "emulator" "$IMAGE"
+          emulator -accel-check
+          echo no | avdmanager create avd --force --name life-exp-smoke --package "$IMAGE"
+      - name: Boot one emulator and install exact signed LIFE EXP APK
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          emulator -avd life-exp-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -accel on -memory 2048 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu_pid=$!
+          trap 'adb -s emulator-5554 emu kill || true; kill "$emu_pid" || true; tail -80 "$RUNNER_TEMP/emulator.log"' EXIT
+          timeout 300 adb -s emulator-5554 wait-for-device
+          booted=0
+          for i in $(seq 1 90); do
+            if test "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1; then booted=1; break; fi
+            kill -0 "$emu_pid"
+            sleep 3
+          done
+          test "$booted" = 1
+          adb -s emulator-5554 shell input keyevent 82 || true
+          adb -s emulator-5554 install "$RUNNER_TEMP/LIFE-EXP.apk"
+          adb -s emulator-5554 shell dumpsys package com.aesterisk.lifeexp | grep -F 'versionCode=242'
+          adb -s emulator-5554 logcat -c
+          adb -s emulator-5554 shell am start -W -n com.aesterisk.lifeexp/.MainActivity | tee "$RUNNER_TEMP/launch.txt"
+          grep -Fx 'Status: ok' "$RUNNER_TEMP/launch.txt"
+          sleep 5
+          adb -s emulator-5554 shell pidof com.aesterisk.lifeexp
+          adb -s emulator-5554 shell dumpsys activity activities | grep -E 'ResumedActivity.*com.aesterisk.lifeexp|topResumedActivity.*com.aesterisk.lifeexp'
+          adb -s emulator-5554 logcat -d -s AndroidRuntime:E > "$RUNNER_TEMP/android-runtime.log"
+          ! grep -F 'FATAL EXCEPTION' "$RUNNER_TEMP/android-runtime.log"
+          echo 'PASS: exact signed Build 242 installed, launched, and remained foreground without observed fatal Java exception.'
+          echo 'This smoke test does not verify real Bluetooth, sensors, watch data, microphone accuracy, or physical-device behavior.'
