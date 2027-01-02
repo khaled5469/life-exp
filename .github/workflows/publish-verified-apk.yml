@@ -1,0 +1,24 @@
+name: Publish verified APK
+on:
+  push:
+    branches: [apk-release-build232]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '533b6c009e6c1fcd98277cc370309727cc89ba4f2e90e05ca23e6da6a00d0bec  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo 'a951200edefcff40e5fcc497f7dc520c051ed0bb3003bec6f69ff970cf312604  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-232 LIFE-EXP.apk -R "$GH_REPO" --target 2bd90cbad9a6942fd2a4dcafc5acbe8492e964df --title 'LIFE EXP alpha build 232' --notes 'Five tested improvements: source-separated Watch/manual activity; consistent time-filtered reports and preserved backups; provisional private stress/mood/fatigue decoding; learned battery time remaining from existing readings; animated E.V.A. alpha teaser. Ten-minute health polling unchanged. 206 JS and 16 native tests passed; stress/mood comparison and battery learning require real-device use. Export a private backup before updating.' --latest
