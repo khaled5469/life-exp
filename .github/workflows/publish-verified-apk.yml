@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK 242
+on:
+  push:
+    branches: [apk-release-build242]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 part-002 part-003 part-004 part-005 > LIFE-EXP.apk.gz
+          echo 'b49426cbda202d4efb76b559f164279ba95fb03ad706622c3e9110e7a2cf6f5d  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '016ceb12d36104a739d847cc6f07f7df791c60cbb52ed25c78b21bde96a18977  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-242 LIFE-EXP.apk -R "$GH_REPO" --target 3a8d225124dfbe1fea9cee7c8bebbbe27a89c7ac --title 'LIFE EXP Alpha 1 · Build 242' --notes 'Five reliability improvements: protected finance and category saves; reviewed account edits and deletes; cash forecast validation; truthful Dashboard and Finance availability; safe Calendar event edits and partial schedule warnings. 409 JavaScript tests twice, 18 native host/harness checks and synthetic narrow mobile regression. Actual Android install still needs user testing. Export a private backup before updating.' --latest
