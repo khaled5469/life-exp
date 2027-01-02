@@ -1626,7 +1626,7 @@ button.watch-sleep-night{display:grid;gap:5px;min-width:0;min-height:54px;paddin
 .watch-sleep-night.missing .watch-sleep-night-track{visibility:hidden}
 @media(min-width:600px){.watch-sleep-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
 
-/* Watch vital history: observed points only, no invented connecting line. */
+/* Watch vital history: actual samples, broken at missing intervals. */
 .watch-vital-plot{margin:12px 0 8px;min-width:0}
 .watch-vital-plot-scale{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font:600 10px/1.4 ui-monospace,Consolas,monospace}
 .watch-vital-plot-scale span:first-child::before{content:"Max scale "}
@@ -1754,3 +1754,52 @@ body.light .watch-overview-mini-heart .watch-vital-points{fill:#c04868}body.ligh
 .watch-development-disclosure[open] .watch-development-chevron{transform:rotate(90deg)}
 .watch-development-disclosure>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:7px}
 @media(prefers-reduced-motion:reduce){.watch-development-chevron{transition:none}}
+
+/* Clean vital lines; no per-reading marker clutter or interpolation. */
+.watch-vital-lines{fill:none;stroke:var(--accent);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.watch-vital-plot-heart .watch-vital-lines,.watch-overview-mini-heart .watch-vital-lines{stroke:#ed8494}
+.watch-vital-plot-oxygen .watch-vital-lines,.watch-overview-mini-oxygen .watch-vital-lines{stroke:#48acd5}
+body.light .watch-vital-plot-heart .watch-vital-lines,body.light .watch-overview-mini-heart .watch-vital-lines{stroke:#c04868}
+body.light .watch-vital-plot-oxygen .watch-vital-lines,body.light .watch-overview-mini-oxygen .watch-vital-lines{stroke:#147b9f}
+.watch-vital-inspector{position:relative;min-width:0;cursor:crosshair;touch-action:pan-y;border-radius:6px}
+.watch-vital-inspector:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.watch-vital-inspection-marker line{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 2}
+.watch-vital-inspection-marker circle{fill:var(--accent);stroke:var(--panel);stroke-width:1.4}
+.watch-vital-inspection-value{min-height:20px;margin:8px 0 3px;color:var(--text);font:650 12px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.watch-overview-mini .watch-vital-lines{stroke-width:3}
+
+/* Dedicated watch detail pages reuse the app's standard back/title layout. */
+.watch-detail-screen .cashflow-header h1{font-size:23px;margin:0;overflow-wrap:anywhere}
+.watch-detail-date-nav{display:grid;grid-template-columns:42px minmax(0,1fr) 42px auto;align-items:center;gap:6px;margin:12px 0 16px;min-width:0}
+.watch-detail-date-nav button{min-height:44px;min-width:0;padding:6px 8px}
+.watch-detail-date-nav .health-date-caption{text-align:center;min-width:0;overflow-wrap:anywhere;padding:10px 4px}
+.watch-detail-step-total{display:block;font:800 25px/1.2 ui-monospace,Consolas,monospace;letter-spacing:-.04em;color:var(--text);margin-bottom:8px}
+
+/* Clearly separate the current rolling chart window from saved-day totals. */
+.watch-recent-range{font:600 10px/1.4 ui-monospace,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+.watch-overview-step-chart .watch-step-chart-times span{font-size:9px}
+.watch-recent-caption{color:var(--accent)!important;font-weight:650!important;overflow-wrap:anywhere}
+.watch-recent-selected{font-size:10px!important;color:var(--muted)}
+
+/* Data-source recency, not a medical status or a Bluetooth claim. */
+.watch-source-status{display:grid;gap:3px;min-width:0;border-top:1px solid var(--border);padding-top:8px;margin-top:3px;text-align:left}
+.watch-source-status small{font-size:10px!important;color:var(--muted);font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.watch-source-status b{font:700 11px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:var(--text)}
+.watch-source-status[data-freshness-tone="recent"] b{color:var(--accent)}
+.watch-detail-freshness{border:1px solid var(--border);background:var(--panel);border-radius:12px;padding:12px;margin-bottom:12px;min-width:0}
+.watch-detail-freshness .watch-source-status{border-top:0;margin:0;padding:0;gap:4px}
+.watch-detail-freshness .watch-source-status b{font-size:14px}
+
+/* Dedicated pages jump between recorded metric days or allow a direct
+ * calendar choice, including a genuinely empty past day. */
+.watch-detail-date-nav .life-date-wrap>input{min-height:46px;padding-left:7px;padding-right:48px!important;font-size:11px;font-weight:650}
+.watch-detail-date-nav .life-date-wrap>.life-date-button{right:3px;width:36px;min-width:36px;height:38px}
+.watch-detail-date-note{margin:-5px 0 12px;overflow-wrap:anywhere;line-height:1.45}
+.life-calendar-day:disabled{opacity:.38;cursor:not-allowed}
+/* Keep the date text and calendar icon as two non-overlapping hit areas
+ * within a single compact field, even beside both arrows on a 320px screen. */
+.watch-detail-date-nav{grid-template-columns:44px minmax(0,1fr) 44px auto}
+.watch-detail-date-nav>button:last-child{font-size:12px;min-width:44px;padding-inline:7px}
+.watch-detail-date-nav .life-date-wrap{display:flex;align-items:center;gap:2px;border:1px solid var(--border);border-radius:10px;background:var(--panel);min-width:0}
+.watch-detail-date-nav .life-date-wrap>input{flex:1 1 0%;width:100%;min-width:0;min-height:44px;padding:6px 3px 6px 6px!important;border:0;background:transparent;box-shadow:none}
+.watch-detail-date-nav .life-date-wrap>.life-date-button{position:static;transform:none;flex:0 0 36px;width:36px;min-width:36px;height:42px;min-height:42px;padding:0;border:0;background:transparent}

@@ -8,7 +8,7 @@ function groups(){
 }
 test("everyday watch controls and local history precede development; top sync remains the existing action",()=>{
  const [functions,dev]=groups();
- for(const id of ["watchLinkState","watchLinkDevice","watchDetectedStatus","watchAutoDetectEnable","watchLinkConnect","watchLinkDisconnect","watchAutoSyncStatus","watchLastAutoCycle","watchSyncNow","watchDayMetrics","watchReviewQueue","watchHourlySteps","watchVitalHistory","watchSleepHistory","watchSportsHistory","watchAutoSyncResults","watchStoredHistoryNote","watchBrowseDates","watchDayCsvExport"]){
+ for(const id of ["watchLinkState","watchLinkDevice","watchAutoSyncStatus","watchSyncNow","watchDayMetrics","watchReviewQueue","watchBrowseDates","watchDayCsvExport"]){
   assert.ok(functions.includes('id="'+id+'"'),id);
   assert.ok(!dev.includes('id="'+id+'"'),id);
   assert.equal((src.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
@@ -52,4 +52,21 @@ test("explicit stress/development navigation expands and focuses the accessible 
  tab="watch";run('openWatchOverviewDetail("stress")');assert.equal(disclosure.open,true);assert.equal(summary.attributes["aria-expanded"],"true");assert.deepEqual(events,["focus","scroll"]);
  disclosure.open=false;active=focusedInside;run("syncWatchDevelopmentDisclosure()");assert.equal(summary.attributes["aria-expanded"],"false");assert.equal(active,summary);
  run('openWatchOverviewDetail("development")');assert.equal(disclosure.open,true);assert.equal(active,summary);
+});
+
+test("all actual Watch metric and operational pages are separate protected destinations; no duplicate detail panels in hub",()=>{
+ const [functions,dev]=groups(),pages={watchStepsScreen:"watchHourlySteps",watchHeartScreen:"watchVitalHistory",watchOxygenScreen:"watchOxygenHistory",watchSleepScreen:"watchSleepHistory",watchSportsScreen:"watchSportsHistory",watchConnectionScreen:"watchAutoDetectEnable",watchSyncScreen:"watchAutoSyncResults"};
+ for(const [screen,id] of Object.entries(pages)){
+  const block=src.slice(src.indexOf('<section id="'+screen+'"'),src.indexOf('</section>',src.indexOf('<section id="'+screen+'"')));
+  assert.match(block,/aria-label="Back to Watch"/);assert.ok(block.includes('id="'+id+'"'),screen);assert.ok(!functions.includes('id="'+id+'"'),id);assert.ok(!dev.includes('id="'+id+'"'),id);assert.equal((src.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+ }
+ assert.match(functions,/data-overview-detail="connection"/);assert.match(functions,/data-overview-detail="sync"/);
+});
+test("all five measured detail pages provide metric recorded-day arrows, calendar input and Today with Watch-only future guard",()=>{
+ const ui=fs.readFileSync(path.join(__dirname,"../assets/ui.js"),"utf8");
+ for(const [screen,id] of [["watchStepsScreen","steps"],["watchHeartScreen","heart"],["watchOxygenScreen","oxygen"],["watchSleepScreen","sleep"],["watchSportsScreen","sports"]]){
+  const block=src.slice(src.indexOf('<section id="'+screen+'"'),src.indexOf('</section>',src.indexOf('<section id="'+screen+'"')));
+  assert.match(block,/aria-label="Previous recorded date"/);assert.match(block,/aria-label="Next recorded date"/);assert.match(block,new RegExp('data-watch-detail-date-input="'+id+'"'));assert.match(block,/selectSavedWatchDay\(lifeDateToday\(\)\)/);assert.match(block,new RegExp('data-watch-detail-date-note="'+id+'"'));
+ }
+ assert.match(ui,/watchPastOnly=!!input\.dataset\.watchDetailDateInput/);assert.match(ui,/watchPastOnly&&v>today\?'disabled title="Future watch date unavailable"/);
 });

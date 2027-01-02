@@ -97,7 +97,7 @@ function renderHealthDiary(){
  renderHealthPlanning({...diary,...watchDisplaySnapshot().records});
  renderWatchCard();
  renderStepTracker();
- renderVitalTracker();renderSleepTracker();renderSportsTracker();renderWatchReviewQueue();renderWatchDaySummary();
+ renderVitalTracker();renderSleepTracker();renderSportsTracker();renderWatchReviewQueue();renderWatchDaySummary();renderWatchDetailDates();
  // Native results are refreshed with the diary, without changing healthTab.
  if(typeof watchViewNeedsRefresh==="function"&&watchViewNeedsRefresh("healthScreen")){
   renderWatchFunctions();watchViewRendered("healthScreen");

@@ -29,7 +29,7 @@ test("renderers hide damaged measures, leave valid zero and native preview actio
  const prior=f.raw;
  f.run("renderStepTracker();renderVitalTracker();renderSleepTracker();renderSportsTracker();renderWatchDaySummary();renderWatchReviewQueue()");
  assert.equal(f.elements.healthStepTotal.textContent,"Step history unavailable");assert.doesNotMatch(f.elements.watchHourlySteps.innerHTML,/777 steps/);
- assert.match(f.elements.watchVitalHistory.innerHTML,/78 bpm/);assert.match(f.elements.watchVitalHistory.innerHTML,/98%/);
+ assert.match(f.elements.watchVitalHistory.innerHTML,/78 bpm/);assert.match(f.elements.watchOxygenHistory.innerHTML,/98%/);
  assert.match(f.elements.watchSleepHistory.innerHTML,/History unavailable/);assert.doesNotMatch(f.elements.watchSleepHistory.innerHTML,/Last 7 nights/);
  assert.match(f.elements.watchSportsHistory.innerHTML,/needs review/);assert.doesNotMatch(f.elements.watchSportsHistory.innerHTML,/Last 7 days/);
  assert.match(f.elements.watchDayCoverage.textContent,/2 verified data types.*3 unavailable/);
@@ -38,7 +38,7 @@ test("renderers hide damaged measures, leave valid zero and native preview actio
  assert.equal(f.raw,prior);
  f.seed({steps:[step],vitals:[heart,oxygen,{...heart,value:80}],sleep:[sleep]});
  f.run("renderStepTracker();renderVitalTracker();renderWatchDaySummary()");
- assert.equal(f.elements.healthStepTotal.textContent,"0 steps");assert.doesNotMatch(f.elements.watchVitalHistory.innerHTML,/78 bpm|98%/);
+ assert.equal(f.elements.healthStepTotal.textContent,"0 steps");assert.doesNotMatch(f.elements.watchVitalHistory.innerHTML,/78 bpm|98%/);assert.doesNotMatch(f.elements.watchOxygenHistory.innerHTML,/78 bpm|98%/);
  assert.match(f.elements.watchDayMetrics.innerHTML,/<strong>0<\/strong>/);assert.match(f.elements.watchDayCoverage.textContent,/2 unavailable/);
 });
 test("day CSV explicitly names wholly excluded fields, labels partial file, preserves zero; cancel and stale changes block download",async()=>{
@@ -65,9 +65,9 @@ test("validated over-limit storage still shows accurate values with warning, nev
 test("overview rings describe distinct reported hours, and workout totals only sum known selected-day watch sessions",()=>{
  const f=fixture(),old="2027-01-01",sport={source:"ute-watch",observedAt:1000,start:day+"T12:34:56",mode:5,spanSeconds:500,durationSeconds:450,steps:50,kcal:49,distanceMeters:1234,jumps:null,avgHr:78,minHr:71,maxHr:99};
  f.seed({steps:[step,{...step,hour:4,steps:450},{...step,date:old,hour:1,steps:900}],vitals:[heart,{...heart,time:"09:10",value:79},{...heart,time:"14:00",value:80},oxygen],sleep:[sleep],watchSports:[sport,{...sport,start:day+"T13:00:00",distanceMeters:null,kcal:0},{...sport,start:old+"T10:00:00",distanceMeters:9999,kcal:500}]});
- const m=f.run("watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay)");
+ const m=f.run("watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay,new Date(2027,0,2,14,10))");
  assert.deepEqual(Array.from(m.coverage,r=>r.count),[2,2,1]);assert.equal(m.rows.steps.value,"450");assert.equal(m.distance.value,"1.23 km");assert.equal(m.distance.note,"1/2 sessions reported");assert.equal(m.energy.value,"49 kcal");assert.equal(m.energy.note,"2/2 sessions reported");assert.equal(m.plots.heart.points.length,3);assert.equal(m.sleep.total,320);
- f.run("renderWatchDaySummary()");const html=f.elements.watchDayMetrics.innerHTML;assert.match(html,/stroke-dasharray="2 24"/);assert.match(html,/watch-step-reported/);assert.match(html,/watch-step-zero/);assert.match(html,/watch-step-missing/);assert.match(html,/Peak 450 steps/);assert.match(html,/watch-overview-rings[\s\S]*watch-ring-legend[\s\S]*Step hours/);assert.match(html,/Hourly coverage, not activity goals/);assert.match(html,/Not verified · development tests only/);assert.doesNotMatch(html,/9999|500 kcal/);assert.match(html,/data-overview-detail="heart"/);
+ const html=f.run("watchOverviewMarkup(watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay,new Date(2027,0,2,14,10)))");assert.match(html,/stroke-dasharray="2 24"/);assert.match(html,/No saved step readings within this window/);assert.match(html,/watch-overview-rings[\s\S]*watch-ring-legend[\s\S]*Step hours/);assert.match(html,/Rings and totals refer to the selected day, not goals/);assert.match(html,/Not verified · development tests only/);assert.doesNotMatch(html,/9999|500 kcal/);assert.match(html,/data-overview-detail="heart"/);
 });
 test("overview suppresses damaged/future values and never invents missing coverage or totals",()=>{
  const f=fixture();f.seed({steps:[step,{...step,steps:999}],vitals:[heart,{...heart,value:101}],sleep:"damaged",watchSports:[]});
@@ -77,8 +77,47 @@ test("overview suppresses damaged/future values and never invents missing covera
  m=f.run("watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay)");assert.ok(Array.from(m.coverage,r=>r.label).every(r=>r==="—"));assert.equal(m.rows.steps.value,"—");assert.equal(m.energy.note,"Choose a saved day");assert.equal(m.plots.heart.points.length,0);assert.match(f.elements.watchDayCoverage.textContent,/today or past dates/);
 });
 
-test("step chart distinguishes a measured zero, missing hours and actual positive values; no chart for empty or unreadable history",()=>{
- const f=fixture();f.seed({steps:[step]});let m=f.run("watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay)");assert.equal(m.hours.reported,1);f.run("renderWatchDaySummary()");let html=f.elements.watchDayMetrics.innerHTML;assert.match(html,/Peak 0 steps/);assert.equal((html.match(/class="watch-step-zero"/g)||[]).length,1);assert.equal((html.match(/class="watch-step-missing"/g)||[]).length,23);assert.doesNotMatch(html,/class="watch-step-reported"/);
- f.seed({steps:[]});f.run("renderWatchDaySummary()");assert.doesNotMatch(f.elements.watchDayMetrics.innerHTML,/watch-overview-step-chart/);
- f.seed({steps:[step,{...step,steps:999}]});f.run("renderWatchDaySummary()");assert.doesNotMatch(f.elements.watchDayMetrics.innerHTML,/watch-overview-step-chart|999/);
+test("recent step chart distinguishes a measured zero, missing hours and actual positive values; no fabricated readings for empty or unreadable history",()=>{
+ const f=fixture();f.seed({steps:[step]});const model="watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay,new Date(2027,0,2,3,30))";let m=f.run(model);assert.equal(m.hours.reported,1);let html=f.run("watchOverviewMarkup("+model+")");assert.match(html,/Peak 0 steps/);assert.equal((html.match(/class="watch-step-zero"/g)||[]).length,1);assert.equal((html.match(/class="watch-step-missing"/g)||[]).length,5);assert.doesNotMatch(html,/class="watch-step-reported"/);
+ f.seed({steps:[]});html=f.run("watchOverviewMarkup("+model+")");assert.match(html,/No saved step readings within this window/);assert.doesNotMatch(html,/class="watch-step-(reported|zero|missing)"/);
+ f.seed({steps:[step,{...step,steps:999}]});html=f.run("watchOverviewMarkup("+model+")");assert.match(html,/Coverage unavailable/);assert.doesNotMatch(html,/class="watch-step-(reported|zero|missing)"|999/);
+});
+test("current six-hour chart crosses midnight, excludes future-minute and earlier samples, retains selected-day totals",()=>{
+ const f=fixture(),old="2027-01-01",v=(date,time,value,metric="heart")=>({source:"ute-watch",date,time,value,metric,observedAt:1000}),h=(date,hour,steps)=>({source:"ute-watch",date,hour,steps,observedAt:1000});
+ f.seed({steps:[h(old,19,999),h(old,20,0),h(old,22,300),h(old,23,200),h(day,0,100),h(day,1,50),h(day,2,888)],vitals:[v(old,"19:20",71),v(old,"19:25",72),v(old,"19:35",73),v(old,"23:50",74),v(day,"00:00",75),v(day,"01:25",76),v(day,"01:26",99),v(day,"01:25",98,"oxygen")]});
+ f.run('healthSetDiaryDay("2027-01-01")');const model="watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay,new Date(2027,0,2,1,25))",m=f.run(model);
+ assert.equal(m.window.from.label,"01/01/2027 19:25");assert.equal(m.window.to.label,"02/01/2027 01:25");
+ assert.equal(m.rows.steps.value,"1,499");assert.equal(m.rows.heart.value,"74 bpm");
+ assert.deepEqual(Array.from(m.hours.hours,r=>[r.time,r.steps]),[["20:00",0],["21:00",null],["22:00",300],["23:00",200],["00:00",100],["01:00",50]]);
+ assert.deepEqual(Array.from(m.plots.heart.points,r=>r.value),[72,73,74,75,76]);assert.deepEqual(Array.from(m.plots.heart.segments,r=>r.length),[2,2,1]);assert.equal(m.plots.oxygen.points.length,1);
+ const html=f.run("watchOverviewMarkup("+model+")");assert.match(html,/Latest 6h/);assert.match(html,/01\/01\/2027 19:25 – 02\/01\/2027 01:25/);assert.match(html,/Selected-day reading above/);assert.match(html,/Peak 300 steps/);
+ const boundary=f.run("watchRecentStepHours(watchDisplaySnapshot().records.steps,watchRecentWindow(new Date(2027,0,2,1,0)))");assert.deepEqual(Array.from(boundary.hours,r=>r.time),["19:00","20:00","21:00","22:00","23:00","00:00"]);
+});
+test("freshness uses last actual saved slot, not observation/sync time; dated records and partial hours are honest",()=>{
+ const f=fixture(),old="2027-01-01",sport={source:"ute-watch",observedAt:1000,start:old+"T20:15:30",mode:5,spanSeconds:500,durationSeconds:450,steps:50,kcal:49,distanceMeters:1234,jumps:null,avgHr:78,minHr:71,maxHr:99};
+ f.seed({steps:[{...step,date:old,hour:17,steps:99},{...step,hour:1,steps:0}],vitals:[{...heart,date:old,time:"18:00",value:78,observedAt:999999},{...heart,time:"01:20",value:79},{...heart,time:"01:30",value:101,observedAt:999999},{...oxygen,date:old,time:"18:00",value:98}],sleep:[{...sleep,date:old}],watchSports:[sport,{...sport,start:day+"T01:25:50"}]});
+ const m=f.run("watchFreshnessModel(watchDisplaySnapshot(),watchRecentWindow(new Date(2027,0,2,1,25,10)))");
+ assert.equal(m.steps.value,"02/01/2027 01:00");assert.match(m.steps.note,/In latest 6h.*1 reported hour.*partial/);
+ assert.equal(m.heart.value,"02/01/2027 01:20");assert.equal(m.heart.tone,"recent");assert.match(m.heart.note,/1 saved sample/);
+ assert.equal(m.oxygen.value,"01/01/2027 18:00");assert.equal(m.oxygen.tone,"older");assert.match(m.oxygen.note,/Outside latest 6h/);
+ assert.equal(m.sleep.value,"01/01/2027");assert.match(m.sleep.note,/recording time not stored/);
+ assert.equal(m.sports.value,"01/01/2027 20:15:30");assert.match(m.sports.note,/not live sync/);
+ const html=f.run("watchOverviewMarkup(watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay,new Date(2027,0,2,1,25,10)))");assert.match(html,/Latest saved sample · all saved days/);assert.match(html,/Outside latest 6h/);
+});
+test("future-time-only, absent and damaged freshness never claim a recent reading",()=>{
+ const f=fixture();f.seed({vitals:[{...heart,time:"01:30"}]});
+ let m=f.run("watchFreshnessModel(watchDisplaySnapshot(),watchRecentWindow(new Date(2027,0,2,1,25)))");
+ assert.equal(m.heart.value,"No saved past record");assert.equal(m.heart.note,"Future-time records excluded");assert.equal(m.oxygen.note,"No comparable saved record");assert.equal(m.steps.tone,"unknown");
+ f.seed({vitals:[heart,{...heart,value:101}]});m=f.run("watchFreshnessModel(watchDisplaySnapshot(),watchRecentWindow(new Date(2027,0,2,1,25)))");
+ assert.equal(m.heart.value,"History unavailable");assert.equal(m.oxygen.value,"History unavailable");
+});
+test("metric-specific recorded-date navigation includes real zero, skips empty and unrelated dates, masks damaged history",()=>{
+ const f=fixture(),old="2026-12-27",next="2026-12-30",older="2026-12-25";
+ f.seed({steps:[{...step,date:older,steps:0},{...step,date:next,steps:123}],vitals:[{...heart,date:old},{...heart,date:next},{...oxygen,date:day}],sleep:[{...sleep,date:"2026-12-31"}]});
+ let m=f.run('watchMetricSavedDates(watchDisplaySnapshot(),"heart","2026-12-29")');assert.deepEqual(Array.from(m.dates),[next,old]);assert.equal(m.older,old);assert.equal(m.newer,next);assert.match(m.note,/No saved readings/);
+ m=f.run('watchMetricSavedDates(watchDisplaySnapshot(),"steps","2026-12-29")');assert.equal(m.older,older);assert.equal(m.newer,next);assert.equal(m.selected,false);
+ m=f.run('watchMetricSavedDates(watchDisplaySnapshot(),"oxygen","2026-12-29")');assert.equal(m.older,"");assert.equal(m.newer,day);
+ m=f.run('watchMetricSavedDates(watchDisplaySnapshot(),"heart","2026-12-30")');assert.equal(m.selected,true);assert.match(m.note,/this date has saved readings/);
+ f.seed({steps:[{...step,date:older}],vitals:[{...heart,date:old},{...heart,date:old,value:79}]});m=f.run('watchMetricSavedDates(watchDisplaySnapshot(),"heart","2026-12-29")');assert.equal(m.readable,false);assert.equal(m.older,"");assert.equal(m.newer,"");assert.match(m.note,/unavailable/);
+ assert.equal(f.run('watchMetricSavedDates(watchDisplaySnapshot(),"steps","2026-12-29").older'),older);
 });

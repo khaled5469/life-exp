@@ -10,7 +10,7 @@ test("vital plot validates and deduplicates actual local minutes without filling
  assert.deepEqual(m.points.map(p=>[p.minute,p.value]),[[0,81],[433,85],[1439,90]]);
  assert.equal(m.min,81);assert.equal(m.max,90);assert.equal(m.points[0].x,8);assert.ok(m.points[2].x<292);
  const markup=vm.runInContext('watchVitalPlotMarkup(rows,"heart","2027-01-02")',ctx);
- assert.equal((markup.match(/<circle /g)||[]).length,3);assert.doesNotMatch(markup,/<polyline|<path/);assert.match(markup,/gaps are missing data/);
+ assert.equal((markup.match(/<circle /g)||[]).length,1);assert.match(markup,/watch-vital-inspection-marker" visibility="hidden"/);assert.equal((markup.match(/class="watch-vital-isolated"/g)||[]).length,3);assert.doesNotMatch(markup,/<polyline|<path/);assert.match(markup,/Gaps are missing data/);
 });
 test("vital plot handles a flat day, empty day, future date, and distinct units",()=>{
  ctx.rows=[row("10:00",99,{metric:"oxygen"}),row("16:00",99,{metric:"oxygen"}),row("10:00",89,{date:"2027-01-03"})];
@@ -18,4 +18,20 @@ test("vital plot handles a flat day, empty day, future date, and distinct units"
  assert.equal(run('watchVitalPlotModel(rows,"heart","2027-01-03")').points.length,0);
  assert.equal(vm.runInContext('watchVitalPlotMarkup(rows,"heart","2027-01-02")',ctx),"");
  assert.match(vm.runInContext('watchVitalPlotMarkup(rows,"oxygen","2027-01-02")',ctx),/99% to 99%/);
+});
+
+test("dense 10-minute history keeps all exact samples, splits missing intervals, and renders one hidden active marker",()=>{
+ ctx.rows=Array.from({length:144},(_,i)=>row(String(Math.floor(i/6)).padStart(2,"0")+":"+String(i%6*10).padStart(2,"0"),70+(i%15))).filter(r=>r.time!=="12:00"&&r.time!=="12:10");
+ let m=run('watchVitalPlotModel(rows,"heart","2027-01-02")');assert.equal(m.points.length,142);assert.deepEqual(m.segments.map(r=>r.length),[72,70]);assert.equal(m.segments[0].at(-1).time,"11:50");assert.equal(m.segments[1][0].time,"12:20");
+ const markup=vm.runInContext('watchVitalPlotMarkup(rows,"heart","2027-01-02")',ctx);assert.equal((markup.match(/<polyline/g)||[]).length,2);assert.equal((markup.match(/<circle /g)||[]).length,1);assert.match(markup,/aria-valuemax="142"/);assert.match(markup,/visibility="hidden"/);
+ assert.equal(run('watchVitalNearestIndex(watchVitalPlotModel(rows,"heart","2027-01-02").points,725)'),71);
+ assert.equal(run('watchVitalNearestIndex(watchVitalPlotModel(rows,"heart","2027-01-02").points,737)'),72);
+});
+test("keyboard inspection selects exact saved samples with only one marker and no made-up gap values",()=>{
+ const attrs={},output={textContent:""},guide={setAttribute(k,v){this[k]=v}},dot={setAttribute(k,v){this[k]=v}},marker={setAttribute(k,v){this[k]=v},querySelector:k=>k==="line"?guide:dot};
+ ctx.el={dataset:{vitalMetric:"oxygen",low:"96",high:"99",samples:"0:97,10:98,720:99"},querySelector:k=>k===".watch-vital-inspection-marker"?marker:null,parentElement:{querySelector:()=>output},setAttribute(k,v){attrs[k]=v}};
+ ctx.event={key:"Home",preventDefault(){}};vm.runInContext("watchVitalInspectKey(el,event)",ctx);assert.equal(output.textContent,"00:00 · 97% · saved sample 1 of 3");assert.equal(attrs["aria-valuenow"],"1");assert.equal(marker.visibility,"visible");
+ ctx.event.key="ArrowRight";vm.runInContext("watchVitalInspectKey(el,event)",ctx);assert.equal(output.textContent,"00:10 · 98% · saved sample 2 of 3");
+ vm.runInContext("watchVitalInspectKey(el,event)",ctx);assert.equal(output.textContent,"12:00 · 99% · saved sample 3 of 3");
+ ctx.event.key="Escape";vm.runInContext("watchVitalInspectKey(el,event)",ctx);assert.equal(marker.visibility,"hidden");assert.equal(output.textContent,"Select an actual saved sample");
 });

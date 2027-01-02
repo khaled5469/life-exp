@@ -230,8 +230,9 @@ function lifeRefreshLocalCalendar(resume=false){
  const changed=healthUpdateCalendarClock();
  if(typeof activeScreenId==="undefined")return changed;
  const dirty=typeof watchViewNeedsRefresh==="function"&&watchViewNeedsRefresh(activeScreenId);
- if(activeScreenId==="healthScreen"&&(changed||resume||dirty))healthRefreshSelectedView();
+ if((activeScreenId==="healthScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)))&&(changed||resume||dirty))healthRefreshSelectedView();
  else if(activeScreenId==="dashboardScreen"&&(changed||resume||dirty))renderMissionDashboard();
+ if(typeof refreshWatchRecentCharts==="function")refreshWatchRecentCharts();
  return changed;
 }
 // A storage event comes from another document; reload current local bytes,
@@ -240,7 +241,7 @@ function lifeRefreshLocalCalendar(resume=false){
 let lifeExternalDiaryTimer=null;
 function lifeQueueExternalDiaryRefresh(){
  if(lifeExternalDiaryTimer!==null||document.hidden||storageGet(KEY_LOGIN)!=="true"||
-    typeof activeScreenId==="undefined"||!["healthScreen","dashboardScreen"].includes(activeScreenId)||
+    typeof activeScreenId==="undefined"||!(["healthScreen","dashboardScreen"].includes(activeScreenId)||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)))||
     !watchViewNeedsRefresh(activeScreenId))return;
  lifeExternalDiaryTimer=window.setTimeout(()=>{
   lifeExternalDiaryTimer=null;

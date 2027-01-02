@@ -43,3 +43,10 @@ test("diary-only removal keeps navigation while full storage clear logs out; sig
  f.login(false);f.storage(null,null,null);assert.equal(f.logout,1);assert.equal(f.timers,0);
  f.storage();f.fire("pageshow");f.flush();assert.equal(f.healthCount,2);
 });
+test("dedicated Watch pages share Health dirty refresh, preserve selected local day and do not navigate",()=>{
+ const f=fixture();f.run('healthSetDiaryDay("2027-01-01");renderHealthDiary()');
+ f.active("watchHeartScreen");f.storage();assert.equal(f.timers,1);assert.equal(f.run("watchViewNeedsRefresh('watchHeartScreen')"),true);
+ f.modal(true);f.flush();assert.equal(f.healthCount,2);assert.equal(f.timers,1);
+ f.modal(false);f.flush();assert.equal(f.healthCount,3);assert.equal(f.run("watchViewNeedsRefresh('watchHeartScreen')"),false);
+ assert.equal(f.run("healthDiaryDay"),"2027-01-01");assert.equal(f.run("activeScreenId"),"watchHeartScreen");
+});

@@ -70,8 +70,10 @@ function showScreen(id,options={}){
     return;
   }
 
+  const watchDetail=typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(id);
   if(!options.fromHistory&&id!==activeScreenId){
     const state={lifeExpScreen:id};
+    if(watchDetail&&activeScreenId==="healthScreen"&&typeof healthTab!=="undefined"&&healthTab==="watch")state.watchReturnHub=true;
     if(!screenHistoryInitialized){
       history.replaceState(state,"",location.href);
       screenHistoryInitialized=true;
@@ -92,11 +94,13 @@ function showScreen(id,options={}){
 
   target.classList.add("active");
   activeScreenId=id;
-  if(id==="healthScreen"&&typeof healthRefreshSelectedView==="function")healthRefreshSelectedView();
+  if(watchDetail&&typeof setHealthTab==="function")setHealthTab("watch");
+  if((id==="healthScreen"||watchDetail)&&typeof healthRefreshSelectedView==="function")healthRefreshSelectedView();
   if(id==="dashboardScreen"&&typeof renderMissionDashboard==="function")renderMissionDashboard();
   if(id==="financeScreen"&&typeof renderMcFinanceHub==="function")renderMcFinanceHub();
   updateBottomNavigation(id);
   window.scrollTo(0,0);
+  if(watchDetail)document.getElementById(id+"Title")?.focus({preventScroll:true});
 }
 
 function lifeIsLocalStorageEvent(event){
@@ -118,7 +122,10 @@ window.addEventListener("popstate",event=>{
   if(!previousScreen||!document.getElementById(previousScreen)){
     previousScreen=storageGet(KEY_LOGIN)==="true"?"dashboardScreen":"loginScreen";
   }
+  const returnFromWatch=typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)&&previousScreen==="healthScreen";
+  if(returnFromWatch&&typeof setHealthTab==="function")setHealthTab("watch");
   showScreen(previousScreen,{fromHistory:true});
+  if(returnFromWatch&&activeScreenId==="healthScreen")document.getElementById("watchFunctionsHeading")?.focus({preventScroll:true});
 });
 
 function updateBottomNavigation(screenId){
@@ -130,7 +137,7 @@ function updateBottomNavigation(screenId){
   const profileActive=screenId==="profileScreen";
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
   const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen"||screenId==="cashFlowAccountManagerScreen"||screenId==="debtScreen"||screenId==="plannerScreen";
-  const healthActive=screenId==="healthScreen";
+  const healthActive=screenId==="healthScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(screenId));
   const evaActive=screenId==="evaHomeScreen";
   const dashboard=document.getElementById("navDashboard");
   const finance=document.getElementById("navFinance");
