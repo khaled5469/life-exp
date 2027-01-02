@@ -1108,11 +1108,18 @@ function renderPersistentWatch(){
  watchSetText(document.getElementById("watchHubRecovery"),model.recovery);
  watchSetDisabled(document.getElementById("watchHubReadSteps"),typeof window.LifeExpAndroid?.openWearableDiagnostics!=="function");
  watchSetText(document.getElementById("watchLinkDevice"),p.name||"No active watch link");
+ watchSetDisabled(document.getElementById("watchDiscoverDevices"),typeof window.LifeExpAndroid?.openWatchDeviceDiscovery!=="function");
  const connect=document.getElementById("watchLinkConnect");watchSetDisabled(connect,!p.available||!model.canChoose||p.active||p.state==="unknown"||d.state==="bluetooth-off");watchSetText(connect,p.state==="unavailable"?"Try again":p.active?"Automatic connection enabled":"Choose watch manually");
  watchSetDisabled(document.getElementById("watchLinkDisconnect"),!p.available||typeof window.LifeExpAndroid?.disconnectWatch!=="function"||(!p.active&&p.state!=="unavailable"&&!d.enabled&&!d.remembered));
  renderConnectedWatchDetection(p);
  renderWatchBatteryStatus(p);
  renderAutoWatchStatus();renderWatchVerificationSummary();
+}
+function openWatchDeviceDiscovery(){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ const bridge=window.LifeExpAndroid;
+ if(typeof bridge?.openWatchDeviceDiscovery==="function")try{bridge.openWatchDeviceDiscovery();return}catch(e){}
+ lifeToast("Bluetooth device discovery requires the updated Android APK.");
 }
 function keepWatchConnected(){
  if(storageGet(KEY_LOGIN)!=="true")return;

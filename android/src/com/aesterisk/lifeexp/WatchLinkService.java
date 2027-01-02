@@ -53,6 +53,8 @@ public final class WatchLinkService extends Service {
         if(instance!=null)return;
         android.content.SharedPreferences p=context.getSharedPreferences(PREF,MODE_PRIVATE);
         String address=p.getString("address","");if(!BluetoothAdapter.checkBluetoothAddress(address))return;
+        String rememberedName=p.getString("name","");
+        if(!WatchAutoDetect.matches(rememberedName)){publish(false,"unavailable",rememberedName);return;}
         String generation=p.getString("generation","");
         // Build 222 remembered the selected watch but had no durable inbox.
         if(!WatchAutoSpool.validToken(generation)){
@@ -127,6 +129,7 @@ public final class WatchLinkService extends Service {
         if(service!=null&&service.wanted&&service.paused){service.paused=false;service.retry.reset();service.update("connecting");service.handler.postDelayed(service.reconnect,700L);}
     }
     static synchronized void connect(Context context,BluetoothDevice device,String name){
+        if(device==null||!WatchAutoDetect.matches(name))throw new IllegalArgumentException("No verified watch driver");
         String address=device.getAddress(),generation=UUID.randomUUID().toString();
         if(!BluetoothAdapter.checkBluetoothAddress(address))throw new IllegalArgumentException("Invalid watch");
         // Explicit selection always starts a new generation, even for the
@@ -174,7 +177,9 @@ public final class WatchLinkService extends Service {
                 if(!wanted){stopSelf();}else update(state);
                 return START_NOT_STICKY;
             }
-            unavailable=false;name=intent.getStringExtra("name");if(name==null)name="Watch";if(name.length()>100)name=name.substring(0,100);
+            unavailable=false;name=intent.getStringExtra("name");
+            if(!WatchAutoDetect.matches(name)||!preferences.getString("name","").equals(name))throw new IllegalStateException("No verified watch driver");
+            if(name.length()>100)name=name.substring(0,100);
             WatchAutoInbox.begin(spoolDirectory(this),generation);
             if(Build.VERSION.SDK_INT>=31&&checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)throw new SecurityException();
             BluetoothManager manager=(BluetoothManager)getSystemService(Context.BLUETOOTH_SERVICE);

@@ -226,6 +226,11 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public boolean acknowledgeAutoWatchRecords(String type,String token){return WatchAutoInbox.ack(type,token);}
         @JavascriptInterface public void requestAutoWatchSync(){runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.syncNow();}});}
         @JavascriptInterface public void restoreWatchConnection(){runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.restoreRemembered(MainActivity.this);}});}
+        @JavascriptInterface public void openWatchDeviceDiscovery(){
+            runOnUiThread(new Runnable(){@Override public void run(){
+                if(foreground)startActivity(new Intent(MainActivity.this,WatchDiscoveryActivity.class));
+            }});
+        }
         @JavascriptInterface public void openWatchLinkPicker(){
             runOnUiThread(new Runnable(){@Override public void run(){Intent intent=new Intent(MainActivity.this,WearableDiagnosticsActivity.class);intent.putExtra("watchLink",true);startActivity(intent);}});
         }

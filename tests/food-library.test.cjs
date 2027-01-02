@@ -41,9 +41,9 @@ test("source integrates portion snapshot, manual save guard, and portable backup
 
 test("restaurant estimates are separate, searchable, unique and valid immutable snapshots",()=>{
  const f=fixture();
- assert.equal(f.run("HEALTH_RESTAURANT_FOODS.length"),409);
+ assert.equal(f.run("HEALTH_RESTAURANT_FOODS.length"),417);
  assert.equal(f.run("HEALTH_RESTAURANT_FOODS.every(p=>healthFoodValid(p.food)&&Object.isFrozen(p.food)&&Object.isFrozen(p))"),true);
- assert.equal(f.run("new Set(HEALTH_RESTAURANT_FOODS.map(p=>p.food.id)).size"),409);
+ assert.equal(f.run("new Set(HEALTH_RESTAURANT_FOODS.map(p=>p.food.id)).size"),417);
  assert.equal(f.run("healthRestaurantSearch('tomyam seafood','tomyam').some(p=>p.food.id==='food-preset-tomyam-seafood')"),true);
  assert.equal(f.run("healthRestaurantSearch('roti','tomyam').length"),0);
  assert.equal(f.run("healthRestaurantPreset('unknown')"),null);
@@ -96,7 +96,7 @@ test("drink metadata survives a scoped write but invalid metadata fails closed",
 test("menu-based estimates cover the photographed sections and support alternate spelling without duplicate names",()=>{
  const f=fixture();
  assert.equal(f.run("HEALTH_MENU_ROWS.length"),319);
- assert.equal(f.run("new Set(HEALTH_RESTAURANT_FOODS.map(p=>p.food.name.toLowerCase())).size"),409);
+ assert.equal(f.run("new Set(HEALTH_RESTAURANT_FOODS.map(p=>p.food.name.toLowerCase())).size"),417);
  assert.equal(f.run("HEALTH_RESTAURANT_FOODS.every(p=>!!healthRestaurantLabel(p.category)&&p.note.length>0&&p.food.perUnitKcal>=0)"),true);
  const checks=[["nasi goreng kg. pattaya","fried-rice"],["maggi goreng double ayam","maggi"],["bihun goreng tomyam","bihun"],["mee goreng daging","mee"],["kuey teow goreng hong kong","kuetiow"],["tomyam campur maggi","tomyam"],["sup gearbox","soups"],["daging masak blackpepper","beef"],["ayam masak halia","chicken"],["sotong goreng tepung","seafood"],["paprik campur","mixed"],["kailan ikan masin","vegetables"],["telur bungkus ayam","eggs"],["ayam 65","kandar"],["briyani lambshank","briyani"],["kuah kari","extras"]];
  for(const [query,category] of checks){f.ctx.q=query;f.ctx.c=category;assert.ok(f.run("healthRestaurantSearch(q,c).length")>=1,query)}
@@ -116,7 +116,7 @@ test("filtered form keeps selected preset and the personal library without chang
 test("photographed drink menu includes 63 distinct beverage and milk/fruit variants, valid 340 ml estimates and temperature defaults",()=>{
  const f=fixture();
  assert.equal(f.run("HEALTH_DRINK_MENU_ROWS.length"),63);
- assert.equal(f.run("healthRestaurantSearch('', 'drinks').length"),67);
+ assert.equal(f.run("healthRestaurantSearch('', 'drinks').length"),75);
  assert.equal(f.run("HEALTH_DRINK_MENU_ROWS.every(r=>['both','hot','iced','unspecified'].includes(r[6])&&Object.hasOwn(HEALTH_DRINK_SUGARS,r[7]))"),true);
  assert.equal(f.run("healthDrinkPresetDefaults(healthRestaurantPreset('food-preset-menu-drink-sirap-bandung')).temperature"),"iced");
  assert.equal(f.run("healthDrinkPresetDefaults(healthRestaurantPreset('food-preset-menu-drink-lemon-halia')).temperature"),"hot");
@@ -128,4 +128,62 @@ test("photographed drink menu includes 63 distinct beverage and milk/fruit varia
  assert.equal(f.run("healthRestaurantPreset('food-preset-menu-drink-fresh-oren-susu').food.perUnitKcal"),235);
  assert.equal(f.run("healthDrinkAvailabilityLabel(healthRestaurantPreset('food-preset-menu-drink-teh-o-mint'))"),"Menu: hot only");
  assert.equal(f.run("healthDrinkAvailabilityLabel(healthRestaurantPreset('food-preset-menu-drink-carrot-susu'))"),"Menu: temperature not specified");
+});
+
+test("added sugar estimates use explicit reference sweetness, avoid double counting and scale with volume",()=>{
+ const f=fixture();
+ for(const [base,reference,sugar,total,delta] of [
+  [30,"none","none",30,0],[30,"none","less",46,16],[30,"none","normal",62,32],[30,"none","extra",78,48],
+  [140,"normal","normal",140,0],[140,"normal","less",124,-16],[140,"normal","none",108,-32],[140,"normal","extra",156,16],
+  [175,"unspecified","normal",175,0],[100,"normal","unspecified",100,0]
+ ]){f.ctx.args=[base,reference,sugar];const m=f.run("healthDrinkSugarReference(...args)");assert.equal(m.referenceKcal,total);assert.equal(m.delta,delta)}
+ assert.equal(f.run("healthDrinkSugarReference(20,'normal','none')"),null);
+ assert.equal(f.run("healthDrinkSugarReference(30,'bad','normal')"),null);
+ assert.equal(f.run("healthDrinkPresetDefaults(healthRestaurantPreset('food-preset-menu-drink-lemon')).sugar"),"none");
+ f.ctx.d={volumeMl:170,temperature:"iced",sugar:"normal",referenceSugar:"none",baseReferenceKcal:30,referenceKcal:62};
+ assert.equal(f.run("healthDrinkDetailsValid(d)"),true);assert.equal(f.run("healthDrinkSugarDelta(d)"),16);
+ assert.equal(f.run("healthDrinkDetailsValid({...d,referenceKcal:30})"),false);
+ assert.equal(f.run("healthDrinkDetailsValid({...d,sugar:'extra'})"),false);
+ f.ctx.p={foodId:"food-preset-menu-drink-lemon",name:"Lemon",unit:"glass",perUnitKcal:31,quantity:2};
+ assert.equal(f.run("healthFoodPortionMatches({food:p.name,kcal:62,foodPortion:p,drinkDetails:d})"),true);
+ assert.equal(f.run("healthFoodPortionMatches({food:p.name,kcal:60,foodPortion:p,drinkDetails:d})"),false);
+ assert.match(f.run("healthDrinkLabel(d)"),/Sugar estimate \+16 kcal/);
+});
+test("new sugar-adjusted preset snapshots validate and older manual and preset records stay valid",()=>{
+ const f=fixture(),legacy={volumeMl:340,temperature:"iced",sugar:"normal",referenceKcal:30};
+ f.ctx.old=legacy;
+ assert.equal(f.run("healthDrinkDetailsValid(old)"),true);assert.equal(f.run("healthDrinkSugarDelta(old)"),null);
+ const prefix="healthMeal";for(const [key,val] of Object.entries({SavedFood:{value:"preset:food-preset-menu-drink-lemon"},Quantity:{value:"2"},Estimate:{value:"30"},IsDrink:{checked:true},DrinkVolume:{value:"340"},DrinkTemp:{value:"iced"},DrinkSugar:{value:"normal"},DrinkReferenceSugar:{value:"none"}}))f.elements[prefix+key]=val;
+ f.run("healthFoodDraft={prefix:'healthMeal',choice:'preset:food-preset-menu-drink-lemon',form:{isConnected:true},foods:[],saved:null}");
+ let selected=f.run("healthFoodReadPortion('healthMeal')");assert.equal(selected.portion.perUnitKcal,62);assert.equal(selected.drink.baseReferenceKcal,30);assert.equal(selected.drink.referenceSugar,"none");
+ f.ctx.oldPortion={foodId:"food-preset-menu-drink-lemon",name:"Lemon",unit:"glass",perUnitKcal:30,quantity:2};
+ f.elements[prefix+"SavedFood"].value="snapshot";f.elements[prefix+"DrinkReferenceSugar"].value="unspecified";
+ f.run("healthFoodDraft.choice='snapshot';healthFoodDraft.saved=oldPortion;healthFoodDraft.savedDrink=old");
+ selected=f.run("healthFoodReadPortion('healthMeal')");assert.equal(selected.portion.perUnitKcal,30);assert.equal(selected.drink.baseReferenceKcal,undefined);
+});
+
+test("all four verified Malaysian Extra Joss flavours and their susu preparations use fixed sachet calories",()=>{
+ const f=fixture();
+ assert.equal(f.run("healthRestaurantSearch('extra joss','drinks').length"),8);
+ for(const [id,base] of [["active",11],["anggur",11],["mangga",11],["oren",12]]){
+  f.ctx.id=id;
+  assert.equal(f.run("healthRestaurantPreset('food-preset-extra-joss-'+id).food.perUnitKcal"),base);
+  assert.equal(f.run("healthRestaurantPreset('food-preset-extra-joss-'+id+'-susu').food.perUnitKcal"),base+227.5);
+  assert.equal(f.run("healthRestaurantPreset('food-preset-extra-joss-'+id+'-susu').milkTbspDefault"),3.5);
+ }
+ for(const ml of [170,340,500,1000]){
+  f.ctx.ml=ml;
+  assert.equal(f.run("healthDrinkSugarReference(11,'none','none',ml,0).referenceKcal"),11);
+  assert.equal(f.run("healthDrinkSugarReference(11,'none','none',ml,3).referenceKcal"),206);
+  assert.equal(f.run("healthDrinkSugarReference(11,'none','none',ml,4).referenceKcal"),271);
+ }
+ assert.equal(f.run("healthDrinkSugarReference(12,'none','normal',170,3.5).referenceKcal"),255.5);
+ assert.equal(f.run("healthDrinkSugarReference(11,'none','none',340,-1)"),null);
+ assert.equal(f.run("healthDrinkSugarReference(11,'normal','none',340,3.5)"),null);
+ f.ctx.details={volumeMl:500,temperature:"iced",sugar:"none",referenceSugar:"none",baseReferenceKcal:11,referenceKcal:206,basis:"sachet",milkTbsp:3};
+ f.ctx.portion={foodId:"food-preset-extra-joss-active-susu",name:"Extra Joss Active (Original) susu (mamak)",unit:"sachet",perUnitKcal:206,quantity:2};
+ assert.equal(f.run("healthDrinkDetailsValid(details)"),true);
+ assert.equal(f.run("healthDrinkDetailsValid({...details,milkTbsp:4})"),false);
+ assert.equal(f.run("healthFoodPortionMatches({food:portion.name,kcal:412,foodPortion:portion,drinkDetails:details})"),true);
+ assert.equal(f.run("healthFoodPortionMatches({food:portion.name,kcal:412,foodPortion:{...portion,unit:'glass'},drinkDetails:details})"),false);
 });

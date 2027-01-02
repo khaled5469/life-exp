@@ -393,6 +393,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private void confirmDiscovery(final Candidate c){
         if(batchActive)return;
         stopScan();scanButton.setEnabled(true);stopButton.setEnabled(false);
+        if((linkPicker||batchMode||!requestedFunction.isEmpty())&&!WatchAutoDetect.matches(c.name)){status.setText("No verified driver for this model. Use Bluetooth device discovery instead. No connection or query was started.");return;}
         if(linkPicker){
             new AlertDialog.Builder(this).setTitle("Keep "+c.name+" connected?")
                 .setMessage("Remember this watch privately on this device and reconnect automatically when LIFE EXP opens. Read supported histories about every 10 minutes while connected; validated records save when the signed-in app is open. No new measurements or changes to watch settings. Disconnect forgets the selection and stops sync.")
@@ -424,6 +425,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     }
     private void startPersistentLink(Candidate c){
         if(!foreground||!hasNearby())return;
+        if(!WatchAutoDetect.matches(c.name)){status.setText("No verified driver for this model.");return;}
         try{WatchLinkService.connect(this,c.device,c.name);finish();}
         catch(RuntimeException e){status.setText("Could not start watch connection. Check Android nearby permissions.");}
     }
@@ -447,6 +449,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private void connect(Candidate c,boolean readCapabilities,boolean readSteps){connect(c,readCapabilities,readSteps,false);}
     private void connect(Candidate c,boolean readCapabilities,boolean readSteps,boolean runFunction){
         if(!foreground||!hasNearby()||(readSteps&&(!legacyVerified||c!=selectedCandidate)))return;
+        if((readCapabilities||readSteps||runFunction)&&!WatchAutoDetect.matches(c.name)){status.setText("No verified driver for this model. Service discovery only.");return;}
         if(!pausedPersistentLink)pausedPersistentLink=WatchLinkService.pauseForDiagnostics();
         closeGatt();if(runFunction){discardVitalPreview(requestedFunction);if("sleep".equals(requestedFunction))discardSleepPreview();if("sports".equals(requestedFunction))discardSportsPreview();if("stress".equals(requestedFunction))discardStressPreview();}functionMode=runFunction;functionPhase=0;firstFeatures=null;functionProbe=null;if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
         if(!readCapabilities){legacyVerified=false;discoveryReport="";if(!batchActive){reportText="";diagnosticText="";discoveryDiagnostics="";capabilityDiagnostics="";report.setText("");setCopyEnabled(false);}selectedCandidate=c;}
@@ -506,7 +509,7 @@ public final class WearableDiagnosticsActivity extends Activity {
                     discoveryReport=out.toString();reportText=discoveryReport;
                     discoveryDiagnostics="Function: Service discovery\nService count: "+services.size()+"\nUTE service detected: "+(ute!=null?"yes":"no")+"\nReadable UTE capability characteristic: "+(canRead?"yes":"no");
                     capabilityDiagnostics=discoveryDiagnostics;diagnosticText=discoveryDiagnostics;report.setText(reportText);setCopyEnabled(true);
-                    recordOutcome(selectedName,canRead?"ute-ready":"inspected");closeGatt();resumePersistentLink();capabilityButton.setEnabled(canRead);status.setText("Disconnected · Service discovery complete. Copy the report or read the optional UTE capability bitmap if available.");
+                    recordOutcome(selectedName,canRead?"ute-ready":"inspected");closeGatt();resumePersistentLink();capabilityButton.setEnabled(canRead&&WatchAutoDetect.matches(selectedName));status.setText(WatchAutoDetect.matches(selectedName)?"Disconnected · Service discovery complete. Copy the report or read the optional UTE capability bitmap if available.":"Disconnected · Service discovery complete. No verified driver; no data query is available.");
                     scanButton.setEnabled(true);stopButton.setEnabled(false);
                 }catch(SecurityException e){failed("Bluetooth permission was lost.");}
             }});

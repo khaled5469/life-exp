@@ -156,6 +156,9 @@ function loadEditor(){
   updateProfileAgePreview();
   document.getElementById("profileHeight").value=p.height||"";
   document.getElementById("profileWeight").value=p.weight||"";
+  const blood=document.getElementById("profileBloodType");
+  blood.value=profileBloodTypeValue(p.bloodType);
+  if(blood._lifeSelectButton)lifeSelectSync(blood);
   document.getElementById("profileInterests").value=p.interests||"";
   document.getElementById("profileGoals").value=p.goals||"";
   document.getElementById("profileAchievements").value=p.achievements||"";
@@ -203,6 +206,8 @@ function saveProfile(){
     showProfileSaveError("Could not read your existing profile. No changes were saved. Check device storage and try again; your edits are still here.");
     return false;
   }
+  const bloodType=document.getElementById("profileBloodType").value;
+  if(!PROFILE_BLOOD_TYPES.includes(bloodType)){showProfileSaveError("Choose a listed blood type or Unknown.");return false}
   const p={
     ...old,
     name:document.getElementById("profileName").value.trim()||"My Profile",
@@ -211,6 +216,7 @@ function saveProfile(){
     dateOfBirth:document.getElementById("profileDateOfBirth").value,
     height:document.getElementById("profileHeight").value,
     weight:document.getElementById("profileWeight").value,
+    bloodType,
     interests:document.getElementById("profileInterests").value.trim(),
     goals:document.getElementById("profileGoals").value.trim(),
     achievements:document.getElementById("profileAchievements").value.trim(),
@@ -241,7 +247,7 @@ function avatarEmoji(value){return value==="female"?"👩🏻":"👨🏻"}
 function renderProfile(){
   updateIdentityHeaders();
   const p=getProfile(),age=lifeValidDate(p.dateOfBirth)?calculateProfileAge(p.dateOfBirth):null;
-  const values={mcProfileAge:age??"—",mcProfileLocation:p.location||"—",mcProfileHeight:Number(p.height)>0?p.height:"—",mcProfileWeight:Number(p.weight)>0?p.weight:"—",mcProfileGoals:p.goals||"No goals recorded.",mcProfileAchievements:p.achievements||"No achievements recorded."};
+  const values={mcProfileAge:age??"—",mcProfileLocation:p.location||"—",mcProfileHeight:Number(p.height)>0?p.height:"—",mcProfileWeight:Number(p.weight)>0?p.weight:"—",mcProfileBloodType:profileBloodTypeValue(p.bloodType)||"Unknown",mcProfileGoals:p.goals||"No goals recorded.",mcProfileAchievements:p.achievements||"No achievements recorded."};
   for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.textContent=value}
   initializeProfileCards();
   renderCustomCards();

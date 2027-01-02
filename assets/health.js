@@ -409,7 +409,7 @@ const HEALTH_DRINK_MENU_ROWS=Object.freeze([
  ["drinks","menu-drink-kopi-ikhwan","Kopi IKHWAN","glass",220,"Milk coffee proxy; proprietary preparation not known.","both","normal"],
  ["drinks","menu-drink-kopi-ikhwan-durian","Kopi IKHWAN durian","glass",260,"Milk coffee plus illustrative durian flavour/mix allowance; recipe unknown.","iced","normal"],
  ["drinks","menu-drink-kopi-o","Kopi O","glass",100,"Sweet black coffee reference 60 kcal/200 ml scaled; O does not mean sugar-free.","both","normal"],
- ["drinks","menu-drink-lemon","Lemon","glass",30,"Lemon juice diluted reference 20 kcal/250 ml scaled; sugar extra.","both","unspecified"],
+ ["drinks","menu-drink-lemon","Lemon","glass",30,"Lemon juice diluted reference 20 kcal/250 ml scaled; added sugar excluded.","both","none"],
  ["drinks","menu-drink-lemon-halia","Lemon halia","glass",55,"Lemon/ginger infusion plus sugar estimate.","hot","normal"],
  ["drinks","menu-drink-lemon-madu","Lemon madu","glass",95,"Lemon drink plus illustrative honey portion.","both","normal"],
  ["drinks","menu-drink-lemon-madu-halia","Lemon madu halia","glass",100,"Lemon, honey and ginger infusion estimate.","both","normal"],
@@ -457,6 +457,14 @@ const HEALTH_QUICK_RESTAURANT_COUNT=27;
 const HEALTH_RESTAURANT_CATEGORIES=Object.freeze({
  mamak:"Mamak & meal sets","fried-rice":"Nasi goreng",maggi:"Maggi goreng",mee:"Mee goreng",bihun:"Bihun goreng",kuetiow:"Kuetiow goreng",tomyam:"Tomyam & seafood",soups:"Sup & noodle soup",chicken:"Chicken dishes",beef:"Beef dishes",seafood:"Sotong & seafood",mixed:"Mixed dishes",vegetables:"Vegetables",eggs:"Eggs",kandar:"Nasi kandar sides",briyani:"Briyani",extras:"Extras",drinks:"Drinks"
 });
+// Malaysia range: Active, Anggur, Mangga and Oren. 1 sachet is a fixed
+// powder dose; water dilution does not change its base energy.
+const HEALTH_JOSS_ROWS=Object.freeze([
+ ...[["active","Active (Original)",11],["anggur","Anggur (Grape)",11],["mangga","Mangga (Mango)",11],["oren","Oren (Orange)",12]].flatMap(([id,name,kcal])=>[
+ ["drinks","extra-joss-"+id,"Extra Joss "+name,"sachet",kcal,"Approximate 4 g sachet with water only; confirm local packet label. Caffeine: about 50 mg per sachet.","unspecified","none",kcal,0],
+ ["drinks","extra-joss-"+id+"-susu","Extra Joss "+name+" susu (mamak)","sachet",kcal+227.5,"One sachet plus estimated 3.5 tablespoons (70 g) sweetened condensed milk; editable. Caffeine: about 50 mg per sachet.","unspecified","none",kcal,3.5]
+ ])
+].map(row=>Object.freeze(row)));
 const HEALTH_RESTAURANT_FOODS=Object.freeze([
  ["mamak","roti-canai","Roti canai","piece (95 g)",301,"One plain roti; gravy separate."],
  ["mamak","roti-telur","Roti telur","piece (100 g)",320,"Egg roti; gravy separate."],
@@ -485,8 +493,8 @@ const HEALTH_RESTAURANT_FOODS=Object.freeze([
  ["drinks","kopi-ais","Kopi ais kurang manis","glass",120,"Illustrative milk-coffee estimate; amount of condensed milk varies."],
  ["drinks","teh-o-kosong","Teh O kosong","glass",0,"Unsweetened tea, no milk or sugar."],
  ["drinks","air-kosong","Air kosong","glass",0,"Plain water."],
- ...HEALTH_MENU_ROWS, ...HEALTH_DRINK_MENU_ROWS
-].map(([category,id,name,unit,perUnitKcal,note,tempAvailability,sugarDefault])=>Object.freeze({category,note,tempAvailability:tempAvailability||null,sugarDefault:sugarDefault||null,food:Object.freeze({id:"food-preset-"+id,name,unit,perUnitKcal})})));
+ ...HEALTH_MENU_ROWS, ...HEALTH_DRINK_MENU_ROWS, ...HEALTH_JOSS_ROWS
+].map(([category,id,name,unit,perUnitKcal,note,tempAvailability,sugarDefault,sachetBaseKcal,milkTbspDefault])=>Object.freeze({category,note,tempAvailability:tempAvailability||null,sugarDefault:sugarDefault||null,sachetBaseKcal:sachetBaseKcal??null,milkTbspDefault:milkTbspDefault??0,food:Object.freeze({id:"food-preset-"+id,name,unit,perUnitKcal})})));
 function healthRestaurantPreset(id){return HEALTH_RESTAURANT_FOODS.find(p=>p.food.id===id)||null}
 function healthRestaurantLabel(category){return HEALTH_RESTAURANT_CATEGORIES[category]||""}
 function healthDrinkAvailabilityLabel(preset){return ({both:"Menu: hot or iced",hot:"Menu: hot only",iced:"Menu: iced only",unspecified:"Menu: temperature not specified"})[preset?.tempAvailability]||""}
@@ -524,36 +532,98 @@ function healthDrinkScaledKcal(reference,ml){
  const rounded=(BigInt(cents)*BigInt(ml)+170n)/340n;
  return rounded<=10000000n?Number(rounded)/100:null;
 }
+// Illustrative added sugar per 340 ml, not a measured restaurant recipe.
+const HEALTH_DRINK_SUGAR_GRAMS=Object.freeze({none:0,less:4,normal:8,extra:12});
+const HEALTH_CONDENSED_MILK_KCAL_PER_TBSP=65;
+function healthDrinkSugarReference(base,referenceSugar,sugar,fixedVolume=null,milkTbsp=0){
+ const cents=healthFoodDecimal(base,2,100000);
+ if(cents===null||!Object.hasOwn(HEALTH_DRINK_SUGARS,referenceSugar)||!Object.hasOwn(HEALTH_DRINK_SUGARS,sugar))return null;
+ const modeled=Object.hasOwn(HEALTH_DRINK_SUGAR_GRAMS,referenceSugar)&&Object.hasOwn(HEALTH_DRINK_SUGAR_GRAMS,sugar);
+ const delta=modeled?4*(HEALTH_DRINK_SUGAR_GRAMS[sugar]-HEALTH_DRINK_SUGAR_GRAMS[referenceSugar]):0;
+ let sugarCents=delta*100,milkCents=0;
+ if(fixedVolume!==null){
+  const milk=healthFoodDecimal(milkTbsp,2,20);
+  if(!healthDrinkVolumeValid(fixedVolume)||milk===null)return null;
+  sugarCents=Math.sign(sugarCents)*Number((BigInt(Math.abs(sugarCents))*BigInt(fixedVolume)+170n)/340n);
+  milkCents=milk*HEALTH_CONDENSED_MILK_KCAL_PER_TBSP;
+ }
+ const adjusted=cents+sugarCents+milkCents;
+ if(cents+sugarCents<0||adjusted>10000000)return null;
+ return {baseReferenceKcal:cents/100,referenceKcal:adjusted/100,delta:sugarCents/100,milkKcal:milkCents/100,modeled};
+}
+function healthDrinkSugarDelta(d){
+ if(!healthDrinkDetailsValid(d)||d.baseReferenceKcal===undefined)return null;
+ if(d.basis==="sachet")return healthDrinkSugarReference(d.baseReferenceKcal,d.referenceSugar,d.sugar,d.volumeMl,d.milkTbsp)?.delta??null;
+ const base=healthDrinkScaledKcal(d.baseReferenceKcal,d.volumeMl),actual=healthDrinkScaledKcal(d.referenceKcal,d.volumeMl);
+ return base===null||actual===null?null:(Math.round(actual*100)-Math.round(base*100))/100;
+}
+function healthDrinkServingKcal(d){
+ return d?.basis==="sachet"?(healthFoodDecimal(d.referenceKcal,2,100000)===null?null:d.referenceKcal):healthDrinkScaledKcal(d?.referenceKcal,d?.volumeMl);
+}
 function healthDrinkDetailsValid(d){
- return !!d&&typeof d==="object"&&!Array.isArray(d)&&Object.keys(d).length===4&&healthDrinkVolumeValid(d.volumeMl)&&typeof d.temperature==="string"&&typeof d.sugar==="string"&&Object.hasOwn(HEALTH_DRINK_TEMPERATURES,d.temperature)&&Object.hasOwn(HEALTH_DRINK_SUGARS,d.sugar)&&(d.referenceKcal===null||typeof d.referenceKcal==="number"&&healthDrinkScaledKcal(d.referenceKcal,d.volumeMl)!==null);
+ if(!d||typeof d!=="object"||Array.isArray(d)||!healthDrinkVolumeValid(d.volumeMl)||typeof d.temperature!=="string"||typeof d.sugar!=="string"||!Object.hasOwn(HEALTH_DRINK_TEMPERATURES,d.temperature)||!Object.hasOwn(HEALTH_DRINK_SUGARS,d.sugar)||!(d.referenceKcal===null||typeof d.referenceKcal==="number"&&healthDrinkServingKcal(d)!==null))return false;
+ const keys=Object.keys(d);
+ if(keys.length===4&&["volumeMl","temperature","sugar","referenceKcal"].every(k=>Object.hasOwn(d,k)))return true;
+ if(d.basis==="sachet"){
+  if(keys.length!==8||!["volumeMl","temperature","sugar","referenceKcal","baseReferenceKcal","referenceSugar","basis","milkTbsp"].every(k=>Object.hasOwn(d,k))||typeof d.baseReferenceKcal!=="number"||typeof d.referenceSugar!=="string"||typeof d.milkTbsp!=="number"||d.referenceKcal===null)return false;
+  const fixed=healthDrinkSugarReference(d.baseReferenceKcal,d.referenceSugar,d.sugar,d.volumeMl,d.milkTbsp);
+  return !!fixed&&fixed.referenceKcal===d.referenceKcal;
+ }
+ if(keys.length!==6||!["volumeMl","temperature","sugar","referenceKcal","baseReferenceKcal","referenceSugar"].every(k=>Object.hasOwn(d,k))||typeof d.baseReferenceKcal!=="number"||typeof d.referenceSugar!=="string"||d.referenceKcal===null)return false;
+ const computed=healthDrinkSugarReference(d.baseReferenceKcal,d.referenceSugar,d.sugar);
+ return !!computed&&computed.referenceKcal===d.referenceKcal&&healthDrinkScaledKcal(d.baseReferenceKcal,d.volumeMl)!==null;
 }
 function healthDrinkDetailsMatch(record){
  const d=record.drinkDetails;
- return d===undefined||healthDrinkDetailsValid(d)&&(d.referenceKcal===null||healthFoodPortionValid(record.foodPortion)&&healthDrinkScaledKcal(d.referenceKcal,d.volumeMl)===record.foodPortion.perUnitKcal);
+ return d===undefined||healthDrinkDetailsValid(d)&&(d.referenceKcal===null||healthFoodPortionValid(record.foodPortion)&&(d.basis!=="sachet"||record.foodPortion.unit==="sachet")&&healthDrinkServingKcal(d)===record.foodPortion.perUnitKcal);
 }
-function healthDrinkLabel(d){return healthDrinkDetailsValid(d)?[d.volumeMl+" ml per serving",d.temperature==="unspecified"?"":HEALTH_DRINK_TEMPERATURES[d.temperature],d.sugar==="unspecified"?"":HEALTH_DRINK_SUGARS[d.sugar]].filter(Boolean).join(" · "):""}
+function healthDrinkLabel(d){
+ if(!healthDrinkDetailsValid(d))return "";
+ const delta=healthDrinkSugarDelta(d);
+ return [d.volumeMl+" ml per serving",d.temperature==="unspecified"?"":HEALTH_DRINK_TEMPERATURES[d.temperature],d.sugar==="unspecified"?"":HEALTH_DRINK_SUGARS[d.sugar],d.basis==="sachet"&&d.milkTbsp>0?d.milkTbsp+" tbsp condensed milk / sachet":"",delta!==null&&delta!==0?"Sugar estimate "+(delta>0?"+":"")+delta+" kcal / serving":""].filter(Boolean).join(" · ");
+}
 function healthDrinkOptions(values){return Object.entries(values).map(([v,label])=>'<option value="'+v+'">'+lifeEscape(label)+'</option>').join("")}
+function healthDrinkSugarOptions(){
+ return healthDrinkOptions(Object.fromEntries(Object.entries(HEALTH_DRINK_SUGARS).map(([value,label])=>[value,value==="unspecified"?label:label+" (~"+HEALTH_DRINK_SUGAR_GRAMS[value]+" g / 340 ml)"])));
+}
 function healthDrinkMarkup(prefix){
- return '<div class="field"><label class="health-drink-toggle"><input id="'+prefix+'IsDrink" type="checkbox"> Add drink details</label></div><div id="'+prefix+'DrinkFields" class="debt-form-grid hidden"><div class="field full-width"><label for="'+prefix+'DrinkVolume">Volume per serving (ml)</label><input id="'+prefix+'DrinkVolume" type="number" min="1" max="5000" step="1" value="340" disabled></div><div class="field"><label for="'+prefix+'DrinkTemp">Temperature</label><select id="'+prefix+'DrinkTemp">'+healthDrinkOptions(HEALTH_DRINK_TEMPERATURES)+'</select></div><div class="field"><label for="'+prefix+'DrinkSugar">Sugar level</label><select id="'+prefix+'DrinkSugar">'+healthDrinkOptions(HEALTH_DRINK_SUGARS)+'</select></div><p id="'+prefix+'DrinkNote" class="small full-width">Temperature and sweetness are recorded; adjust calories for the actual recipe. Drinks do not automatically add to the separate plain-water diary.</p></div>';
+ return '<div class="field"><label class="health-drink-toggle"><input id="'+prefix+'IsDrink" type="checkbox"> Add drink details</label></div><div id="'+prefix+'DrinkFields" class="debt-form-grid hidden"><div class="field full-width"><label for="'+prefix+'DrinkVolume">Volume per serving (ml)</label><input id="'+prefix+'DrinkVolume" type="number" min="1" max="5000" step="1" value="340" disabled></div><div class="field"><label for="'+prefix+'DrinkTemp">Temperature</label><select id="'+prefix+'DrinkTemp">'+healthDrinkOptions(HEALTH_DRINK_TEMPERATURES)+'</select></div><div class="field"><label for="'+prefix+'DrinkSugar">Sugar level</label><select id="'+prefix+'DrinkSugar">'+healthDrinkSugarOptions()+'</select></div><div class="field full-width hidden" id="'+prefix+'DrinkReferenceField"><label for="'+prefix+'DrinkReferenceSugar">Sweetness included in the reference calories</label><select id="'+prefix+'DrinkReferenceSugar">'+healthDrinkSugarOptions()+'</select><small class="small">Change only if you know the reference estimate used a different sweetness.</small></div><div class="field full-width hidden" id="'+prefix+'DrinkMilkField"><label for="'+prefix+'DrinkMilkTbsp">Sweetened condensed milk (tablespoons per sachet)</label><input id="'+prefix+'DrinkMilkTbsp" type="number" min="0" max="20" step="0.01" value="0" disabled><small class="small">1 estimated tablespoon = 20 g ≈ 65 kcal. Enter 0 for plain water preparation. Actual spoon size varies.</small></div><p id="'+prefix+'DrinkNote" class="small full-width">Temperature and sweetness are recorded; adjust calories for the actual recipe. Drinks do not automatically add to the separate plain-water diary.</p></div>';
 }
 function healthDrinkPresetDefaults(preset){
  const id=preset?.food.id;
  return {volumeMl:HEALTH_DRINK_DEFAULT_ML,temperature:preset?.tempAvailability==="hot"||preset?.tempAvailability==="iced"?preset.tempAvailability:id==="food-preset-kopi-ais"?"iced":"unspecified",sugar:preset?.sugarDefault|| (id==="food-preset-teh-tarik"?"normal":id==="food-preset-kopi-ais"?"less":id==="food-preset-teh-o-kosong"||id==="food-preset-air-kosong"?"none":"unspecified")};
 }
 function healthDrinkPresetActive(draft){return healthFoodSelectedPreset(draft)?.category==="drinks"}
+function healthDrinkFixedServing(draft){return healthFoodSelectedPreset(draft)?.sachetBaseKcal!=null}
 function healthDrinkReset(draft,initial=false){
  const p=draft.prefix,check=document.getElementById(p+"IsDrink"),volume=document.getElementById(p+"DrinkVolume"),temp=document.getElementById(p+"DrinkTemp"),sugar=document.getElementById(p+"DrinkSugar");
- const preset=healthFoodSelectedPreset(draft),saved=(initial||draft.choice==="snapshot")?draft.savedDrink:null,d=healthDrinkDetailsValid(saved)?saved:healthDrinkPresetDefaults(preset);
+ const preset=healthFoodSelectedPreset(draft),saved=(initial||draft.choice==="snapshot")?draft.savedDrink:null,d=healthDrinkDetailsValid(saved)?saved:healthDrinkPresetDefaults(preset),reference=document.getElementById(p+"DrinkReferenceSugar");
  check.checked=!!saved||preset?.category==="drinks";check.disabled=preset?.category==="drinks";
  volume.value=String(d.volumeMl);temp.value=d.temperature;sugar.value=d.sugar;
- temp.dispatchEvent(new Event("change",{bubbles:true}));sugar.dispatchEvent(new Event("change",{bubbles:true}));
+ reference.value=saved?(saved.referenceSugar??"unspecified"):d.sugar;
+ document.getElementById(p+"DrinkMilkTbsp").value=String(saved?.milkTbsp??preset?.milkTbspDefault??0);
+ reference.dispatchEvent(new Event("change",{bubbles:true}));temp.dispatchEvent(new Event("change",{bubbles:true}));sugar.dispatchEvent(new Event("change",{bubbles:true}));
 }
 function healthDrinkUpdate(draft){
  const p=draft.prefix,check=document.getElementById(p+"IsDrink"),fields=document.getElementById(p+"DrinkFields"),volume=document.getElementById(p+"DrinkVolume");
  if(!check||!fields||!volume)return;
  const active=check.checked;
  fields.classList.toggle("hidden",!active);volume.disabled=!active;volume.required=active;
- document.getElementById(p+"DrinkNote").textContent=(healthDrinkPresetActive(draft)?"Estimate scales from a 340 ml liquid reference; ice and dilution vary. Sweetness and temperature do not determine sugar grams; adjust the reference calories for your actual recipe.":"Drink details only; calories come from your manual or saved-food entry.")+" Drinks are not automatically counted in the plain-water diary.";
+ const preset=healthDrinkPresetActive(draft),referenceField=document.getElementById(p+"DrinkReferenceField"),reference=document.getElementById(p+"DrinkReferenceSugar");
+ referenceField.classList.toggle("hidden",!active||!preset);reference.disabled=!active||!preset;
+ const fixed=healthDrinkFixedServing(draft),milkField=document.getElementById(p+"DrinkMilkField"),milk=document.getElementById(p+"DrinkMilkTbsp");
+ milkField.classList.toggle("hidden",!active||!fixed);milk.disabled=!active||!fixed;milk.required=active&&fixed;
+ let note="Drink details only; your manual or saved-food calories stay unchanged.";
+ if(preset){
+  const ml=Number(volume.value),model=healthDrinkSugarReference(document.getElementById(p+"Estimate").value,reference.value,document.getElementById(p+"DrinkSugar").value,fixed?ml:null,fixed?milk.value:0);
+  const base=model&&(fixed?model.baseReferenceKcal:healthDrinkScaledKcal(model.baseReferenceKcal,ml)),adjusted=model&&(fixed?model.referenceKcal:healthDrinkScaledKcal(model.referenceKcal,ml));
+  if(!model||base===null||adjusted===null)note="Check the reference calories, sugar choices and volume. A reduction cannot exceed the reference calories.";
+  else if(fixed){note="Per sachet: "+base+" kcal powder + "+model.milkKcal+" kcal condensed milk"+(model.modeled?" + "+model.delta+" kcal sugar adjustment":"; sugar adjustment unspecified")+" = "+adjusted+" kcal. Water volume does not change the powder or milk calories.";}
+  else if(!model.modeled)note="Reference or selected sweetness is unspecified; no sugar adjustment. Choose both to estimate the difference.";
+  else{const delta=(Math.round(adjusted*100)-Math.round(base*100))/100;note="Sugar adjustment: "+(delta>0?"+":"")+delta+" kcal per serving ("+base+" → "+adjusted+" kcal).";}
+  note+=" Estimated added sugar per 340 ml: 0 / 4 / 8 / 12 g for none / less / regular / extra (4 kcal/g). Actual recipes vary; milk, syrup, powder and natural sugars may still contribute calories. Adjust the reference if needed.";
+ }
+ document.getElementById(p+"DrinkNote").textContent=note+" Drinks are not automatically counted in the plain-water diary.";
 }
 function healthDrinkRead(prefix,draft){
  const check=document.getElementById(prefix+"IsDrink");if(!check)return {details:null};
@@ -561,6 +631,19 @@ function healthDrinkRead(prefix,draft){
  const volumeMl=Number(document.getElementById(prefix+"DrinkVolume").value),temperature=document.getElementById(prefix+"DrinkTemp").value,sugar=document.getElementById(prefix+"DrinkSugar").value,scaled=healthDrinkPresetActive(draft),raw=scaled?healthFoodDecimal(document.getElementById(prefix+"Estimate").value,2,100000):null;
  if(scaled&&raw===null)return null;
  const details={volumeMl,temperature,sugar,referenceKcal:scaled?raw/100:null};
+ if(scaled){
+  const fixed=healthDrinkFixedServing(draft),milkRaw=fixed?healthFoodDecimal(document.getElementById(prefix+"DrinkMilkTbsp").value,2,20):0;
+  if(milkRaw===null)return null;
+  const milkTbsp=milkRaw/100,referenceSugar=document.getElementById(prefix+"DrinkReferenceSugar")?.value??"unspecified",model=healthDrinkSugarReference(raw/100,referenceSugar,sugar,fixed?volumeMl:null,milkTbsp);
+  if(!model)return null;
+  // Old records had no reference sweetness. Preserve their original total
+  // on edit unless a reference baseline is explicitly chosen.
+  details.referenceKcal=model.referenceKcal;
+  if(fixed||draft.choice!=="snapshot"||draft.savedDrink?.baseReferenceKcal!==undefined||referenceSugar!=="unspecified"){
+   details.baseReferenceKcal=model.baseReferenceKcal;details.referenceSugar=referenceSugar;
+  }
+  if(fixed){details.basis="sachet";details.milkTbsp=milkTbsp;}
+ }
  return healthDrinkDetailsValid(details)?{details}:null;
 }
 let healthFoodDraft=null;
@@ -579,12 +662,12 @@ function healthFoodPortionMarkup(prefix,diary,record,presetId=null){
 function healthFoodBindPortion(prefix){
  const draft=healthFoodDraft,form=document.getElementById(prefix+"Form"),select=document.getElementById(prefix+"SavedFood"),quantity=document.getElementById(prefix+"Quantity"),estimate=document.getElementById(prefix+"Estimate");
  if(!draft||draft.prefix!==prefix||!form||!select||!quantity||!estimate)return;
- const resetEstimate=()=>{estimate.value=String(healthDrinkPresetActive(draft)&&draft.choice==="snapshot"&&draft.savedDrink?.referenceKcal!=null?draft.savedDrink.referenceKcal:healthFoodSelected(draft)?.perUnitKcal??"")};
+ const resetEstimate=()=>{estimate.value=String(healthDrinkPresetActive(draft)&&draft.choice==="snapshot"&&draft.savedDrink?.referenceKcal!=null?(draft.savedDrink.baseReferenceKcal??draft.savedDrink.referenceKcal):(healthFoodSelectedPreset(draft)?.sachetBaseKcal??healthFoodSelected(draft)?.perUnitKcal??""))};
  draft.form=form;select.addEventListener("change",()=>{draft.choice=select.value;quantity.value=draft.choice==="snapshot"?String(draft.saved.quantity):"1";resetEstimate();healthDrinkReset(draft);healthFoodUpdatePortion(draft)});
  const search=document.getElementById(prefix+"PresetSearch"),result=document.getElementById(prefix+"PresetSearchCount");
  search.addEventListener("input",()=>{const query=search.value.trim(),matches=query?healthRestaurantSearch(query):null;select.innerHTML=healthFoodSelectOptions(draft,query);select.value=draft.choice;if(typeof lifeSelectSync==="function")lifeSelectSync(select);result.textContent=matches?matches.length+" matches"+(matches.length>40?" · refine search to see more":""):"Search all restaurant presets; common choices shown first."});
  quantity.addEventListener("input",()=>healthFoodUpdatePortion(draft));estimate.addEventListener("input",()=>healthFoodUpdatePortion(draft));
- for(const id of ["IsDrink","DrinkVolume","DrinkTemp","DrinkSugar"]){const el=document.getElementById(prefix+id);el.addEventListener(id==="DrinkVolume"?"input":"change",()=>healthFoodUpdatePortion(draft))}
+ for(const id of ["IsDrink","DrinkVolume","DrinkTemp","DrinkSugar","DrinkReferenceSugar","DrinkMilkTbsp"]){const el=document.getElementById(prefix+id);el.addEventListener(["DrinkVolume","DrinkMilkTbsp"].includes(id)?"input":"change",()=>healthFoodUpdatePortion(draft))}
  resetEstimate();healthDrinkReset(draft,true);healthFoodUpdatePortion(draft);
 }
 function healthFoodSelected(draft){
@@ -603,10 +686,11 @@ function healthFoodUpdatePortion(draft){
  healthDrinkUpdate(draft);fields.classList.toggle("hidden",!food);qty.disabled=!food;name.readOnly=!!food;kcal.readOnly=!!food;
  document.getElementById(prefix+"PresetFields").classList.toggle("hidden",!preset);estimate.disabled=!preset;estimate.required=!!preset;
  if(!food)return;
- const drink=healthDrinkPresetActive(draft);document.querySelector('label[for="'+prefix+'Estimate"]').textContent=drink?"Estimated calories per 340 ml (kcal)":"Estimated calories per unit (kcal)";
- const perUnit=drink?healthDrinkScaledKcal(estimate.value,Number(document.getElementById(prefix+"DrinkVolume").value)):preset?estimate.value:food.perUnitKcal,total=perUnit===null?null:healthFoodCalories(perUnit,qty.value);
+ const drink=healthDrinkPresetActive(draft);document.querySelector('label[for="'+prefix+'Estimate"]').textContent=drink?(healthDrinkFixedServing(draft)?"Reference powder calories per sachet (kcal)":"Reference calories per 340 ml (kcal)"):"Estimated calories per unit (kcal)";
+ const drinkDetails=drink?healthDrinkRead(prefix,draft):null;
+ const perUnit=drink?drinkDetails?healthDrinkServingKcal(drinkDetails.details):null:preset?estimate.value:food.perUnitKcal,total=perUnit===null?null:healthFoodCalories(perUnit,qty.value);
  name.value=food.name;kcal.value=total===null?"":String(total);
- document.getElementById(prefix+"Unit").textContent=drink?"(servings)":"("+food.unit+")";
+ document.getElementById(prefix+"Unit").textContent=drink?(healthDrinkFixedServing(draft)?"(sachets)":"(servings)"):"("+food.unit+")";
  document.getElementById(prefix+"PresetNote").textContent=preset?"Estimate only. "+preset.note+(healthDrinkAvailabilityLabel(preset)?" "+healthDrinkAvailabilityLabel(preset)+".":""):"";
  document.getElementById(prefix+"PortionResult").textContent=total===null?"Enter valid calories and a positive quantity (up to 1000 units).":perUnit+" kcal × "+qty.value+" = "+total+" kcal (nearest whole kcal).";
 }
@@ -618,7 +702,7 @@ function healthFoodReadPortion(prefix){
  if(!select.value)return {portion:null,source:null,drink:drink.details};
  const food=healthFoodSelected(draft),preset=healthFoodSelectedPreset(draft),qty=document.getElementById(prefix+"Quantity")?.value;
  const raw=preset?healthFoodDecimal(document.getElementById(prefix+"Estimate")?.value,2,100000):food?healthFoodDecimal(food.perUnitKcal,2,100000):null;
- const perUnit=healthDrinkPresetActive(draft)?drink.details&&healthDrinkScaledKcal(drink.details.referenceKcal,drink.details.volumeMl):raw===null?null:raw/100;
+ const perUnit=healthDrinkPresetActive(draft)?drink.details&&healthDrinkServingKcal(drink.details):raw===null?null:raw/100;
  if(!food||perUnit===null||healthFoodCalories(perUnit,qty)===null)return null;
  const portion={foodId:food.id,name:food.name,unit:food.unit,perUnitKcal:perUnit,quantity:Number(qty)};
  return {portion,source:draft.choice==="snapshot"||draft.choice.startsWith("preset:")?null:food,drink:drink.details};
@@ -683,6 +767,38 @@ function healthManualFieldValid(field,value){
  const valid=validators[field];
  return !!valid&&Array.isArray(value)&&value.every(valid)&&new Set(value.map(r=>r.id)).size===value.length&&(field!=="weights"||new Set(value.map(r=>r.date)).size===value.length);
 }
+/* Synchronize two local records only for a changed weight log. Validate and
+ * compare both before committing; restore only our own values on failure.
+ * Web Storage is not a cross-document transaction, so never overwrite a
+ * divergent value in recovery or claim success without exact readback. */
+function healthLatestWeight(weights,today=lifeDateToday()){
+ return weights.filter(w=>healthWeightValid(w)&&w.date<=today).reduce((latest,w)=>!latest||w.date>latest.date?w:latest,null);
+}
+function healthWriteWeightProfile(raw,diary){
+ const latest=healthLatestWeight(diary.weights);
+ if(!latest){watchWriteVerified(raw,diary,true);return}
+ const ls=window.localStorage,profileRaw=ls.getItem(KEY_PROFILE),profile=profileRaw===null?{}:JSON.parse(profileRaw);
+ if(!profile||typeof profile!=="object"||Array.isArray(profile))throw Error("profile needs review");
+ const nextProfile=JSON.stringify({...profile,weight:String(latest.kg)}),nextDiary=JSON.stringify(diary),pairs=[[KEY_PROFILE,profileRaw,nextProfile],[HEALTH_DIARY_KEY,raw,nextDiary]],attempted=[];
+ const matches=(key,value)=>ls.getItem(key)===value;
+ try{
+  if(storageGet(KEY_LOGIN)!=="true"||pairs.some(([key,previous])=>!matches(key,previous)))throw Error("weight records changed");
+  for(const [key,previous,next] of pairs){
+   if(previous===next)continue;
+   if(storageGet(KEY_LOGIN)!=="true"||!matches(key,previous))throw Error("weight records changed");
+   attempted.push([key,previous,next]);
+   ls.setItem(key,next);
+   if(!matches(key,next))throw Error("weight write unconfirmed");
+  }
+  if(pairs.some(([key,,next])=>!matches(key,next)))throw Error("weight write unconfirmed");
+ }catch(error){
+  // Undo only our exact bytes; leave concurrently changed records untouched.
+  for(const [key,previous,next] of attempted.reverse())try{
+   if(matches(key,next)){if(previous===null)ls.removeItem(key);else ls.setItem(key,previous)}
+  }catch(rollbackError){}
+  throw error;
+ }
+}
 function healthManualMutation(fields,mutate){
  if(storageGet(KEY_LOGIN)!=="true")return false;
  if(lifeSaveBusy){lifeToast("Finish the current save or backup first.");return false}
@@ -701,7 +817,8 @@ function healthManualMutation(fields,mutate){
    if(!healthManualFieldValid(field,draft[field])){lifeToast("The edited "+field+" records could not be validated. No records changed.");return false}
    if(JSON.stringify(draft[field])!==prior[field]){data[field]=draft[field];changed=true}
   }
-  watchWriteVerified(raw,data,changed);
+  if(changed&&Object.hasOwn(prior,"weights")&&JSON.stringify(draft.weights)!==prior.weights)healthWriteWeightProfile(raw,data);
+  else watchWriteVerified(raw,data,changed);
   return true;
  }catch(e){lifeToast("Could not confirm this diary save. Refresh and check your records.");return false}
  finally{lifeSaveBusy=false}
@@ -1078,8 +1195,8 @@ function healthProgressEditDialog(kind,item){
  const isWater=kind==="water",field=isWater?"ml":"kg";
  lifeOpenDialog(isWater?"Edit water log":"Edit weight log",'<form id="healthProgressEdit"><div class="field"><label>Amount ('+field+')</label><input id="healthProgressValue" type="number" required min="1" max="'+(isWater?5000:500)+'" step="'+(isWater?1:.1)+'" value="'+item[field]+'"></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(null)">Cancel</button><button type="submit" class="save-button">Save</button><button type="button" class="danger" id="healthProgressDelete">Delete</button></div></form>');
  const key=isWater?"water":"weights",valid=isWater?healthWaterValid:healthWeightValid;
- document.getElementById("healthProgressEdit").addEventListener("submit",event=>{event.preventDefault();const amount=Number(document.getElementById("healthProgressValue").value);if(healthManualMutation([key],a=>{const i=a[key].findIndex(x=>x.id===item.id);if(i<0||JSON.stringify(a[key][i])!==JSON.stringify(item)){lifeToast("The reading changed. Open it again.");return false}const changed={...a[key][i],[field]:amount};if(!valid(changed)){lifeToast("Enter a valid measurement.");return false}a[key][i]=changed})){lifeCloseDialog(null);renderHealthDiary();lifeToast("Log updated.")}});
- document.getElementById("healthProgressDelete").addEventListener("click",async()=>{if(!await lifeConfirm("Delete this measurement?","Delete log?"))return;if(healthManualMutation([key],a=>{const current=a[key].find(x=>x.id===item.id);if(!current||JSON.stringify(current)!==JSON.stringify(item)){lifeToast("The reading changed. Open it again.");return false}a[key]=a[key].filter(x=>x.id!==item.id)})){lifeCloseDialog(null);renderHealthDiary();lifeToast("Log deleted.")}});
+ document.getElementById("healthProgressEdit").addEventListener("submit",event=>{event.preventDefault();const amount=Number(document.getElementById("healthProgressValue").value);if(healthManualMutation([key],a=>{const i=a[key].findIndex(x=>x.id===item.id);if(i<0||JSON.stringify(a[key][i])!==JSON.stringify(item)){lifeToast("The reading changed. Open it again.");return false}const changed={...a[key][i],[field]:amount};if(!valid(changed)){lifeToast("Enter a valid measurement.");return false}a[key][i]=changed})){lifeCloseDialog(null);renderHealthDiary();if(!isWater)loadHealthMeasurements();lifeToast("Log updated.")}});
+ document.getElementById("healthProgressDelete").addEventListener("click",async()=>{if(!await lifeConfirm("Delete this measurement?","Delete log?"))return;if(healthManualMutation([key],a=>{const current=a[key].find(x=>x.id===item.id);if(!current||JSON.stringify(current)!==JSON.stringify(item)){lifeToast("The reading changed. Open it again.");return false}a[key]=a[key].filter(x=>x.id!==item.id)})){lifeCloseDialog(null);renderHealthDiary();if(!isWater)loadHealthMeasurements();lifeToast("Log deleted.")}});
 }
 async function openHealthWaterForm(id=null){
  if(id){const found=healthDiaryLoad().water.find(e=>e.id===id);if(found)healthProgressEditDialog("water",found);return}
@@ -1091,7 +1208,7 @@ async function openHealthWeightForm(id=null){
  if(healthDiaryDay>lifeDateToday())return lifeToast("Choose today or a past day to log a measurement.");
  const date=healthDiaryDay,values=await lifeAskForm("Log actual weight",[{label:"Weight (kg)",type:"number",min:"1",step:"0.1",required:true}],"Save");if(!values)return;
  const item={id:"weight-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),date,kg:Number(values[0])};if(!healthWeightValid(item))return lifeToast("Enter a valid weight in kg, to one decimal place.");
- if(healthManualMutation(["weights"],latest=>{if(latest.weights.some(w=>w.date===date)){lifeToast("A weight was already logged on this date. Edit that measurement instead.");return false}latest.weights.push(item)})){renderHealthDiary();lifeToast("Weight logged. Profile unchanged.")}
+ if(healthManualMutation(["weights"],latest=>{if(latest.weights.some(w=>w.date===date)){lifeToast("A weight was already logged on this date. Edit that measurement instead.");return false}latest.weights.push(item)})){renderHealthDiary();loadHealthMeasurements();lifeToast("Weight logged. Profile uses the latest dated measurement.")}
 }
 function healthDateInputValue(id){const el=document.getElementById(id);return el.dataset.lifeDateValue??el.value}
 function healthOptions(options,selected){return options.map(v=>'<option '+(v===selected?"selected":"")+'>'+lifeEscape(v)+'</option>').join("")}

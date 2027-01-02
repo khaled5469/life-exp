@@ -52,3 +52,15 @@ test("core only refreshes health measurements after exact durable profile readba
  for(const mode of ["quota","noop","readbackBlocked"]){f.state.mode=mode;assert.equal(f.run('saveProfileData({name:"Synthetic",weight:"76"})'),false);assert.equal(f.state.recalcs,0)}
  f.state.mode="ok";assert.equal(f.run('saveProfileData({name:"Synthetic",weight:"76"})'),true);assert.equal(f.state.recalcs,1);
 });
+
+test("optional blood type starts unknown, persists only on explicit profile save, validates choices and preserves other fields",()=>{
+ const f=fixture();f.load();assert.equal(f.el("profileBloodType").value,"");assert.equal(f.state.raw,JSON.stringify(initial));
+ f.el("profileBloodType").value="AB-";assert.equal(f.save(),true);assert.equal(JSON.parse(f.state.raw).bloodType,"AB-");assert.equal(JSON.parse(f.state.raw).privateField,initial.privateField);
+ f.load();assert.equal(f.el("profileBloodType").value,"AB-");const before=f.state.raw;
+ f.el("profileBloodType").value="not a blood type";assert.equal(f.save(),false);assert.equal(f.state.raw,before);
+ f.el("profileBloodType").value="";assert.equal(f.save(),true);assert.equal(JSON.parse(f.state.raw).bloodType,"");
+ const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+ assert.match(html,/<strong id="mcProfileBloodType">Unknown<\/strong>/);
+ assert.match(html,/<select id="profileBloodType">/);
+ assert.match(profile,/mcProfileBloodType:profileBloodTypeValue\(p.bloodType\)\|\|"Unknown"/);
+});

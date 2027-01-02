@@ -28,9 +28,12 @@ let editorReturn="dashboard";
 
 const defaultProfile={
   name:"My Profile",headline:"",bio:"",location:"Malaysia",
-  height:"",weight:"",dateOfBirth:"",interests:"",goals:"",achievements:"",
+  height:"",weight:"",bloodType:"",dateOfBirth:"",interests:"",goals:"",achievements:"",
   avatar:"male"
 };
+
+const PROFILE_BLOOD_TYPES=["","A+","A-","B+","B-","AB+","AB-","O+","O-"];
+function profileBloodTypeValue(value){return PROFILE_BLOOD_TYPES.includes(value)?value:""}
 
 /* STORAGE */
 function getProfile(){

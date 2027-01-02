@@ -20,6 +20,10 @@ public final class WatchRadioHarness{
   pending.put("2027-01-01T07",new JSONObject().put("source","ute-watch").put("date","2027-01-01").put("hour",7).put("steps",123).put("observedAt",1000));
   check(WatchAutoInbox.offer("steps",pending,2400),"pending persisted");
   String saved=WatchAutoInbox.get("steps");
+  Intent selected=Context.started;
+  BluetoothDevice unsupported=new BluetoothDevice("Other smart watch","AA:BB:CC:DD:EE:02");
+  try{WatchLinkService.connect(c,unsupported,unsupported.getName());throw new AssertionError("unknown driver was accepted");}catch(IllegalArgumentException expected){}
+  check(Context.started==selected&&saved.equals(WatchAutoInbox.get("steps")),"unknown selection preserves current watch and pending history");
   h.advance(180000);check(d.attempts==0&&!service.stopped,"off no retry budget");
   Context.signalRadio();Context.signalRadio();check(d.attempts==0,"repeated signals");
   Context.manager.adapter.enabled=true;Context.signalRadio();check(d.attempts==1&&state().equals("connecting"),"immediate recovery");

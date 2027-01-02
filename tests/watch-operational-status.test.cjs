@@ -75,3 +75,20 @@ test("unknown queue is never zero; an actual empty queue is zero; diagnostic rep
  assert.doesNotMatch(report,/PRIVATE|999%|9999999999999/);
  assert.match(f.run('autoWatchActivityModel({}, {readable:true,metrics:{}},{}).recovery'),/queue status is unavailable/);
 });
+
+test("universal discovery is explicit, Android-only and independent of saved watch connection",()=>{
+ const f=fixture();f.render();assert.equal(f.elements.watchDiscoverDevices.disabled,true);
+ f.run("openWatchDeviceDiscovery()");assert.equal(f.calls,0);
+ let launches=0;f.bridge.openWatchDeviceDiscovery=()=>launches++;f.native(f.bridge);f.render();
+ assert.equal(f.elements.watchDiscoverDevices.disabled,false);assert.equal(launches,0);
+ f.run("openWatchDeviceDiscovery()");assert.equal(launches,1);assert.equal(f.calls,0);assert.equal(f.writes,0);
+ f.ctx.storageGet=()=>null;f.run("openWatchDeviceDiscovery()");assert.equal(launches,1);
+ const java=fs.readFileSync(path.join(__dirname,"../android/src/com/aesterisk/lifeexp/WatchDiscoveryActivity.java"),"utf8");
+ assert.match(java,/startScan\(/);assert.match(java,/getConnectedDevices\(BluetoothProfile.GATT\)/);assert.match(java,/getBondedDevices\(/);
+ assert.match(java,/SCAN_MS=12000/);assert.match(java,/callback!=owner/);
+ assert.doesNotMatch(java,/connectGatt\(|createBond\(|readCharacteristic\(|writeCharacteristic\(|WatchLinkService\.|getSharedPreferences\(|ClipboardManager/);
+ const main=fs.readFileSync(path.join(__dirname,"../android/src/com/aesterisk/lifeexp/MainActivity.java"),"utf8");
+ assert.match(main,/openWatchDeviceDiscovery\(\)/);assert.match(main,/WatchDiscoveryActivity.class/);
+ const link=fs.readFileSync(path.join(__dirname,"../android/src/com/aesterisk/lifeexp/WatchLinkService.java"),"utf8");
+ assert.match(link,/if\(device==null\|\|!WatchAutoDetect.matches\(name\)\)throw new IllegalArgumentException/);
+});

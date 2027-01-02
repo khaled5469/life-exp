@@ -296,3 +296,12 @@ test("malformed current sections are unknown, not fabricated zero; legacy missin
  const r=vm.runInContext("lifeSaveReviewMetrics(current)",context);
  assert.equal(r.name,"Profile unavailable");assert.equal(r.rows.accounts,null);assert.equal(r.rows.events,null);assert.equal(r.rows.meals,null);assert.equal(r.rows.water,null);assert.equal(r.rows.workouts,0);assert.equal(r.rows.plans,0);assert.equal(r.rows.tasks,0);
 });
+
+test("optional blood type survives full save without assuming a value for older backups",()=>{
+ for(const type of ["","A+","A-","B+","B-","AB+","AB-","O+","O-"]){
+  context.payload=sample();context.payload.data.profile.bloodType=type;
+  assert.equal(JSON.parse(vm.runInContext("lifeValidateSaveData(payload).local.profile",context)).bloodType,type);
+ }
+ context.payload=sample();assert.equal(JSON.parse(vm.runInContext("lifeValidateSaveData(payload).local.profile",context)).bloodType,undefined);
+ for(const bad of ["ABO",12,{}]){context.payload=sample();context.payload.data.profile.bloodType=bad;assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context))}
+});

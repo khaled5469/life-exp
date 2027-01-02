@@ -4,12 +4,12 @@ const step={source:"ute-watch",date,hour:7,steps:100,observedAt:1000,extension:{
 const plan={id:"plan-1",date,food:"Sample planned meal",meal:"Lunch",kcal:123,loggedEntryId:null,extra:"keep"};
 const workout={id:"w1",date,title:"Sample walk",category:"Cardio",difficulty:"Any level",equipment:"None",minutes:10,done:false,notes:"",extension:"keep"};
 function fixture(){
- let raw=JSON.stringify({steps:[step],vitals:[{bad:true}],sleep:"damaged",watchSports:null,unknown:{keep:true},plans:[plan],workouts:[workout]}),logged=true,failRead=false,failWrite=false,unconfirmed=false,writes=0,refreshes=0,confirm=true,change=null,formValues=null,readCount=0;
+ let raw=JSON.stringify({steps:[step],vitals:[{bad:true}],sleep:"damaged",watchSports:null,unknown:{keep:true},plans:[plan],workouts:[workout]}),logged=true,failRead=false,failWrite=false,unconfirmed=false,writes=0,refreshes=0,confirm=true,change=null,formValues=null,readCount=0,profileRaw=JSON.stringify({name:"Synthetic",height:"170",weight:"85",extra:{keep:true}}),profileFail=false;
  const notices=[],els={healthMealFood:{value:"Sample meal"},healthMealKcal:{value:"123"},healthMealDate:{value:date,dataset:{}},healthMealType:{value:"Lunch"}};
- const storage={getItem:()=>{readCount++;if(failRead)throw Error("read failed");return raw}};
- const ctx=vm.createContext({window:{localStorage:storage},KEY_LOGIN:"login",lifeDateToday:()=>date,storageGet:k=>k==="login"?(logged?"true":null):raw,storageSet:(k,v)=>{writes++;if(failWrite)return false;if(!unconfirmed)raw=v;return true},lifeSaveBusy:false,lifeToast:s=>notices.push(s),document:{getElementById:id=>els[id]},lifeAskForm:async()=>{if(change)change();return formValues},lifeConfirm:async()=>{if(change)change();return confirm},cfShowModal(){},lifeEscape:String,cfCloseModal(){},exerciseSelectedValid:()=>true});
+ const storage={getItem:k=>{readCount++;if(failRead)throw Error("read failed");return k==="profile"?profileRaw:raw},setItem:(k,v)=>{if(k==="profile"){if(profileFail)throw Error("profile quota");profileRaw=v;return}writes++;if(failWrite)throw Error("diary quota");if(!unconfirmed)raw=v},removeItem:k=>{if(k==="profile")profileRaw=null;else raw=null}};
+ const ctx=vm.createContext({window:{localStorage:storage},KEY_LOGIN:"login",KEY_PROFILE:"profile",loadHealthMeasurements:()=>{},lifeDateToday:()=>date,storageGet:k=>k==="login"?(logged?"true":null):raw,storageSet:(k,v)=>{writes++;if(failWrite)return false;if(!unconfirmed)raw=v;return true},lifeSaveBusy:false,lifeToast:s=>notices.push(s),document:{getElementById:id=>els[id]},lifeAskForm:async()=>{if(change)change();return formValues},lifeConfirm:async()=>{if(change)change();return confirm},cfShowModal(){},lifeEscape:String,cfCloseModal(){},exerciseSelectedValid:()=>true});
  vm.runInContext(src,ctx);ctx.renderHealthDiary=()=>refreshes++;ctx.evt={preventDefault(){},currentTarget:{reportValidity:()=>true}};
- return {ctx,notices,els,run:code=>vm.runInContext(code,ctx),get data(){return JSON.parse(raw)},get raw(){return raw},get writes(){return writes},get refreshes(){return refreshes},get readCount(){return readCount},seed:v=>raw=JSON.stringify(v),seedRaw:v=>raw=v,failRead:v=>failRead=v,failWrite:v=>failWrite=v,unconfirmed:v=>unconfirmed=v,confirm:v=>confirm=v,change:v=>change=v,formValues:v=>formValues=v,logout:()=>logged=false};
+ return {ctx,notices,els,run:code=>vm.runInContext(code,ctx),get profile(){return JSON.parse(profileRaw)},get profileRaw(){return profileRaw},setProfile:v=>profileRaw=v,failProfile:v=>profileFail=v,get data(){return JSON.parse(raw)},get raw(){return raw},get writes(){return writes},get refreshes(){return refreshes},get readCount(){return readCount},seed:v=>raw=JSON.stringify(v),seedRaw:v=>raw=v,failRead:v=>failRead=v,failWrite:v=>failWrite=v,unconfirmed:v=>unconfirmed=v,confirm:v=>confirm=v,change:v=>change=v,formValues:v=>formValues=v,logout:()=>logged=false};
 }
 function preserved(actual,original,except=[]){
  for(const k of Object.keys(original))if(!except.includes(k))assert.deepEqual(actual[k],original[k],k);
@@ -49,7 +49,7 @@ test("target dialog retains contemporaneous watch updates; same-target concurren
  f.formValues(["1800"]);f.change(null);await f.run("editHealthWaterTarget()");assert.equal(f.data.waterTarget,1800);assert.equal(f.data.steps[0].extension.keep,true);
 });
 test("manual weight form enforces unique daily records and helper does not create absent empty fields",async()=>{
- const f=fixture();f.formValues(["80.5"]);await f.run("openHealthWeightForm()");assert.equal(f.data.weights[0].kg,80.5);assert.equal(f.data.sleep,"damaged");
+ const f=fixture();f.formValues(["80.5"]);await f.run("openHealthWeightForm()");assert.equal(f.data.weights[0].kg,80.5);assert.equal(f.profile.weight,"80.5");assert.deepEqual(f.profile.extra,{keep:true});assert.equal(f.data.sleep,"damaged");
  f.run('healthManualMutation(["weights"],x=>x.weights.push({...x.weights[0],id:"duplicate-day"}))');assert.equal(f.writes,1);
  const before=f.raw;f.run('healthManualMutation(["entries"],()=>{})');assert.equal(f.raw,before);assert.equal(f.writes,1);
 });
@@ -83,4 +83,31 @@ test("quota failure on an existing meal leaves revision and draft available for 
  const f=fixture();f.seed({...f.data,entries:[meal]});f.run('openHealthMealForm("meal-a")');f.els.healthMealFood.value="Changed name";const prior=f.raw;
  f.failWrite(true);f.run("saveHealthMeal(evt)");assert.equal(f.raw,prior);assert.equal(f.writes,1);assert.ok(!f.notices.includes("Meal saved."));assert.equal(f.els.healthMealFood.value,"Changed name");
  f.failWrite(false);f.run("saveHealthMeal(evt)");assert.equal(f.data.entries[0].food,"Changed name");assert.equal(f.writes,2);assert.equal(f.data.entries.length,1);
+});
+
+test("weight mutations update profile using latest dated record, not insertion order, and leave last known weight after deleting all logs",()=>{
+ const f=fixture();
+ f.run('healthManualMutation(["weights"],d=>d.weights.push({id:"today",date:"2027-01-02",kg:80.5}))');
+ assert.equal(f.profile.weight,"80.5");
+ f.run('healthManualMutation(["weights"],d=>d.weights.push({id:"old",date:"2026-12-30",kg:99}))');
+ assert.equal(f.profile.weight,"80.5");
+ f.run('healthManualMutation(["weights"],d=>d.weights[0].kg=79.3)');
+ assert.equal(f.profile.weight,"79.3");
+ f.run('healthManualMutation(["weights"],d=>d.weights=d.weights.filter(w=>w.id!=="today"))');
+ assert.equal(f.profile.weight,"99");
+ f.run('healthManualMutation(["weights"],d=>d.weights=[])');
+ assert.equal(f.profile.weight,"99");
+ assert.deepEqual(f.profile.extra,{keep:true});
+});
+test("weight and profile pair rejects damaged profile and rolls back exact profile bytes when diary write fails",()=>{
+ for(const mode of ["damaged","profile-quota","diary-quota","unconfirmed"]){
+  const f=fixture(),before=f.raw;
+  if(mode==="damaged")f.setProfile("not JSON");
+  if(mode==="profile-quota")f.failProfile(true);
+  if(mode==="diary-quota")f.failWrite(true);
+  if(mode==="unconfirmed")f.unconfirmed(true);
+  const old=f.profileRaw;
+  assert.equal(f.run('healthManualMutation(["weights"],d=>d.weights.push({id:"today",date:"2027-01-02",kg:80.5}))'),false,mode);
+  assert.equal(f.raw,before,mode);assert.equal(f.profileRaw,old,mode);
+ }
 });

@@ -20,6 +20,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".WatchDiscoveryActivity" android:exported="false" android:label="Bluetooth device discovery"/>
         <activity android:name=".WearableDiagnosticsActivity" android:exported="false" android:label="Wearable lab"/>
         <service android:name=".WatchLinkService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
         <provider android:name=".CaptureProvider" android:authorities="com.aesterisk.lifeexp.camera"
