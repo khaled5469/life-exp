@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK 237
+on:
+  push:
+    branches: [apk-release-build237]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '197accdfd7a9de1d4d56b90746da888491a58d3beef94c2e34ea21b2384266c0  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '68d5e82f5686d5a49e06ca9ce4a836b41ad0ef83eab4cdce0e0760bc638fd9f5  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-237 LIFE-EXP.apk -R "$GH_REPO" --target 35a193f5ae4743c8326d80cd2486cdc69f0a9101 --title 'LIFE EXP Alpha 1 · Build 237' --notes 'Five updates: Malaysian restaurant starter presets; adjustable drink portions, temperature and sweetness; expanded photographed food menu; expanded photographed drinks menu (409 total estimates); interactive plain-water diary with explicit logging and safe undo. 320 JS and 16 native host/harness checks passed; synthetic 320/390 px browser tests passed. Restaurant calories are estimates, not measured nutrition; no physical Android installation verified. Export a private backup before updating.' --latest
