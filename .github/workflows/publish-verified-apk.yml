@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK 238
+on:
+  push:
+    branches: [apk-release-build238]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '3b5a41e9cc2152f5bcf9c0bb133e0015fef397a2d587ab0ea62b3acf982c5b1e  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '20e64ee141415036b3ab39b6570f0d53cc32e7caa7a908b815a559da6b1d1fa3  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-238 LIFE-EXP.apk -R "$GH_REPO" --target b1d8e61c3258b3f1592a5591193dfc902c4563d6 --title 'LIFE EXP Alpha 1 · Build 238' --notes 'Five improvements: complete-save restore review; calorie diary first and logged plans separated; five read-only recent meals plus full editable history; water and weight moved to Nutrition; optional categories in statement import review. 327 JavaScript tests twice, 16 native host/harness checks, mobile-width synthetic browser tests passed. No physical Android installation verified. Export a private backup before updating.' --latest
