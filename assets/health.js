@@ -108,10 +108,13 @@ function renderHealthDiary(){
 }
 function openHealthMealForm(id=null,planId=null){
  const diary=healthDiaryLoad(),old=id?diary.entries.find(e=>e.id===id):null,plan=planId?diary.plans.find(e=>e.id===String(planId)):null;
+ if((id&&!old)||(planId&&!plan)){lifeToast("This meal or plan is no longer available. Refresh and try again.");return}
+ if(plan&&healthPlanIsLogged(plan,diary)){lifeToast("This planned meal is already logged. Open its existing log.");return}
  healthEditingId=old?.id||null;healthPlanSourceId=plan?.id||null;
- const draft=old||plan;
+ const draft=old||plan,linkedPlan=plan||(old&&diary.plans.find(p=>p.loggedEntryId===old.id));
+ const dateNote=linkedPlan?"Calories count on the actual diary date. The planned meal remains on "+healthPlanLoggedDate(linkedPlan.date)+".":"";
  const meals=["Breakfast","Lunch","Dinner","Snack","Other"];
- const body='<form id="healthMealForm" onsubmit="saveHealthMeal(event)"><div class="field"><label for="healthMealFood">Food / drink</label><input id="healthMealFood" required maxlength="120" placeholder="e.g. Lunch" value="'+lifeEscape(draft?.food||"")+'"></div><div class="debt-form-grid"><div class="field"><label for="healthMealType">Meal</label><select id="healthMealType">'+meals.map(m=>'<option '+(m===(draft?.meal||"Other")?"selected":"")+'>'+m+'</option>').join("")+'</select></div><div class="field"><label for="healthMealKcal">Calories (kcal)</label><input id="healthMealKcal" type="number" min="0" max="100000" step="1" required placeholder="0" value="'+lifeEscape(draft?.kcal??"")+'"></div><div class="field full-width"><label for="healthMealDate">Date</label><input id="healthMealDate" type="date" value="'+lifeEscape(draft?.date||healthDiaryDay)+'"></div></div><div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthMeal()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ const body='<form id="healthMealForm" onsubmit="saveHealthMeal(event)"><div class="field"><label for="healthMealFood">Food / drink</label><input id="healthMealFood" required maxlength="120" placeholder="e.g. Lunch" value="'+lifeEscape(draft?.food||"")+'"></div><div class="debt-form-grid"><div class="field"><label for="healthMealType">Meal</label><select id="healthMealType">'+meals.map(m=>'<option '+(m===(draft?.meal||"Other")?"selected":"")+'>'+m+'</option>').join("")+'</select></div><div class="field"><label for="healthMealKcal">Calories (kcal)</label><input id="healthMealKcal" type="number" min="0" max="100000" step="1" required placeholder="0" value="'+lifeEscape(draft?.kcal??"")+'"></div><div class="field full-width"><label for="healthMealDate">Date</label><input id="healthMealDate" type="date" value="'+lifeEscape(draft?.date||healthDiaryDay)+'"></div></div>'+(dateNote?'<p class="small">'+lifeEscape(dateNote)+'</p>':'')+'<div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthMeal()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
  cfShowModal(old?"Edit meal":"Log meal",body);
 }
 function saveHealthMeal(event){
@@ -170,10 +173,22 @@ function healthWeekDays(date){
  return Array.from({length:7},(_,i)=>plannerPlusDays(monday,i));
 }
 function healthSelectDay(value){if(healthSetDiaryDay(value))renderHealthDiary()}
-function healthPlanIsLogged(plan,diary){return !!plan.loggedEntryId&&diary.entries.some(e=>e.id===plan.loggedEntryId)}
+// The link prevents duplicate diary entries regardless of the actual date.
+// Planning completion, however, belongs only to the plan's own date.
+function healthPlanLinkedEntry(plan,diary){return plan.loggedEntryId?diary.entries.find(e=>e.id===plan.loggedEntryId)||null:null}
+function healthPlanIsLogged(plan,diary){return !!healthPlanLinkedEntry(plan,diary)}
+function healthPlanLogState(plan,diary){
+ const entry=healthPlanLinkedEntry(plan,diary);
+ return {entry,sameDay:!!entry&&entry.date===plan.date,otherDay:!!entry&&entry.date!==plan.date};
+}
+function healthPlanLoggedDate(date){return new Date(date+"T12:00:00Z").toLocaleDateString("en-MY",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}
+function healthPlanLogNote(plan,diary){
+ const state=healthPlanLogState(plan,diary);
+ return state.otherDay?"Logged on "+healthPlanLoggedDate(state.entry.date)+" · not counted for this date.":state.sameDay?"Logged on planned date.":"";
+}
 function healthDailySummary(diary,date){
- const entries=diary.entries.filter(e=>e.date===date),plans=diary.plans.filter(e=>e.date===date),workouts=diary.workouts.filter(e=>e.date===date);
- return {calories:entries.reduce((n,e)=>n+e.kcal,0),loggedMeals:entries.length,plans,plannedDone:plans.filter(p=>healthPlanIsLogged(p,diary)).length,workouts,workoutDone:workouts.filter(w=>w.done).length,minutes:workouts.filter(w=>w.done).reduce((n,w)=>n+(w.minutes||0),0),burnedKcal:workouts.filter(w=>w.done&&w.burnedKcal!=null).reduce((n,w)=>n+w.burnedKcal,0),burnedCount:workouts.filter(w=>w.done&&w.burnedKcal!=null).length};
+ const entries=diary.entries.filter(e=>e.date===date),plans=diary.plans.filter(e=>e.date===date),workouts=diary.workouts.filter(e=>e.date===date),planStates=plans.map(p=>healthPlanLogState(p,diary));
+ return {calories:entries.reduce((n,e)=>n+e.kcal,0),loggedMeals:entries.length,plans,plannedDone:planStates.filter(p=>p.sameDay).length,plannedOtherDay:planStates.filter(p=>p.otherDay).length,workouts,workoutDone:workouts.filter(w=>w.done).length,minutes:workouts.filter(w=>w.done).reduce((n,w)=>n+(w.minutes||0),0),burnedKcal:workouts.filter(w=>w.done&&w.burnedKcal!=null).reduce((n,w)=>n+w.burnedKcal,0),burnedCount:workouts.filter(w=>w.done&&w.burnedKcal!=null).length};
 }
 /* Saved watch sessions complement the manually logged planner, never add
  * to it. Distinguish reported zero from missing energy or duration. */
@@ -230,13 +245,16 @@ function renderHealthPlanning(diary=healthDiaryLoad(),watchView=watchDisplaySnap
  document.getElementById("healthDateCaption").textContent=healthDiaryDay===lifeDateToday()?"Today":plannerDateText(healthDiaryDay);
  document.getElementById("healthTodayKcal").textContent=fmt(summary.calories)+" kcal";
  document.getElementById("healthTodayKcalNote").textContent=diary.target?"of "+fmt(diary.target)+" kcal chosen target":"No target set";
- document.getElementById("healthTodayPlans").textContent=summary.plannedDone+" / "+summary.plans.length;
+ const planCount=document.getElementById("healthTodayPlans");
+ planCount.textContent=summary.plannedDone+" / "+summary.plans.length;
+ if(planCount.previousElementSibling)planCount.previousElementSibling.textContent="Planned meals logged that day";
+ if(planCount.nextElementSibling)planCount.nextElementSibling.textContent=summary.plannedOtherDay?summary.plannedOtherDay+" logged on another date · Meal planner ›":"Meal planner ›";
  document.getElementById("healthTodayWorkouts").textContent=summary.workoutDone+" / "+summary.workouts.length;
  document.getElementById("healthTodayEnergy").textContent=summary.burnedCount?fmt(summary.burnedKcal)+" kcal planner-reported":"Workout planner ›";
  const plans=summary.plans.slice().sort((a,b)=>HEALTH_MEALS.indexOf(a.meal)-HEALTH_MEALS.indexOf(b.meal));
  document.getElementById("healthPlanList").innerHTML=plans.length?plans.map(plan=>{
-  const logged=healthPlanIsLogged(plan,diary);
-  return '<div class="health-plan-item"><div class="health-plan-copy"><span class="health-plan-label">'+lifeEscape(plan.meal)+'</span><strong>'+lifeEscape(plan.food)+'</strong><small>'+(plan.kcal===null?"Calories not estimated":fmt(plan.kcal)+" kcal planned")+'</small></div><div class="health-plan-actions"><button type="button" class="'+(logged?"secondary":"primary")+'" data-plan-id="'+lifeEscape(plan.id)+'" onclick="logHealthPlan(this.dataset.planId)">'+(logged?"✓ Logged":"Log meal")+'</button><button type="button" class="secondary" data-plan-id="'+lifeEscape(plan.id)+'" onclick="openHealthPlanForm(this.dataset.planId)">Edit</button></div></div>';
+  const state=healthPlanLogState(plan,diary),note=healthPlanLogNote(plan,diary);
+  return '<div class="health-plan-item"><div class="health-plan-copy"><span class="health-plan-label">'+lifeEscape(plan.meal)+'</span><strong>'+lifeEscape(plan.food)+'</strong><small>'+(plan.kcal===null?"Calories not estimated":fmt(plan.kcal)+" kcal planned")+'</small>'+(note?'<small>'+lifeEscape(note)+'</small>':'')+'</div><div class="health-plan-actions"><button type="button" class="'+(state.entry?"secondary":"primary")+'" data-plan-id="'+lifeEscape(plan.id)+'" onclick="logHealthPlan(this.dataset.planId)">'+(state.otherDay?"Edit log":state.sameDay?"✓ Logged":"Log meal")+'</button><button type="button" class="secondary" data-plan-id="'+lifeEscape(plan.id)+'" onclick="openHealthPlanForm(this.dataset.planId)">Edit</button></div></div>';
  }).join(""):'<div class="calendar-empty">No meals planned. Add your own breakfast, lunch, dinner or snacks.</div>';
  document.getElementById("healthWorkoutSummary").textContent=summary.workoutDone+" of "+summary.workouts.length+" planner workouts completed"+(summary.minutes?" · "+summary.minutes+" min logged":"")+(summary.burnedCount?" · "+fmt(summary.burnedKcal)+" kcal planner-reported":"");
  renderHealthProgress(diary);
@@ -300,8 +318,11 @@ async function openHealthWeightForm(id=null){
 function healthDateInputValue(id){const el=document.getElementById(id);return el.dataset.lifeDateValue??el.value}
 function healthOptions(options,selected){return options.map(v=>'<option '+(v===selected?"selected":"")+'>'+lifeEscape(v)+'</option>').join("")}
 function openHealthPlanForm(id=null){
- const old=id?healthDiaryLoad().plans.find(e=>e.id===String(id)):null;healthPlanEditingId=old?.id||null;
- const body='<form id="healthPlanForm" onsubmit="saveHealthPlan(event)"><div class="field"><label for="healthPlanFood">Planned meal / drink</label><input id="healthPlanFood" required maxlength="120" value="'+lifeEscape(old?.food||"")+'" placeholder="e.g. Breakfast"></div><div class="debt-form-grid"><div class="field"><label for="healthPlanType">Meal</label><select id="healthPlanType">'+healthOptions(HEALTH_MEALS,old?.meal||"Breakfast")+'</select></div><div class="field"><label for="healthPlanKcal">Estimated calories (optional)</label><input id="healthPlanKcal" type="number" min="0" max="100000" step="1" value="'+lifeEscape(old?.kcal??"")+'" placeholder="Unknown"></div><div class="field full-width"><label for="healthPlanDate">Planned date</label><input id="healthPlanDate" type="date" value="'+lifeEscape(old?.date||healthDiaryDay)+'"></div></div><p class="small">A planned meal is not counted in your calorie diary until you log it.</p><div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthPlan()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ const diary=healthDiaryLoad(),old=id?diary.plans.find(e=>e.id===String(id)):null;
+ if(id&&!old){lifeToast("This planned meal is no longer available.");return}
+ healthPlanEditingId=old?.id||null;
+ const linked=old?healthPlanLinkedEntry(old,diary):null;
+ const body='<form id="healthPlanForm" onsubmit="saveHealthPlan(event)"><div class="field"><label for="healthPlanFood">Planned meal / drink</label><input id="healthPlanFood" required maxlength="120" value="'+lifeEscape(old?.food||"")+'" placeholder="e.g. Breakfast"></div><div class="debt-form-grid"><div class="field"><label for="healthPlanType">Meal</label><select id="healthPlanType">'+healthOptions(HEALTH_MEALS,old?.meal||"Breakfast")+'</select></div><div class="field"><label for="healthPlanKcal">Estimated calories (optional)</label><input id="healthPlanKcal" type="number" min="0" max="100000" step="1" value="'+lifeEscape(old?.kcal??"")+'" placeholder="Unknown"></div><div class="field full-width"><label for="healthPlanDate">Planned date</label><input id="healthPlanDate" type="date" value="'+lifeEscape(old?.date||healthDiaryDay)+'"></div></div><p class="small">A planned meal is not counted in your calorie diary until you log it.</p>'+(linked?'<p class="small">'+lifeEscape("The linked diary entry is logged on "+healthPlanLoggedDate(linked.date)+". Changing the plan date does not move that entry.")+'</p>':'')+'<div class="cashflow-form-actions">'+(old?'<button type="button" class="danger" onclick="deleteHealthPlan()">Delete</button>':'')+'<button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
  cfShowModal(old?"Edit planned meal":"Plan a meal",body);
 }
 function saveHealthPlan(event){

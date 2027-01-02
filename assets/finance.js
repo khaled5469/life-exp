@@ -5,7 +5,27 @@ let plannerContext=null;
 function plannerValidDate(v){return lifeValidDate(v)&&v>="1900-01-01"&&v<="2199-12-31"}
 function plannerAmount(v,allowNegative=false){return typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=PLANNER_LIMIT&&(allowNegative||v>0)}
 function plannerValid(p){
- return p&&typeof p==="object"&&!Array.isArray(p)&&plannerValidDate(p.startDate)&&PLANNER_HORIZONS.includes(p.days)&&plannerAmount(p.opening,true)&&typeof p.includeDebt==="boolean"&&Array.isArray(p.items)&&p.items.length<=1000&&new Set(p.items.map(e=>String(e?.id))).size===p.items.length&&p.items.every(e=>e&&typeof e.id==="string"&&typeof e.name==="string"&&e.name.trim()&&e.name.length<=120&&["income","expense"].includes(e.type)&&plannerAmount(e.amount)&&plannerValidDate(e.date)&&["once","weekly","monthly"].includes(e.repeat)&&(e.endDate===""||(plannerValidDate(e.endDate)&&e.endDate>=e.date)));
+ return p&&typeof p==="object"&&!Array.isArray(p)&&plannerValidDate(p.startDate)&&PLANNER_HORIZONS.includes(p.days)&&plannerAmount(p.opening,true)&&plannerSnapshotValid(p)&&typeof p.includeDebt==="boolean"&&Array.isArray(p.items)&&p.items.length<=1000&&new Set(p.items.map(e=>String(e?.id))).size===p.items.length&&p.items.every(e=>e&&typeof e.id==="string"&&typeof e.name==="string"&&e.name.trim()&&e.name.length<=120&&["income","expense"].includes(e.type)&&plannerAmount(e.amount)&&plannerValidDate(e.date)&&["once","weekly","monthly"].includes(e.repeat)&&(e.endDate===""||(plannerValidDate(e.endDate)&&e.endDate>=e.date)));
+}
+// Optional source metadata is backward-compatible with manually entered or old plans.
+function plannerSnapshotValid(p){
+ const source=p.openingSnapshot;
+ return source===undefined||!!source&&typeof source==="object"&&!Array.isArray(source)&&Object.keys(source).length===2&&plannerValidDate(source.date)&&Number.isSafeInteger(source.sen)&&Math.abs(source.sen)<=PLANNER_LIMIT*100&&p.opening===source.sen/100;
+}
+function plannerLedgerOpening(space,date=cfToday()){
+ if(!plannerValidDate(date))return {ok:false,reason:"The local date is unavailable."};
+ const ledger=cfLedgerSnapshot(space,date),limit=BigInt(PLANNER_LIMIT)*100n;
+ if(!ledger.active.length)return {ok:false,reason:"No active accounts in this financial space."};
+ if(ledger.invalidCount)return {ok:false,reason:"Some recorded entries could not be read. Review Cash Flow before using its balance."};
+ if(ledger.netSen>limit||ledger.netSen< -limit)return {ok:false,reason:"The active balance exceeds the planner's RM 10,000,000 limit."};
+ return {ok:true,date,sen:Number(ledger.netSen)};
+}
+function plannerSnapshotText(source,start){
+ if(!source)return "Opening cash: manually entered or default (not a saved ledger snapshot).";
+ return "Saved ledger snapshot · "+plannerDateText(source.date)+". Fixed amount, not updated automatically."+ (start!==source.date?" Forecast starts on "+plannerDateText(start)+", a different date; review items and cash between those dates.":"");
+}
+function plannerLedgerText(source){
+ return source.ok?"Current recorded active balance · "+plannerDateText(source.date)+": "+cfSenMoney(BigInt(source.sen))+". Manual ledger, not a bank balance. Archived, unassigned and future entries excluded.": "Active balance unavailable for copying. "+source.reason;
 }
 function plannerRead(space){return plannerValid(space.planner)?structuredClone(space.planner):{startDate:cfToday(),days:30,opening:0,includeDebt:true,items:[]}}
 function plannerPlusDays(date,days){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
@@ -69,6 +89,9 @@ function renderPlanner(){
  const space=cfSpace(),plan=plannerRead(space),forecast=plannerForecast(space,plan),money=c=>cfMoney(c/100);
  document.getElementById("plannerRange").textContent=plannerDateText(forecast.start)+" – "+plannerDateText(forecast.end);
  document.getElementById("plannerOpening").textContent=money(forecast.opening);
+ let source=document.getElementById("plannerOpeningSource");
+ if(!source){source=document.createElement("p");source.id="plannerOpeningSource";source.className="small";source.style.margin="0";document.getElementById("plannerStatus").before(source)}
+ source.textContent=plannerSnapshotText(plan.openingSnapshot,plan.startDate)+" "+plannerLedgerText(plannerLedgerOpening(space))+(plan.openingSnapshot?" The forecast includes planned and known due items in the chosen date range, not recorded transactions. Review any already recorded planned payments or income to avoid counting them twice.":"");
  document.getElementById("plannerIncome").textContent=money(forecast.income);
  document.getElementById("plannerExpense").textContent=money(forecast.expense);
  const closing=document.getElementById("plannerClosing");closing.textContent=money(forecast.closing);closing.classList.toggle("planner-negative",forecast.closing<0);
@@ -83,14 +106,30 @@ function renderPlanner(){
 function plannerFormDate(id){const el=document.getElementById(id);return el.dataset.lifeDateValue??el.value}
 function plannerClearDate(id){const el=document.getElementById(id);el.value="";if(el.dataset.lifeDateValue!==undefined)el.dataset.lifeDateValue=""}
 function openPlannerSettings(){
- const p=plannerRead(cfSpace());plannerContext={scope:cfScope};
- const body='<form id="plannerSettingsForm" onsubmit="savePlannerSettings(event)"><div class="field"><label for="plannerStartDate">Forecast starts</label><input id="plannerStartDate" type="date" value="'+cfEscape(p.startDate)+'"></div><div class="field"><label for="plannerOpeningInput">Available cash at start (RM)</label><input id="plannerOpeningInput" required type="number" step="0.01" min="-10000000" max="10000000" value="'+cfEscape(p.opening)+'"><small class="small">Enter the amount you expect to have at the start. Existing transactions are not counted again.</small></div><div class="field"><label for="plannerHorizon">Forecast period</label><select id="plannerHorizon">'+PLANNER_HORIZONS.map(days=>'<option value="'+days+'" '+(days===p.days?"selected":"")+'>'+days+' days</option>').join("")+'</select></div><div class="field"><label for="plannerIncludeDebt">Include known debt due dates</label><select id="plannerIncludeDebt"><option value="yes" '+(p.includeDebt?"selected":"")+'>Include</option><option value="no" '+(!p.includeDebt?"selected":"")+'>Exclude</option></select><small class="small">Do not add the same debt payment again as a planned expense. Only recorded next due dates are used.</small></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
+ const space=cfSpace(),p=plannerRead(space),live=plannerLedgerOpening(space);plannerContext={scope:cfScope,snapshot:p.openingSnapshot||null};
+ const body='<form id="plannerSettingsForm" onsubmit="savePlannerSettings(event)"><div class="field"><label for="plannerStartDate">Forecast starts</label><input id="plannerStartDate" type="date" value="'+cfEscape(p.startDate)+'"></div><div class="field"><label for="plannerOpeningInput">Available cash at start (RM)</label><input id="plannerOpeningInput" required type="number" step="0.01" min="-10000000" max="10000000" value="'+cfEscape(p.opening)+'"><small id="plannerSnapshotStatus" class="small" role="status" style="display:block;margin:4px 0">'+cfEscape(plannerSnapshotText(p.openingSnapshot,p.startDate))+'</small><small id="plannerLiveOpening" class="small" style="display:block;margin:4px 0">'+cfEscape(plannerLedgerText(live))+'</small><button type="button" id="plannerUseLedgerOpening" class="secondary full" onclick="plannerCopyLedgerOpening()" '+(live.ok?"":"disabled")+'>Use today’s active recorded balance</button><small class="small">Copies the amount only. Forecast start date stays unchanged. Review planned income and payments, including today’s due items, against recorded transactions to avoid double counting. Save to keep the amount fixed.</small></div><div class="field"><label for="plannerHorizon">Forecast period</label><select id="plannerHorizon">'+PLANNER_HORIZONS.map(days=>'<option value="'+days+'" '+(days===p.days?"selected":"")+'>'+days+' days</option>').join("")+'</select></div><div class="field"><label for="plannerIncludeDebt">Include known debt due dates</label><select id="plannerIncludeDebt"><option value="yes" '+(p.includeDebt?"selected":"")+'>Include</option><option value="no" '+(!p.includeDebt?"selected":"")+'>Exclude</option></select><small class="small">Do not add the same debt payment again as a planned expense. Only recorded next due dates are used.</small></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
  cfShowModal("Forecast settings",body);
+ document.getElementById("plannerOpeningInput").addEventListener("input",()=>{plannerContext.snapshot=null;plannerRefreshOpeningStatus()});
+ document.getElementById("plannerStartDate").addEventListener("change",plannerRefreshOpeningStatus);
+}
+function plannerRefreshOpeningStatus(){
+ const status=document.getElementById("plannerSnapshotStatus");
+ if(status&&plannerContext)status.textContent=plannerSnapshotText(plannerContext.snapshot,plannerFormDate("plannerStartDate"));
+}
+function plannerCopyLedgerOpening(){
+ if(!plannerContext||!document.getElementById("plannerSettingsForm"))return;
+ const fresh=plannerLedgerOpening(cfLoad()[plannerContext.scope]);
+ document.getElementById("plannerLiveOpening").textContent=plannerLedgerText(fresh);
+ if(!fresh.ok){lifeToast(fresh.reason);return}
+ document.getElementById("plannerOpeningInput").value=(fresh.sen/100).toFixed(2);
+ plannerContext.snapshot={date:fresh.date,sen:fresh.sen};plannerRefreshOpeningStatus();
 }
 function savePlannerSettings(event){
  event.preventDefault();if(!event.currentTarget.reportValidity()||!plannerContext)return;
  const data=cfLoad(),scope=plannerContext.scope,p=plannerRead(data[scope]),startDate=plannerFormDate("plannerStartDate"),opening=Number(document.getElementById("plannerOpeningInput").value),days=Number(document.getElementById("plannerHorizon").value);
  Object.assign(p,{startDate,opening,days,includeDebt:document.getElementById("plannerIncludeDebt").value==="yes"});
+ const snapshot=plannerContext.snapshot;
+ if(snapshot&&opening===snapshot.sen/100)p.openingSnapshot={...snapshot};else delete p.openingSnapshot;
  if(!plannerValid(p)){lifeToast("Please check the date, cash amount and forecast period.");return}
  data[scope].planner=p;if(cfSave(data)){cfCloseModal();renderPlanner();lifeToast("Forecast updated")}
 }
@@ -920,13 +959,77 @@ function cfDuplicateBackupFeedback(error,action){
   ?scope+" finance has duplicate account names. A normal backup cannot be safely restored. Use Raw recovery export; keep your current records."
   :scope+" finance in this file has duplicate account names. Transactions use account names, so restore cannot safely identify each account. No data changed. Keep the original file.";
 }
+function cfRecoverFinanceRestore(previous,intended,written){
+ // Web Storage has no atomic compare-and-set between documents. Compare
+ // exact bytes immediately before each recovery write; never overwrite a
+ // divergent later edit or write back a key this restore did not change.
+ try{
+  const current=localStorage.getItem(CF_STORAGE_KEY);
+  if(current===previous)return "recovered";
+  if(!written||current!==intended)return "conflict";
+  lifeWriteSaveKey(CF_STORAGE_KEY,previous);
+  const actual=localStorage.getItem(CF_STORAGE_KEY);
+  return actual===previous?"recovered":actual===intended?"partial":"conflict";
+ }catch(error){return "partial"}
+}
+async function cfRestoreFinanceBackup(data,receipts,expected){
+ // Freeze the exact intended bytes for both Personal and Business before
+ // doing any asynchronous work. A failed read means no restore may start.
+ const intended=JSON.stringify(data),previous=expected;
+ let current;
+ try{current=localStorage.getItem(CF_STORAGE_KEY)}catch(error){
+  throw lifeRestoreIssue("Current finance records could not be checked","review-unconfirmed");
+ }
+ if(current!==previous)throw lifeRestoreIssue("Finance records changed during review","review-changed");
+ let written=false;
+ try{
+  if(previous!==intended){
+   lifeWriteSaveKey(CF_STORAGE_KEY,intended);written=true;
+  }
+  if(localStorage.getItem(CF_STORAGE_KEY)!==intended)throw Error("Finance restore write could not be confirmed");
+  await receiptReplaceSet(receipts);
+ }catch(error){
+  const result=cfRecoverFinanceRestore(previous,intended,written);
+  if(result==="partial"||error?.restoreOutcome==="media-uncertain")throw lifeRestoreIssue("Finance restore recovery could not be fully verified","partial");
+  if(result==="conflict")throw lifeRestoreIssue("Finance restore interrupted; newer records preserved","conflict");
+  throw lifeRestoreIssue("Finance restore failed; previous records recovered","recovered");
+ }
+ // Receipts have committed. Do not undo them over another document's work
+ // or claim an atomic transaction across IndexedDB and Web Storage.
+ let verified=false;
+ try{verified=localStorage.getItem(CF_STORAGE_KEY)===intended}catch(error){}
+ if(!verified)throw lifeRestoreIssue("Finance records changed or could not be checked after receipt restore","media-committed");
+}
+function cfFinanceRestoreFeedback(outcome){
+ switch(outcome){
+  case "review-changed":return "Your finance records changed during review. No backup restored. Review the file again.";
+  case "review-unconfirmed":return "Current finance records could not be checked. No restore attempted.";
+  case "recovered":return "Finance restore failed. Previous finance records were recovered; receipt updates were not committed.";
+  case "conflict":return "Finance restore interrupted. Newer finance changes were preserved. Refresh and check records and receipts before retrying.";
+  case "partial":return "Finance restore failed. Recovery could not be fully verified. Keep your backup and check records and receipts.";
+  case "media-committed":return "Finance records changed or could not be checked after receipt restore. Some images may have been replaced. Refresh and check receipt links before retrying.";
+  default:return "Finance restore could not be confirmed. Keep your backup, refresh and check records and receipts.";
+ }
+}
 async function readFinanceBackup(event){
- const file=event.target.files?.[0];event.target.value="";if(!file)return;
- if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("This backup is too large.");return}
- let data,receipts;
- try{const payload=JSON.parse(await file.text());data=cfValidateBackup(payload);receipts=receiptUnpackSet(payload.receipts,data)}catch(e){lifeToast(cfDuplicateBackupFeedback(e,"import")||"Could not read this LIFE EXP finance backup. No data changed.");return}
- const info=["personal","business"].map(scope=>scope[0].toUpperCase()+scope.slice(1)+": "+data[scope].transactions.length+" transactions, "+data[scope].accounts.length+" accounts, "+data[scope].debts.length+" debts.").join(" ");
- if(!await lifeConfirm(info+" Restore will replace both existing finance spaces. Export your current backup first if you have not saved it.","Restore finance backup?"))return;
- const previous=localStorage.getItem(CF_STORAGE_KEY);if(cfSave(data)){try{await receiptReplaceSet(receipts);lifeToast("Finance backup restored.");showScreen("settingsScreen")}catch(error){if(previous===null)localStorage.removeItem(CF_STORAGE_KEY);else localStorage.setItem(CF_STORAGE_KEY,previous);lifeToast("Restore failed. Previous finance records kept.")}}
+ const file=event.target.files?.[0];event.target.value="";
+ if(!file||storageGet(KEY_LOGIN)!=="true"||lifeSaveBusy)return;
+ lifeSaveBusy=true;
+ try{
+  if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("This backup is too large.");return}
+  let data,receipts;
+  try{const payload=JSON.parse(await file.text());data=cfValidateBackup(payload);receipts=receiptUnpackSet(payload.receipts,data)}catch(e){lifeToast(cfDuplicateBackupFeedback(e,"import")||"Could not read this LIFE EXP finance backup. No data changed.");return}
+  let expected;
+  try{expected=localStorage.getItem(CF_STORAGE_KEY)}catch(error){lifeToast(cfFinanceRestoreFeedback("review-unconfirmed"));return}
+  const info=["personal","business"].map(scope=>scope[0].toUpperCase()+scope.slice(1)+": "+data[scope].transactions.length+" transactions, "+data[scope].accounts.length+" accounts, "+data[scope].debts.length+" debts.").join(" ");
+  if(!await lifeConfirm(info+" Restore will replace both existing finance spaces and receipt images. Export your current backup first and close other LIFE EXP tabs before restoring.","Restore finance backup?"))return;
+  if(storageGet(KEY_LOGIN)!=="true")return;
+  try{await cfRestoreFinanceBackup(data,receipts,expected)}catch(error){
+   const status=["review-changed","review-unconfirmed","recovered","conflict","partial","media-committed"].includes(error?.restoreOutcome)?error.restoreOutcome:"unconfirmed";
+   console.warn("LIFE EXP finance restore failed:",status);lifeToast(cfFinanceRestoreFeedback(status));return;
+  }
+  lifeToast("Finance backup restored.");showScreen("settingsScreen");
+ }catch(error){lifeToast(cfFinanceRestoreFeedback("unconfirmed"))}
+ finally{lifeSaveBusy=false}
 }
 

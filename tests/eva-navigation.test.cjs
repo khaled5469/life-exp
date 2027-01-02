@@ -1,11 +1,13 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
 const core=fs.readFileSync(path.join(__dirname,"../assets/core.js"),"utf8"),page=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
-test("E.V.A. is a distinct decorative teaser destination, not the existing local briefing",()=>{
+test("E.V.A is a distinct decorative teaser destination, not the existing local briefing",()=>{
  const nav=page.slice(page.indexOf('<nav id="bottomNav"'),page.indexOf('</nav>',page.indexOf('<nav id="bottomNav"')));
  assert.deepEqual([...nav.matchAll(/id="(nav\w+)"/g)].map(m=>m[1]),["navDashboard","navFinance","navHealth","navEva","navProfile","navSettings"]);
- assert.match(nav,/id="navEva" onclick="openEvaTab\(\)" aria-label="E\.V\.A\."/);
+ assert.match(nav,/id="navEva" onclick="openEvaTab\(\)" aria-label="E\.V\.A"/);
  const blank=page.slice(page.indexOf('<section id="evaHomeScreen"'),page.indexOf('</section>',page.indexOf('<section id="evaHomeScreen"')));
- assert.match(blank,/<h1 id="evaHomeTitle"[^>]*>E\.V\.A\.<\/h1>/);
+ assert.match(blank,/<h1 id="evaHomeTitle"><span aria-hidden="true">&gt;&gt; <\/span>E\.V\.A<\/h1>/);
+ assert.match(nav,/<span>E\.V\.A<\/span>/);
+ assert.doesNotMatch(nav,/<span>&gt;|<span>E\.V\.A\.<\/span>/);
  assert.match(blank,/Your personal intelligence\./);assert.match(blank,/Coming after ALPHA 1\./);
  assert.match(blank,/class="eva-teaser-head"[^>]*aria-hidden="true" focusable="false"/);
  assert.match(blank,/id="evaDotMatrix"/);
@@ -15,7 +17,7 @@ test("E.V.A. is a distinct decorative teaser destination, not the existing local
  assert.match(page,/<section id="evaScreen" class="screen">/);
  assert.match(page,/id="evaTaskList"/);
 });
-test("navigation has exactly one active aria-current, teaser E.V.A. is auth-protected; briefing remains Dashboard",()=>{
+test("navigation has exactly one active aria-current, teaser E.V.A is auth-protected; briefing remains Dashboard",()=>{
  const elements={},route=[],keys=["navDashboard","navFinance","navHealth","navEva","navProfile","navSettings"];
  for(const id of ["bottomNav",...keys]){
   const attributes={},classes=new Set();

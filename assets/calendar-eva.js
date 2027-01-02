@@ -29,7 +29,7 @@ function renderMainCalendar(){
  grid.innerHTML=heads+cells;
  const dt=new Date(mainCalendarSelected+"T12:00:00");document.getElementById("calendarSelectedLabel").textContent=dt.toLocaleDateString("en-MY",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const list=document.getElementById("calendarEventList"),items=events.filter(e=>e.date===mainCalendarSelected).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
- list.innerHTML=items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions">'+(e.task?'<button type="button" class="secondary" onclick="openEvaBriefing()">View task</button>':e.generated?'<button type="button" class="secondary" data-scope="'+lifeEscape(e.scope)+'" onclick="openCalendarDebt(this.dataset.scope)">View debt</button>':'<button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Edit event" onclick="openCalendarEventForm(this.dataset.eventId)">✎</button><button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Delete event" onclick="deleteCalendarEvent(this.dataset.eventId)">×</button>')+'</div></article>').join(""):'<div class="calendar-empty">Nothing planned for this day yet.</div>';
+ list.innerHTML=items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions">'+(e.task?'<button type="button" class="secondary" data-task-id="'+lifeEscape(e.taskId)+'" onclick="openEvaOpenTask(this.dataset.taskId)">View task</button>':e.generated?'<button type="button" class="secondary" data-scope="'+lifeEscape(e.scope)+'" onclick="openCalendarDebt(this.dataset.scope)">View debt</button>':'<button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Edit event" onclick="openCalendarEventForm(this.dataset.eventId)">✎</button><button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Delete event" onclick="deleteCalendarEvent(this.dataset.eventId)">×</button>')+'</div></article>').join(""):'<div class="calendar-empty">Nothing planned for this day yet.</div>';
 }
 async function openCalendarEventForm(eventId=null){
  const old=eventId?calendarLoadEvents().find(e=>e.id===eventId):null;
@@ -55,13 +55,13 @@ function evaTaskGroups(tasks,today,end){
  const open=tasks.filter(t=>!t.completedAt).sort(sort);
  return {overdue:open.filter(t=>t.date<today),today:open.filter(t=>t.date===today),upcoming:open.filter(t=>t.date>today&&t.date<=end),later:open.filter(t=>t.date>end),done:tasks.filter(t=>t.completedAt).sort((a,b)=>b.completedAt.localeCompare(a.completedAt)||sort(a,b))};
 }
-function evaCalendarTasks(){return evaTaskLoad().filter(t=>!t.completedAt).map(t=>({id:"task-"+t.id,date:t.date,title:t.title,notes:t.priority+" priority · "+t.area,task:true}))}
+function evaCalendarTasks(){return evaTaskLoad().filter(t=>!t.completedAt).map(t=>({id:"task-"+t.id,date:t.date,title:t.title,notes:t.priority+" priority · "+t.area,task:true,taskId:t.id}))}
 function setEvaTaskFilter(done){evaShowCompleted=!!done;renderEvaTasks()}
 function renderEvaTasks(){
  const host=document.getElementById("evaTaskList");if(!host)return;
  const today=lifeDateToday(),end=plannerPlusDays(today,6),g=evaTaskGroups(evaTaskLoad(),today,end);
  for(const [id,active] of [["evaOpenTasksTab",!evaShowCompleted],["evaDoneTasksTab",evaShowCompleted]]){const b=document.getElementById(id);b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))}
- const row=t=>'<div class="account-row eva-task-row"><button type="button" class="secondary eva-task-check" data-task-id="'+lifeEscape(t.id)+'" onclick="toggleEvaTask(this.dataset.taskId)" aria-label="'+(t.completedAt?"Reopen task":"Complete task")+'">'+(t.completedAt?"✓":"○")+'</button><span class="account-row-name"><strong style="'+(t.completedAt?"text-decoration:line-through":"")+'">'+lifeEscape(t.title)+'</strong><small>'+plannerDateText(t.date)+' · '+lifeEscape(t.priority)+' · '+lifeEscape(t.area)+'</small>'+(t.notes?'<small>'+lifeEscape(t.notes)+'</small>':"")+'</span><button type="button" class="secondary" data-task-id="'+lifeEscape(t.id)+'" onclick="openEvaTaskActions(this.dataset.taskId)" aria-label="Task actions">⋯</button></div>';
+ const row=t=>'<div class="account-row eva-task-row" data-eva-task-row="'+lifeEscape(t.id)+'" tabindex="-1" role="group" aria-label="'+lifeEscape(t.title)+'"><button type="button" class="secondary eva-task-check" data-task-id="'+lifeEscape(t.id)+'" onclick="toggleEvaTask(this.dataset.taskId)" aria-label="'+(t.completedAt?"Reopen task":"Complete task")+'">'+(t.completedAt?"✓":"○")+'</button><span class="account-row-name"><strong style="'+(t.completedAt?"text-decoration:line-through":"")+'">'+lifeEscape(t.title)+'</strong><small>'+plannerDateText(t.date)+' · '+lifeEscape(t.priority)+' · '+lifeEscape(t.area)+'</small>'+(t.notes?'<small>'+lifeEscape(t.notes)+'</small>':"")+'</span><button type="button" class="secondary" data-task-id="'+lifeEscape(t.id)+'" onclick="openEvaTaskActions(this.dataset.taskId)" aria-label="Task actions">⋯</button></div>';
  const group=(label,items)=>items.length?'<div class="small" style="font-weight:700;margin:12px 0 5px">'+label+' · '+items.length+'</div>'+items.map(row).join(""):"";
  const html=evaShowCompleted?group("Completed",g.done):group("Overdue",g.overdue)+group("Today",g.today)+group("Next 7 days",g.upcoming)+group("Later",g.later);
  host.innerHTML=html||cfEmpty(evaShowCompleted?"No completed tasks yet.":"No open tasks. Add a task to organize your day.");
@@ -106,6 +106,16 @@ function evaBriefData(){
  return {today,end,scopes,events,calories,target:diary.target,health:healthDailySummary(diary,today),tasks:evaTaskGroups(evaTaskLoad(),today,end)};
 }
 function openEvaBriefing(){renderEvaBriefing();showScreen("evaScreen")}
+// A task-specific link always opens the open-task list, not a previously selected Completed filter.
+function openEvaOpenTask(id){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ evaShowCompleted=false;openEvaBriefing();
+ const task=evaTaskLoad().find(t=>t.id===id);
+ if(!task){lifeToast("Task no longer available.");return}
+ if(task.completedAt){lifeToast("Task already completed.");return}
+ const row=Array.from(document.querySelectorAll("#evaTaskList [data-eva-task-row]")).find(el=>el.dataset.evaTaskRow===id);
+ if(row){row.focus({preventScroll:true});row.scrollIntoView({block:"center",behavior:"instant"})}
+}
 function evaOpenPlanner(scope){showScreen("plannerScreen");setPlannerScope(scope)}
 function renderEvaBriefing(){
  const brief=evaBriefData(),money=c=>cfMoney(c/100),kcal=n=>Math.round(n).toLocaleString("en-MY")+" kcal";
@@ -133,7 +143,7 @@ function missionDashboardData(space,diary,tasks,events,today){
  const lastSleep=diary.sleep.filter(r=>r.date<=today).sort((a,b)=>a.date.localeCompare(b.date)).at(-1)||null;
  const step=healthStepDaily(diary.steps,today);
  const end=plannerPlusDays(today,6),taskGroups=evaTaskGroups(tasks,today,end);
- const due=[...taskGroups.overdue,...taskGroups.today,...taskGroups.upcoming].map(t=>({kind:"task",date:t.date,title:t.title,detail:t.priority+" priority · "+t.area}));
+ const due=[...taskGroups.overdue,...taskGroups.today,...taskGroups.upcoming].map(t=>({kind:"task",taskId:t.id,date:t.date,title:t.title,detail:t.priority+" priority · "+t.area}));
  const schedule=events.filter(e=>lifeValidDate(e.date)&&e.date>=today&&e.date<=end).map(e=>({kind:e.generated?"debt":"event",date:e.date,title:String(e.title),detail:String(e.notes||e.time||"Calendar event"),scope:e.scope}));
  const agenda=[...due,...schedule].sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));
 
@@ -191,7 +201,7 @@ function renderMissionDashboard(){
   const rows=d.agenda.slice(0,3).map(item=>{
    const debt=item.kind==="debt",task=item.kind==="task",when=item.date<today?"Overdue · "+date(item.date):item.date===today?"Today":date(item.date);
    const detail=debt&&masked?(item.scope==="business"?"Business":"Personal")+" debt · Balance hidden":item.detail;
-   return '<button type="button" data-mission-kind="'+item.kind+'" data-mission-date="'+item.date+'" data-mission-scope="'+(item.scope==="business"?"business":"personal")+'" onclick="missionOpenAction(this)"><span aria-hidden="true">'+(task?"✓":debt?"$":"▦")+'</span><span><strong>'+lifeEscape(item.title)+'</strong><small>'+lifeEscape(when+" · "+detail)+'</small></span></button>';
+   return '<button type="button" data-mission-kind="'+item.kind+'" data-mission-task-id="'+lifeEscape(item.taskId||"")+'" data-mission-date="'+item.date+'" data-mission-scope="'+(item.scope==="business"?"business":"personal")+'" onclick="missionOpenAction(this)"><span aria-hidden="true">'+(task?"✓":debt?"$":"▦")+'</span><span><strong>'+lifeEscape(item.title)+'</strong><small>'+lifeEscape(when+" · "+detail)+'</small></span></button>';
   }).join("")||'<p class="mission-empty">No tasks, bills or events due in the next 7 days. Open EVA to plan your day.</p>';
   if(agenda.innerHTML!==rows)agenda.innerHTML=rows;
  }
@@ -201,8 +211,8 @@ function renderMissionDashboard(){
 }
 function missionOpenAction(button){
  if(storageGet(KEY_LOGIN)!=="true")return;
- const {missionKind:kind,missionDate:date,missionScope:scope}=button.dataset;
- if(kind==="task")openEvaBriefing();
+ const {missionKind:kind,missionDate:date,missionScope:scope,missionTaskId:taskId}=button.dataset;
+ if(kind==="task")openEvaOpenTask(taskId);
  else if(kind==="debt")openCalendarDebt(scope);
  else if(lifeValidDate(date)){mainCalendarSelected=date;openCalendarTab()}
 }

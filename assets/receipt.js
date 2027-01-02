@@ -66,7 +66,23 @@ function receiptUnpackSet(raw,finances){
 function receiptWriteSet(store,items){store.clear();for(const item of items||[])store.put(item.blob,item.id)}
 async function receiptReplaceSet(items){
  const db=await openCoverDatabase();
- return new Promise((resolve,reject)=>{const tx=db.transaction("receipts","readwrite");receiptWriteSet(tx.objectStore("receipts"),items);tx.oncomplete=()=>{db.close();resolve()};tx.onabort=tx.onerror=()=>{const e=tx.error;db.close();reject(e||new Error("Could not restore receipts."))}});
+ return new Promise((resolve,reject)=>{
+  let tx;
+  try{tx=db.transaction("receipts","readwrite")}
+  catch(error){db.close();reject(error);return}
+  let queueError=null;
+  // A request error normally aborts the whole transaction. Wait for the
+  // transaction outcome rather than rejecting before that abort finishes.
+  tx.oncomplete=()=>{db.close();if(queueError)reject(lifeRestoreIssue("Receipt restore outcome could not be confirmed","media-uncertain"));else resolve()};
+  tx.onabort=()=>{const error=queueError||tx.error;db.close();reject(error||new Error("Could not restore receipts."))};
+  try{receiptWriteSet(tx.objectStore("receipts"),items)}
+  catch(error){
+   // A synchronous put failure after clear or another put was enqueued
+   // must abort those earlier operations too.
+   queueError=error;
+   try{tx.abort()}catch(abortError){db.close();reject(lifeRestoreIssue("Receipt restore outcome could not be confirmed","media-uncertain"))}
+  }
+ });
 }
 function receiptBeginDraft(oldId){
  receiptDraft={token:++receiptDraftSequence,oldId:oldId||null,blob:null,remove:false,busy:false};
