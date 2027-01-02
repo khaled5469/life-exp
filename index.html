@@ -434,14 +434,15 @@
       <section class="panel watch-day-panel" aria-label="Saved watch day">
         <div class="section-heading"><div><p class="mc-kicker">LOCAL HISTORY / WATCH</p><h2>Daily watch summary</h2></div><span id="watchDayDate" class="health-date-caption"></span></div>
         <div id="watchDayMetrics" class="watch-day-grid"></div>
-        <p id="watchDayCoverage" class="small"></p>
+        <p id="watchDayCoverage" class="small" role="status"></p>
         <div class="watch-day-nav" aria-label="Browse saved watch days"><button id="watchDayOlder" type="button" class="secondary" onclick="selectSavedWatchDay(this.dataset.day)" disabled>‹ Older saved</button><button type="button" id="watchDayToday" class="secondary" onclick="selectSavedWatchDay(lifeDateToday())">Today</button><button id="watchDayNewer" type="button" class="secondary" onclick="selectSavedWatchDay(this.dataset.day)" disabled>Newer saved ›</button></div>
+        <button id="watchBrowseDates" type="button" class="secondary full" onclick="openWatchSavedDates()">Browse saved dates</button>
         <button id="watchDayCsvExport" type="button" class="secondary full" onclick="exportWatchDayCsv()" disabled>Export selected day (CSV)</button>
         <p class="small">CSV is for viewing in a spreadsheet; use Watch history backup for restore.</p>
         <p class="small">Only locally saved watch history is shown. Missing readings are not zero, and workout energy is not added to manual workout totals.</p>
       </section>
       <div class="panel"><div class="section-heading"><h2>Automatic sync</h2><button id="watchSyncNow" type="button" class="secondary" onclick="syncWatchNow()" disabled>Sync now</button></div><p class="small" id="watchAutoSyncStatus" role="status">Select your watch to begin.</p><p class="small" id="watchLastAutoCycle">No completed cycle this session.</p><p class="small" id="watchStoredHistoryNote">Stored history includes earlier manual and imported watch records.</p><p class="small">Last auto save reports this session’s confirmed new, refreshed or kept records independently of native read results. Later edits can change local history.</p><div id="watchAutoSyncResults"></div><button type="button" class="secondary full" onclick="showAutoWatchDiagnostics()">Sync diagnostics</button><button type="button" class="secondary full" onclick="openWatchHistoryTransfer()">Watch history backup</button><button type="button" class="secondary full" onclick="openWatchStorageReview()">Review saved storage / recovery</button><p class="small">Watch-reported estimates; not medical measurements. Unverified blood pressure, stress and breathing remain manual diagnostics. No data is uploaded.</p></div>
-      <div class="panel"><div class="section-heading"><h2>Review &amp; saved data</h2></div><p id="watchReviewSummary" class="small" role="status"></p><div id="watchReviewQueue"></div><p class="small">Only validated local previews are eligible for review. Saved records stay on this device. Missing data is not a zero reading.</p></div>
+      <div class="panel"><div class="section-heading"><h2>Review &amp; saved data</h2></div><p id="watchReviewSummary" class="small" role="status"></p><div id="watchReviewQueue"></div><p class="small">Only validated local previews are eligible for review. Review opens the full preview, including other dates. Saved records stay on this device. Missing data is not a zero reading.</p></div>
       <section class="panel watch-hour-panel" aria-label="Saved hourly steps">
         <div class="section-heading"><div><p class="mc-kicker">ACTIVITY / LOCAL DAY</p><h2>Hourly steps</h2></div></div>
         <p id="watchHourlyStepNote" class="small"></p>
@@ -596,7 +597,7 @@
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202602012027227</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202602012027228</div>
   </div>
 </div>
 </section>

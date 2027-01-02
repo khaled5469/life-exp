@@ -197,6 +197,7 @@ function renderMissionDashboard(){
   if(agenda.innerHTML!==rows)agenda.innerHTML=rows;
  }
  missionRefreshWatch();
+ if(typeof watchViewRendered==="function")watchViewRendered("dashboardScreen");
 }
 function missionOpenAction(button){
  if(storageGet(KEY_LOGIN)!=="true")return;
@@ -207,7 +208,7 @@ function missionOpenAction(button){
 }
 function missionOpenHealth(tab){
  if(storageGet(KEY_LOGIN)!=="true")return;
- healthDiaryDay=lifeDateToday();healthTab=tab;openHealthTab();
+ healthSetDiaryDay(lifeDateToday());healthTab=tab;openHealthTab();
 }
 function missionOpenFinance(){
  if(storageGet(KEY_LOGIN)!=="true")return;
@@ -222,9 +223,47 @@ function missionQuickMeal(){
  if(storageGet(KEY_LOGIN)!=="true")return;
  missionOpenHealth("nutrition");openHealthMealForm();
 }
-document.addEventListener("visibilitychange",()=>{
- if(!document.hidden&&typeof activeScreenId!=="undefined"&&activeScreenId==="dashboardScreen")renderMissionDashboard();
-});
+// Local-calendar and saved-diary refresh only: no extra watch commands.
+ // Defer while a form/confirmation or save is open so its date stays stable.
+function lifeRefreshLocalCalendar(resume=false){
+ if(!lifeCanRefreshLocalCalendar())return false;
+ const changed=healthUpdateCalendarClock();
+ if(typeof activeScreenId==="undefined")return changed;
+ const dirty=typeof watchViewNeedsRefresh==="function"&&watchViewNeedsRefresh(activeScreenId);
+ if(activeScreenId==="healthScreen"&&(changed||resume||dirty))healthRefreshSelectedView();
+ else if(activeScreenId==="dashboardScreen"&&(changed||resume||dirty))renderMissionDashboard();
+ return changed;
+}
+// A storage event comes from another document; reload current local bytes,
+// never trust event readings or persist the display projection. Coalesce bursts
+// and retry only while a visible, signed-in dirty view is blocked by a dialog.
+let lifeExternalDiaryTimer=null;
+function lifeQueueExternalDiaryRefresh(){
+ if(lifeExternalDiaryTimer!==null||document.hidden||storageGet(KEY_LOGIN)!=="true"||
+    typeof activeScreenId==="undefined"||!["healthScreen","dashboardScreen"].includes(activeScreenId)||
+    !watchViewNeedsRefresh(activeScreenId))return;
+ lifeExternalDiaryTimer=window.setTimeout(()=>{
+  lifeExternalDiaryTimer=null;
+  if(document.hidden||storageGet(KEY_LOGIN)!=="true")return;
+  lifeRefreshLocalCalendar();
+  lifeQueueExternalDiaryRefresh();
+ },500);
+}
+function lifeHandleExternalDiaryChange(event){
+ if(!lifeIsLocalStorageEvent(event)||!(event.key===HEALTH_DIARY_KEY||event.key===null)||
+    (event.key!==null&&event.oldValue===event.newValue)||storageGet(KEY_LOGIN)!=="true")return;
+ watchMarkViewsDirty();
+ lifeQueueExternalDiaryRefresh();
+}
+function lifeResumeLocalViews(){
+ if(document.hidden)return;
+ lifeRefreshLocalCalendar(true);
+ lifeQueueExternalDiaryRefresh();
+}
+document.addEventListener("visibilitychange",lifeResumeLocalViews);
+window.addEventListener("pageshow",lifeResumeLocalViews);
+window.addEventListener("storage",lifeHandleExternalDiaryChange);
+if(typeof window.setInterval==="function")window.setInterval(()=>lifeRefreshLocalCalendar(),30000);
 
 /* Finance hub displays local records only, with the same privacy toggle as Accounts. */
 function renderMcFinanceHub(){

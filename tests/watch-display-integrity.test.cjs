@@ -34,7 +34,7 @@ test("renderers hide damaged measures, leave valid zero and native preview actio
  assert.match(f.elements.watchSportsHistory.innerHTML,/needs review/);assert.doesNotMatch(f.elements.watchSportsHistory.innerHTML,/Last 7 days/);
  assert.match(f.elements.watchDayCoverage.textContent,/2 verified data types.*3 unavailable/);
  assert.equal(f.elements.watchDayCsvExport.disabled,false);
- assert.match(f.elements.watchReviewQueue.innerHTML,/1 pending to compare/);assert.match(f.elements.watchReviewQueue.innerHTML,/data-watch-review="steps"/);
+ assert.match(f.elements.watchReviewQueue.innerHTML,/Received hours: 1 selected day · 0 other dates/);assert.match(f.elements.watchReviewQueue.innerHTML,/data-watch-review="steps"/);assert.match(f.elements.watchReviewQueue.innerHTML,/needs review/);assert.doesNotMatch(f.elements.watchReviewQueue.innerHTML,/777/);
  assert.equal(f.raw,prior);
  f.seed({steps:[step],vitals:[heart,oxygen,{...heart,value:80}],sleep:[sleep]});
  f.run("renderStepTracker();renderVitalTracker();renderWatchDaySummary()");

@@ -268,3 +268,42 @@ test("watch polling avoids equal text, button and markup writes; repairs replace
  run(`watchSetMarkup(el,"<span class='x'>Changed</span>");`);
  assert.equal(writes.markup,3);
 });
+
+function viewFixture(){
+ const f=fixture(),calls={health:0,dashboard:0,card:0,dashWatch:0,tab:0};
+ let modal=false;
+ f.ctx.document.getElementById=id=>modal&&["cfModal","lifeDialogOverlay"].includes(id)?{}:null;
+ f.ctx.activeScreenId="healthScreen";
+ f.ctx.renderHealthDiary=()=>{calls.health++;vm.runInContext('healthRenderedDay=healthDiaryDay;healthRenderedToday=lifeDateToday();watchViewRendered("healthScreen")',f.ctx)};
+ f.ctx.renderMissionDashboard=()=>{calls.dashboard++;vm.runInContext('watchViewRendered("dashboardScreen")',f.ctx)};
+ f.ctx.renderWatchCard=()=>calls.card++;
+ f.ctx.missionRefreshWatch=()=>calls.dashWatch++;
+ f.ctx.setHealthTab=()=>calls.tab++;
+ const run=s=>vm.runInContext(s,f.ctx);
+ run('healthTab="nutrition";renderHealthDiary();renderMissionDashboard()');calls.health=0;calls.dashboard=0;
+ return {...f,calls,run,modal:v=>modal=v};
+}
+test("automatic save while a form is open queues a repaint and never interrupts the form or selected health tab",()=>{
+ const f=viewFixture();f.modal(true);f.pending.steps=payload([step(8,250,2000)]);
+ assert.equal(f.run("autoWatchTick()"),true);assert.equal(f.run("watchRefreshVisibleUi()"),false);
+ assert.equal(f.calls.health,0);assert.equal(f.calls.card,0);assert.equal(f.run("watchViewNeedsRefresh('healthScreen')"),true);
+ assert.equal(f.run("autoWatchTick()"),false);f.modal(false);assert.equal(f.run("watchRefreshVisibleUi()"),true);
+ assert.equal(f.calls.health,1);assert.equal(f.run("healthTab"),"nutrition");assert.equal(f.calls.tab,0);
+ assert.equal(f.run("watchViewNeedsRefresh('healthScreen')"),false);f.run("watchRefreshVisibleUi()");
+ assert.equal(f.calls.health,1);assert.equal(f.calls.card,1);
+});
+test("native return while hidden, saving or on another screen preserves pending UI refresh without tab navigation",()=>{
+ const f=viewFixture();f.hidden(true);f.run("refreshWearableReturn()");assert.equal(f.calls.health,0);
+ f.hidden(false);f.busy(true);f.run("watchRefreshVisibleUi()");assert.equal(f.calls.health,0);
+ f.busy(false);f.ctx.activeScreenId="financeScreen";f.run("watchRefreshVisibleUi()");assert.equal(f.calls.health,0);
+ f.ctx.activeScreenId="dashboardScreen";f.run("watchRefreshVisibleUi()");assert.equal(f.calls.dashboard,1);assert.equal(f.run("watchViewNeedsRefresh('healthScreen')"),true);
+ f.ctx.activeScreenId="healthScreen";assert.equal(f.run("healthRefreshSelectedView()"),true);
+ assert.equal(f.calls.health,1);assert.equal(f.calls.tab,0);assert.equal(f.run("healthTab"),"nutrition");
+ assert.equal(f.run("healthRefreshSelectedView()"),false);
+});
+test("failed or acknowledgement-only sync does not invalidate a clean view",()=>{
+ const f=viewFixture();f.pending.steps=payload([step(7,100)]);
+ assert.equal(f.run("autoWatchTick()"),true);assert.equal(f.run("watchViewNeedsRefresh('healthScreen')"),false);
+ f.pending.steps=payload([step(8,250)]);f.fail(true);assert.equal(f.run("autoWatchTick()"),false);
+ assert.equal(f.run("watchViewNeedsRefresh('healthScreen')"),false);assert.equal(f.run("watchViewNeedsRefresh('dashboardScreen')"),false);
+});

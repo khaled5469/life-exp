@@ -92,13 +92,21 @@ function showScreen(id,options={}){
 
   target.classList.add("active");
   activeScreenId=id;
+  if(id==="healthScreen"&&typeof healthRefreshSelectedView==="function")healthRefreshSelectedView();
   if(id==="dashboardScreen"&&typeof renderMissionDashboard==="function")renderMissionDashboard();
   if(id==="financeScreen"&&typeof renderMcFinanceHub==="function")renderMcFinanceHub();
   updateBottomNavigation(id);
   window.scrollTo(0,0);
 }
 
-window.addEventListener("storage",event=>{if(event.key===KEY_LOGIN&&storageGet(KEY_LOGIN)!=="true"){watchVerificationReset();autoWatchResetEvidence();cfCloseModal();lifeCloseDialog(null);showLogin();showScreen("loginScreen")}});
+function lifeIsLocalStorageEvent(event){
+ try{return event.storageArea===window.localStorage}catch(e){return false}
+}
+window.addEventListener("storage",event=>{
+ if(lifeIsLocalStorageEvent(event)&&(event.key===KEY_LOGIN||event.key===null)&&storageGet(KEY_LOGIN)!=="true"){
+  watchVerificationReset();autoWatchResetEvidence();cfCloseModal();lifeCloseDialog(null);showLogin();showScreen("loginScreen");
+ }
+});
 window.addEventListener("popstate",event=>{
   /* Keep Back on the dashboard from navigating into an older LIFE EXP screen.
      Android users can use the Home gesture/button to leave the installed app. */
