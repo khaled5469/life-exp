@@ -6,7 +6,7 @@ const app=require("./source.cjs").readAppSource();
 const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
 const keys={KEY_PROFILE:"profile",KEY_CARDS:"cards",KEY_PROFILE_CARDS:"profileCards",KEY_FINANCE_CARDS:"financeCards",KEY_THEME:"theme",CF_STORAGE_KEY:"finance",LIFE_CALENDAR_KEY:"calendar",HEALTH_DIARY_KEY:"health"};
 const storage=new Map([["profile",JSON.stringify({name:"Earlier"})],["account","local credential"],["login","true"]]);
-const context=vm.createContext({...keys,KEY_LOGIN:"login",lifeDateToday:()=>"2027-01-02",storageGet:key=>storage.get(key)??null,Blob,Uint8Array,URL,atob,localStorage:{getItem:key=>storage.get(key)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+const context=vm.createContext({...keys,LifeLocationCore:require("../assets/location-core.js"),KEY_LOGIN:"login",lifeDateToday:()=>"2027-01-02",storageGet:key=>storage.get(key)??null,Blob,Uint8Array,URL,atob,localStorage:{getItem:key=>storage.get(key)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
 vm.runInContext(section("function lifeValidDate(value)","function healthDiaryLoad("),context);
 vm.runInContext(section("function cfValidateBackup(payload)","async function readFinanceBackup"),context);
 vm.runInContext(section("/* EVA ACTION CENTER */","/* EVA LOCAL BRIEFING */"),context);
@@ -304,4 +304,26 @@ test("optional blood type survives full save without assuming a value for older 
  }
  context.payload=sample();assert.equal(JSON.parse(vm.runInContext("lifeValidateSaveData(payload).local.profile",context)).bloodType,undefined);
  for(const bad of ["ABO",12,{}]){context.payload=sample();context.payload.data.profile.bloodType=bad;assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context))}
+});
+
+test("location diary save validates precise records and legacy import preserves existing location bytes",async()=>{
+ const key="life_exp_location_diary_v1",visit={id:"a".repeat(32),label:"Synthetic",fix:{latitude:12.123456,longitude:34.123456,accuracy:10,timestamp:Date.UTC(2027,0,2,12)}};
+ context.payload=sample();context.payload.data.locationDiary=[visit];
+ const validated=vm.runInContext("lifeValidateSaveData(payload)",context);assert.deepEqual(JSON.parse(validated.local[key]),[visit]);
+ context.payload.data.locationDiary=[{...visit,fix:{...visit.fix,accuracy:0}}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+ storage.set(key,JSON.stringify([visit]));context.payload=sample();
+ vm.runInContext("lifeWriteMediaPair=async()=>{}",context);
+ await vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload))",context);
+ assert.deepEqual(JSON.parse(storage.get(key)),[visit]);
+ context.payload.data.locationDiary=[];await vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload))",context);assert.equal(storage.get(key),"[]");
+ storage.delete(key);
+});
+test("GPS route backup is strict and older full files preserve current route bytes",async()=>{
+ const key="life_exp_location_routes_v1",t=Date.UTC(2027,0,2,12),r={id:"b".repeat(32),startedAt:t,endedAt:t+10000,points:[{latitude:0,longitude:0,accuracy:5,timestamp:t},{latitude:0,longitude:.0001,accuracy:5,timestamp:t+5000}],breaks:[]};
+ context.payload=sample();context.payload.data.locationRoutes=[r];
+ const save=vm.runInContext("lifeValidateSaveData(payload)",context);assert.equal(save.legacyRoutes,false);assert.deepEqual(JSON.parse(save.local[key]),[r]);
+ context.payload.data.locationRoutes=[{...r,breaks:[1]}];assert.throws(()=>vm.runInContext("lifeValidateSaveData(payload)",context));
+ context.payload=sample();storage.set(key,JSON.stringify([r],null,2));const bytes=storage.get(key);
+ vm.runInContext("lifeWriteMediaPair=async()=>{}",context);await vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload))",context);assert.equal(storage.get(key),bytes);
+ context.payload.data.locationRoutes=[];await vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload))",context);assert.equal(storage.get(key),"[]");storage.delete(key);
 });

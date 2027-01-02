@@ -4,7 +4,7 @@
  * from its username, PIN, hash, profile identity or device identifiers. */
 const EVA_LOCAL_LEARNING_KEY="life_exp_eva_learning_v1";
 const EVA_LEARNING_VERSION=1,EVA_LEARNING_MAX_DAYS=90;
-let evaLearningPausedHere=false,evaLearningReviewNote="";
+let evaLearningPausedHere=false,evaLearningReviewNote="",evaLearningRoutineDraft=null;
 function evaLearningExactKeys(value,keys){return !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k))}
 function evaLearningScopeValid(scope){return typeof scope==="string"&&/^[a-f0-9]{32}$/.test(scope)}
 const EVA_LEARNING_SOURCES=["tasks","meals","workouts"];
@@ -31,8 +31,18 @@ function evaLearningAccount(){
 }
 function evaLearningCountValid(v){return v===null||evaLearningExactKeys(v,["planned","completed"])&&Number.isSafeInteger(v.planned)&&v.planned>=1&&v.planned<=10000&&Number.isSafeInteger(v.completed)&&v.completed>=0&&v.completed<=v.planned}
 function evaLearningSummaryValid(row){return evaLearningExactKeys(row,["date","tasks","meals","workouts"])&&lifeValidDate(row.date)&&["tasks","meals","workouts"].every(k=>evaLearningCountValid(row[k]))&&["tasks","meals","workouts"].some(k=>row[k]!==null)}
+// Optional extension of v1; existing summaries and consent are preserved.
+ // Routine memory accepts only explicit broad categories and a calendar day.
+const EVA_ROUTINE_CATEGORIES=Object.freeze(["work","errands","exercise","personal"]),EVA_ROUTINE_MAX_COUNT=20;
+function evaLearningRoutineValid(r){
+ return evaLearningExactKeys(r,["enabled","days"])&&typeof r.enabled==="boolean"&&Array.isArray(r.days)&&r.days.length<=EVA_LEARNING_MAX_DAYS&&r.days.every((row,i,a)=>{
+  if(!evaLearningExactKeys(row,["date","counts"])||!lifeValidDate(row.date)||i>0&&a[i-1].date>=row.date||!row.counts||typeof row.counts!=="object"||Array.isArray(row.counts))return false;
+  const keys=Object.keys(row.counts);return keys.length>0&&keys.every(k=>EVA_ROUTINE_CATEGORIES.includes(k)&&Number.isSafeInteger(row.counts[k])&&row.counts[k]>0&&row.counts[k]<=EVA_ROUTINE_MAX_COUNT);
+ });
+}
 function evaLearningRecordValid(record){
- return evaLearningExactKeys(record,["version","scope","enabled","restorePending","summaries"])&&record.version===EVA_LEARNING_VERSION&&evaLearningScopeValid(record.scope)&&typeof record.enabled==="boolean"&&typeof record.restorePending==="boolean"&&Array.isArray(record.summaries)&&record.summaries.length<=EVA_LEARNING_MAX_DAYS&&record.summaries.every(evaLearningSummaryValid)&&record.summaries.every((r,i,a)=>i===0||a[i-1].date<r.date)&&(!record.restorePending||!record.enabled&&record.summaries.length===0);
+ const base=["version","scope","enabled","restorePending","summaries"],hasRoutine=!!record&&Object.hasOwn(record,"routines");
+ return evaLearningExactKeys(record,hasRoutine?[...base,"routines"]:base)&&(!hasRoutine||evaLearningRoutineValid(record.routines))&&record.version===EVA_LEARNING_VERSION&&evaLearningScopeValid(record.scope)&&typeof record.enabled==="boolean"&&typeof record.restorePending==="boolean"&&Array.isArray(record.summaries)&&record.summaries.length<=EVA_LEARNING_MAX_DAYS&&record.summaries.every(evaLearningSummaryValid)&&record.summaries.every((r,i,a)=>i===0||a[i-1].date<r.date)&&(!record.restorePending||!record.enabled&&record.summaries.length===0&&(!hasRoutine||!record.routines.enabled&&record.routines.days.length===0));
 }
 function evaLearningRead(){
  try{
@@ -45,7 +55,7 @@ function evaLearningRead(){
   if(!account.scope||record.scope!==account.scope)return {status:"other-account",account,raw,record:null};
   if(record.restorePending)return {status:"restore-paused",account,raw,record};
   const day=lifeDateToday();
-  if(!lifeValidDate(day)||record.summaries.some(r=>r.date>day))return {status:"clock",account,raw,record};
+  if(!lifeValidDate(day)||(record.summaries.some(r=>r.date>day)||record.routines?.days.some(r=>r.date>day)))return {status:"clock",account,raw,record};
   return {status:record.enabled?"on":"off",account,raw,record};
  }catch(error){return {status:"unavailable"}}
 }
@@ -134,7 +144,7 @@ function evaLearningMerge(record,day,summary){
  if(!evaLearningRecordValid(record)||!record.enabled||record.restorePending||!lifeValidDate(day)||record.summaries.some(r=>r.date>day)||summary!==null&&(!evaLearningSummaryValid(summary)||summary.date!==day))return null;
  const rows=record.summaries.filter(r=>r.date>=evaLearningCutoff(day)&&r.date!==day);
  if(summary!==null)rows.push(summary);
- return {...record,summaries:rows.sort((a,b)=>a.date.localeCompare(b.date)).slice(-EVA_LEARNING_MAX_DAYS)};
+ return evaLearningRoutinePrune({...record,summaries:rows.sort((a,b)=>a.date.localeCompare(b.date)).slice(-EVA_LEARNING_MAX_DAYS)},day);
 }
 function evaLearningForeground(){
  return !document.hidden&&storageGet(KEY_LOGIN)==="true"&&typeof activeScreenId!=="undefined"&&["dashboardScreen","healthScreen","evaScreen","settingsScreen"].includes(activeScreenId)&&!(typeof lifeSaveBusy!=="undefined"&&lifeSaveBusy)&&!document.getElementById("lifeDialogOverlay")&&!document.getElementById("cfModal");
@@ -145,7 +155,14 @@ function evaLearningReview(){
  if(snapshot.status!=="on")return false; // off means no source reads
  const policy=evaLearningPolicy(snapshot.account);
  if(!policy){evaLearningReviewNote="Source preferences could not be verified; nothing reviewed.";return false}
- if(!EVA_LEARNING_SOURCES.some(k=>policy[k])){evaLearningReviewNote="No permitted visible sources; existing memory is retained.";return false}
+ if(!EVA_LEARNING_SOURCES.some(k=>policy[k])){
+  evaLearningReviewNote="No permitted visible automatic sources; existing memory is retained.";
+  if(!snapshot.record.routines?.enabled)return false;
+  const day=lifeDateToday(),record=evaLearningRoutinePrune(snapshot.record,day);
+  if(record===snapshot.record)return false;
+  if(!evaLearningForeground()||lifeDateToday()!==day||!evaLearningWrite(snapshot.account,snapshot.raw,record)){evaLearningPausedHere=true;return false}
+  return true;
+ }
  const day=lifeDateToday(),noRead={readable:true,raw:null,value:null};
  const tasks=policy.tasks?evaLearningReadLocalJson(EVA_TASK_KEY):noRead,health=policy.meals||policy.workouts?evaLearningReadLocalJson(HEALTH_DIARY_KEY):noRead;
  // A temporary read or parse failure must not replace an earlier verified
@@ -180,6 +197,7 @@ function evaLearningReview(){
  return true;
 }
 function evaLearningView(screen){
+ if(screen!=="settingsScreen")evaLearningRoutineDraft=null;
  if(screen==="dashboardScreen"||screen==="healthScreen"||screen==="evaScreen"||screen==="settingsScreen")evaLearningReview();
  if(screen==="settingsScreen")evaLearningRender();
 }
@@ -206,7 +224,71 @@ function evaLearningRender(){
   }
   if(label)label.textContent=!policy?"Unavailable":s.status!=="on"||evaLearningPausedHere?"Learning off":!policy.access[key]?"Paused":policy[key]?"Allowed":"Feature hidden";
  }
-
+ evaLearningRoutineRender(s);
+}
+// Routine categories are manually reviewed observations, not inferred from
+// a location fix, saved visit, expense, GPS route, private label or sensor.
+// There is deliberately no entry point accepting these source records.
+function evaLearningRoutinePrune(record,day){
+ if(!record.routines||!lifeValidDate(day))return record;
+ const days=record.routines.days.filter(r=>r.date>=evaLearningCutoff(day));
+ return days.length===record.routines.days.length?record:{...record,routines:{...record.routines,days}};
+}
+function evaLearningRoutineEdit(record,day,category,count){
+ if(!evaLearningRecordValid(record)||!record.enabled||record.restorePending||!record.routines?.enabled||!lifeValidDate(day)||record.routines.days.some(r=>r.date>day)||!EVA_ROUTINE_CATEGORIES.includes(category)||!Number.isSafeInteger(count)||count<0||count>EVA_ROUTINE_MAX_COUNT)return null;
+ const days=record.routines.days.filter(r=>r.date>=evaLearningCutoff(day)&&r.date!==day);
+ const counts={...(record.routines.days.find(r=>r.date===day)?.counts||{})};
+ if(count===0)delete counts[category];else counts[category]=count;
+ if(Object.keys(counts).length)days.push({date:day,counts:Object.fromEntries(EVA_ROUTINE_CATEGORIES.filter(k=>Object.hasOwn(counts,k)).map(k=>[k,counts[k]]))});
+ return {...record,routines:{enabled:true,days:days.sort((a,b)=>a.date.localeCompare(b.date)).slice(-EVA_LEARNING_MAX_DAYS)}};
+}
+function evaLearningRoutineRender(s=evaLearningRead()){
+ const status=document.getElementById("evaLearningRoutineStatus"),toggle=document.getElementById("evaLearningRoutineToggle"),clear=document.getElementById("evaLearningRoutineClear"),select=document.getElementById("evaLearningRoutineCategory"),input=document.getElementById("evaLearningRoutineCount"),save=document.getElementById("evaLearningRoutineSave"),history=document.getElementById("evaLearningRoutineHistory");
+ if(!status||!toggle||!clear||!select||!input||!save||!history)return;
+ const routine=s.record?.routines,day=lifeDateToday(),editable=evaLearningSettingsAllowed()&&s.status==="on"&&!evaLearningPausedHere,allowed=editable&&routine?.enabled===true,category=EVA_ROUTINE_CATEGORIES.includes(select.value)?select.value:"work";
+ status.textContent=s.status!=="on"||evaLearningPausedHere?"Local learning must be on.":routine?.enabled?"Routine observations allowed.":"Routine observations off. Optional separate permission.";
+ toggle.textContent=routine?.enabled?"Pause routine observations":"Enable routine observations";toggle.disabled=!editable;
+ toggle.setAttribute("aria-pressed",String(!!routine?.enabled));
+ clear.disabled=!s.account||!routine||!["on","off","clock"].includes(s.status)||!evaLearningSettingsAllowed();
+ select.disabled=input.disabled=save.disabled=!allowed;
+ const counts=routine?.days.find(r=>r.date===day)?.counts||{},prior=evaLearningRoutineDraft;
+ if(!prior||prior.raw!==s.raw||prior.account!==s.account?.raw||prior.day!==day||prior.category!==category||!allowed){
+  input.value=Object.hasOwn(counts,category)?String(counts[category]):"";
+  evaLearningRoutineDraft=allowed?{raw:s.raw,account:s.account.raw,day,category}:null;
+ }
+ const days=routine?.days||[],totals=Object.fromEntries(EVA_ROUTINE_CATEGORIES.map(k=>[k,days.reduce((n,d)=>n+(d.counts[k]||0),0)]));
+ const labels={work:"Work",errands:"Errands",exercise:"Exercise",personal:"Personal"};
+ history.textContent=days.length?days.length+" recorded day"+(days.length===1?"":"s")+" · "+EVA_ROUTINE_CATEGORIES.filter(k=>totals[k]>0).map(k=>labels[k]+": "+totals[k]).join(" · "):"No routine observations saved.";
+}
+function evaLearningRoutineSelect(event){if(event?.isTrusted&&evaLearningSettingsAllowed()){evaLearningRoutineDraft=null;evaLearningRoutineRender()}}
+function evaLearningRoutineCommit(s,record){
+ if(!evaLearningWrite(s.account,s.raw,record)){evaLearningPausedHere=true;lifeToast("Routine memory change could not be confirmed. Learning paused here.");evaLearningRender();return false}
+ evaLearningRoutineDraft=null;evaLearningRender();return true;
+}
+async function evaLearningRoutineToggle(event){
+ if(!event?.isTrusted||!evaLearningSettingsAllowed()||!evaLearningForeground())return false;
+ const s=evaLearningRead();if(s.status!=="on"||evaLearningPausedHere)return false;
+ const enable=!s.record.routines?.enabled;
+ if(!await lifeConfirm(enable?"Allow only self-reported daily totals in four broad categories: Work, Errands, Exercise and Personal. No GPS data, location labels, addresses, routes, source IDs or times are read. Nothing is inferred or uploaded. You can pause or clear these observations separately.":"Pause new routine observations? Existing counts remain until cleared or expired.",enable?"Enable routine observations?":"Pause routine observations?"))return false;
+ if(!evaLearningSettingsAllowed()||!evaLearningForeground()||!evaLearningMatches(s.account,s.raw)||evaLearningPausedHere)return false;
+ const current=evaLearningRead(),day=lifeDateToday();if(current.status!=="on")return false;
+ return evaLearningRoutineCommit(s,evaLearningRoutinePrune({...s.record,routines:{enabled:enable,days:s.record.routines?.days||[]}},day));
+}
+function evaLearningRoutineSave(event){
+ if(!event?.isTrusted||!evaLearningSettingsAllowed()||!evaLearningForeground()||evaLearningPausedHere)return false;
+ const s=evaLearningRead(),day=lifeDateToday(),category=document.getElementById("evaLearningRoutineCategory")?.value,value=document.getElementById("evaLearningRoutineCount")?.value,draft=evaLearningRoutineDraft;
+ if(s.status!=="on"||!s.record.routines?.enabled||!draft||draft.raw!==s.raw||draft.account!==s.account.raw||draft.day!==day||draft.category!==category){lifeToast("Routine review changed. Review the current count and try again.");evaLearningRoutineDraft=null;evaLearningRoutineRender(s);return false}
+ if(typeof value!=="string"||!/^([0-9]|1[0-9]|20)$/.test(value)){lifeToast("Enter a whole number from 0 to 20. Zero clears the category for today.");return false}
+ const record=evaLearningRoutineEdit(s.record,day,category,Number(value));
+ if(!record)return false;
+ const ok=evaLearningRoutineCommit(s,record);if(ok)lifeToast("Today's routine count saved.");return ok;
+}
+async function evaLearningRoutineClear(event){
+ if(!event?.isTrusted||!evaLearningSettingsAllowed()||!evaLearningForeground())return false;
+ const s=evaLearningRead();if(!s.record?.routines||!["on","off","clock"].includes(s.status))return false;
+ if(!await lifeConfirm("Erase all E.V.A. routine category counts and turn routine observation off? Your saved visits, GPS routes and other learning summaries stay unchanged.","Clear routine memory?"))return false;
+ if(!evaLearningSettingsAllowed()||!evaLearningForeground()||!evaLearningMatches(s.account,s.raw))return false;
+ const {routines,...record}=s.record;return evaLearningRoutineCommit(s,record);
 }
 function evaLearningSettingsAllowed(){return activeScreenId==="settingsScreen"&&!document.hidden&&storageGet(KEY_LOGIN)==="true"&&!(typeof lifeSaveBusy!=="undefined"&&lifeSaveBusy)}
 function evaLearningToggleSource(key){
@@ -295,7 +377,8 @@ function evaLearningFinishRestore(transaction,recovered){
   evaLearningPausedHere=false;evaLearningReviewNote="";return true;
  }catch(error){return false}
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&typeof activeScreenId!=="undefined")evaLearningView(activeScreenId)});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)evaLearningRoutineDraft=null;else if(typeof activeScreenId!=="undefined")evaLearningView(activeScreenId)});
+window.addEventListener("pagehide",()=>{evaLearningRoutineDraft=null});
 window.addEventListener("pageshow",()=>{if(!document.hidden&&typeof activeScreenId!=="undefined")evaLearningView(activeScreenId)});
 window.addEventListener("storage",event=>{
  if(lifeIsLocalStorageEvent(event)&&(event.key===EVA_LOCAL_LEARNING_KEY||event.key===KEY_ACCOUNT||event.key===KEY_LOGIN||event.key===null)&&typeof activeScreenId!=="undefined"&&activeScreenId==="settingsScreen")evaLearningRender();

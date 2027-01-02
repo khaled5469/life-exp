@@ -1,4 +1,4 @@
-const CACHE_NAME = "life-exp-v58";
+const CACHE_NAME = "life-exp-v59";
 
 const FILES_TO_CACHE = [
   "./",
@@ -24,6 +24,10 @@ const FILES_TO_CACHE = [
   "./assets/profile.js",
   "./assets/eva-learning.js",
   "./assets/eva-development.js",
+  "./assets/location-core.js",
+  "./assets/location-capture.js",
+  "./assets/location-diary.js",
+  "./assets/location-route.js",
   "./assets/ui.js",
   "./assets/exercises.js",
   "./assets/ocr/tesseract.min.js",

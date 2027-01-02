@@ -28,12 +28,13 @@ import java.util.Map;
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/assets/index.html";
-    private static final int PICK_FILE = 1001, CREATE_FILE = 1002, WATCH_CONNECT_PERMISSION = 1003;
+    private static final int PICK_FILE = 1001, CREATE_FILE = 1002, WATCH_CONNECT_PERMISSION = 1003, LOCATION_CAPTURE_PERMISSION = 1004;
     private static final long MAX_EXPORT = 128L * 1024L * 1024L;
     private WebView web;
     private ValueCallback<Uri[]> chooser;
     private boolean usingCamera;
     private ExportBridge bridge;
+    private ForegroundLocationCapture locationCapture;
     private volatile boolean foreground;
     private final Object watchDetectionLock=new Object();
     private final java.util.concurrent.atomic.AtomicInteger watchDetectionEpoch=new java.util.concurrent.atomic.AtomicInteger();
@@ -62,6 +63,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
+        if(request==LOCATION_CAPTURE_PERMISSION){if(locationCapture!=null)locationCapture.permissionResult();return;}
         if(request!=WATCH_CONNECT_PERMISSION)return;
         int epoch=watchPermissionEpoch;watchPermissionEpoch=-1;
         synchronized(watchDetectionLock){
@@ -70,7 +72,7 @@ public final class MainActivity extends Activity {
             else watchDetectionStatus="{\"state\":\"permission\"}";
         }
     }
-    @Override protected void onPause(){foreground=false;super.onPause();}
+    @Override protected void onPause(){foreground=false;if(web!=null&&START_URL.equals(web.getUrl()))web.evaluateJavascript("if(typeof lifeRouteNativePaused==='function')lifeRouteNativePaused()",null);if(locationCapture!=null)locationCapture.pause();super.onPause();}
 
 
     @Override public void onCreate(Bundle savedState) {
@@ -95,6 +97,9 @@ public final class MainActivity extends Activity {
         settings.setGeolocationEnabled(false);
         settings.setDefaultTextEncodingName("UTF-8");
         WebView.setWebContentsDebuggingEnabled(false);
+        locationCapture=new ForegroundLocationCapture(this,LOCATION_CAPTURE_PERMISSION,(id,result)->{
+            if(web!=null&&START_URL.equals(web.getUrl()))web.evaluateJavascript("if(typeof lifeLocationNativeResult==='function')lifeLocationNativeResult("+org.json.JSONObject.quote(id)+","+result.toString()+")",null);
+        });
         bridge = new ExportBridge();
         web.addJavascriptInterface(bridge, "LifeExpAndroid");
         web.setWebViewClient(new WebViewClient() {
@@ -121,7 +126,7 @@ public final class MainActivity extends Activity {
         web.loadUrl(START_URL);
     }
     @Override protected void onResume(){
-        super.onResume();foreground=true;
+        super.onResume();foreground=true;if(locationCapture!=null)locationCapture.resume();
         if(web!=null)web.evaluateJavascript("if(typeof refreshWearableReturn==='function')refreshWearableReturn();else if(typeof renderWatchCard==='function')renderWatchCard()",null);
     }
     private boolean isLocalAppPage(Uri uri) {
@@ -136,7 +141,7 @@ public final class MainActivity extends Activity {
         if (name.isEmpty()) name = "index.html";
         // Sync build assets, not any arbitrary requested path.
         if (!name.equals("index.html") && !name.equals("manifest.json") && !name.equals("service-worker.js") &&
-            !name.matches("assets/icons/[a-zA-Z0-9_.-]+\\.(png|svg)") && !name.matches("assets/(receipt|exercises|core|health|wearable|watch-transfer|finance-state|calendar-eva|finance|data|profile|eva-learning|eva-development|ui)\\.js") && !name.equals("assets/app.css") &&
+            !name.matches("assets/icons/[a-zA-Z0-9_.-]+\\.(png|svg)") && !name.matches("assets/(receipt|exercises|core|health|wearable|watch-transfer|finance-state|calendar-eva|finance|data|profile|eva-learning|eva-development|location-core|location-capture|location-diary|location-route|ui)\\.js") && !name.equals("assets/app.css") &&
             !name.equals("assets/statement-pdf.mjs") && !name.matches("assets/pdf/(pdf\\.min\\.mjs|pdf\\.worker\\.min\\.mjs|LICENSE\\.txt)") &&
             !name.matches("assets/ocr/(tesseract\\.min\\.js|worker\\.min\\.js|tesseract-core-lstm\\.(js|wasm)|eng\\.traineddata\\.gz)")) return notFound();
         String mime = name.endsWith(".html") ? "text/html" : name.endsWith(".json") ? "application/json" :
@@ -204,6 +209,18 @@ public final class MainActivity extends Activity {
     }
     /** The web app can offer only JSON/CSV exports through Android's system document picker. */
     private final class ExportBridge {
+        @JavascriptInterface public void requestLocationFix(final String id){
+            if(!LocationCaptureGate.validToken(id))return;
+            runOnUiThread(()->{if(foreground&&web!=null&&START_URL.equals(web.getUrl())&&locationCapture!=null)locationCapture.begin(id);});
+        }
+        @JavascriptInterface public void requestRouteLocationFix(final String id){
+            if(!LocationCaptureGate.validToken(id))return;
+            runOnUiThread(()->{if(foreground&&web!=null&&START_URL.equals(web.getUrl())&&locationCapture!=null)locationCapture.begin(id,true);});
+        }
+        @JavascriptInterface public void cancelLocationFix(final String id){
+            if(!LocationCaptureGate.validToken(id))return;
+            runOnUiThread(()->{if(locationCapture!=null)locationCapture.cancel(id);});
+        }
         private File file;
         private BufferedWriter writer;
         private String name, mime;
@@ -347,6 +364,7 @@ public final class MainActivity extends Activity {
         }});
     }
     @Override protected void onDestroy() {
+        if(locationCapture!=null){locationCapture.destroy();locationCapture=null;}
         if (chooser != null) chooser.onReceiveValue(null);
         if (bridge != null) bridge.abortExport();
         web.removeJavascriptInterface("LifeExpAndroid");web.destroy();

@@ -23,7 +23,9 @@ async function lifeDownloadBlob(blob,filename){
 /* PORTABLE SAVE DATA */
 const LIFE_SAVE_VERSION=1;
 const LIFE_SAVE_MAX_BYTES=128*1024*1024;
-const LIFE_SAVE_KEYS=[KEY_PROFILE,KEY_CARDS,KEY_PROFILE_CARDS,KEY_FINANCE_CARDS,KEY_THEME,CF_STORAGE_KEY,LIFE_CALENDAR_KEY,HEALTH_DIARY_KEY,EVA_TASK_KEY,"lifeExpCashFlowPanelMode"];
+const LIFE_LOCATION_DIARY_KEY="life_exp_location_diary_v1";
+const LIFE_LOCATION_ROUTES_KEY="life_exp_location_routes_v1";
+const LIFE_SAVE_KEYS=[KEY_PROFILE,KEY_CARDS,KEY_PROFILE_CARDS,KEY_FINANCE_CARDS,KEY_THEME,CF_STORAGE_KEY,LIFE_CALENDAR_KEY,HEALTH_DIARY_KEY,EVA_TASK_KEY,"lifeExpCashFlowPanelMode",LIFE_LOCATION_DIARY_KEY,LIFE_LOCATION_ROUTES_KEY];
 let lifeSaveBusy=false;
 
 function lifeReadMediaPair(){
@@ -105,7 +107,7 @@ async function lifeBuildSaveData(){
  const raw=lifeCaptureSaveKeys(),readJSON=key=>raw[key]===null?null:JSON.parse(raw[key]),finances=lifeFinanceSnapshot(raw[CF_STORAGE_KEY]),media=await lifeReadMediaPair();
  const payload={format:"life-exp-save",version:LIFE_SAVE_VERSION,exportedAt:new Date().toISOString(),data:{
   profile:readJSON(KEY_PROFILE),cards:readJSON(KEY_CARDS),profileCards:readJSON(KEY_PROFILE_CARDS),financeCards:readJSON(KEY_FINANCE_CARDS),
-  finances,calendar:readJSON(LIFE_CALENDAR_KEY),health:readJSON(HEALTH_DIARY_KEY),tasks:readJSON(EVA_TASK_KEY),theme:raw[KEY_THEME],cashFlowMode:raw.lifeExpCashFlowPanelMode
+  finances,calendar:readJSON(LIFE_CALENDAR_KEY),health:readJSON(HEALTH_DIARY_KEY),tasks:readJSON(EVA_TASK_KEY),locationDiary:readJSON(LIFE_LOCATION_DIARY_KEY),locationRoutes:readJSON(LIFE_LOCATION_ROUTES_KEY),theme:raw[KEY_THEME],cashFlowMode:raw.lifeExpCashFlowPanelMode
  },media:{avatar:await lifePackMedia(media.avatar),cover:await lifePackMedia(media.cover),receipts:await receiptPackSet(finances)}};
  if(!lifeSaveKeysMatch(raw)||storageGet(KEY_LOGIN)!=="true")throw Error("Data changed during export");
  // Do not offer a full backup that this same version would refuse to restore.
@@ -150,6 +152,9 @@ function lifeValidateSaveData(payload){
   if(Object.hasOwn(d.health,"entries")&&(!Array.isArray(d.health.entries)||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal))&&healthFoodPortionMatches(e))||!unique(d.health.entries)))fail();
  }
  if(d.tasks!=null&&(!Array.isArray(d.tasks)||!d.tasks.every(evaTaskValid)||!unique(d.tasks)))fail();
+ const legacyLocation=!Object.hasOwn(d,"locationDiary"),legacyRoutes=!Object.hasOwn(d,"locationRoutes");
+ if(!legacyRoutes&&d.locationRoutes!==null&&!globalThis.LifeLocationCore?.validSavedRoutes(d.locationRoutes))fail();
+ if(!legacyLocation&&d.locationDiary!==null&&!globalThis.LifeLocationCore?.validDiary(d.locationDiary))fail();
  if(![null,"light","dark","system"].includes(d.theme)||![null,"small","big"].includes(d.cashFlowMode))fail();
  const local={
   [KEY_PROFILE]:d.profile,[KEY_CARDS]:d.cards,[KEY_PROFILE_CARDS]:d.profileCards,[KEY_FINANCE_CARDS]:d.financeCards,
@@ -157,7 +162,9 @@ function lifeValidateSaveData(payload){
  };
  for(const key of Object.keys(local))if(local[key]!==null)local[key]=JSON.stringify(local[key]);
  local[KEY_THEME]=d.theme;local.lifeExpCashFlowPanelMode=d.cashFlowMode;
- return {local,media:{avatar:lifeUnpackMedia(payload.media.avatar),cover:lifeUnpackMedia(payload.media.cover,true),receipts:receiptUnpackSet(payload.media.receipts,finances)},preview:{name:d.profile?.name||"No profile",transactions:finances.personal.transactions.length+finances.business.transactions.length,debts:finances.personal.debts.length+finances.business.debts.length,events:d.calendar?.length||0,meals:d.health?.entries?.length||0,tasks:d.tasks?.length||0,receipts:receiptReferences(finances).length,watchRecords:["steps","vitals","sleep","watchSports"].reduce((n,k)=>n+(d.health?.[k]?.length||0),0)}};
+ if(!legacyLocation)local[LIFE_LOCATION_DIARY_KEY]=d.locationDiary===null?null:JSON.stringify(d.locationDiary);
+ if(!legacyRoutes)local[LIFE_LOCATION_ROUTES_KEY]=d.locationRoutes===null?null:JSON.stringify(d.locationRoutes);
+ return {local,legacyLocation,legacyRoutes,media:{avatar:lifeUnpackMedia(payload.media.avatar),cover:lifeUnpackMedia(payload.media.cover,true),receipts:receiptUnpackSet(payload.media.receipts,finances)},preview:{name:d.profile?.name||"No profile",transactions:finances.personal.transactions.length+finances.business.transactions.length,debts:finances.personal.debts.length+finances.business.debts.length,events:d.calendar?.length||0,meals:d.health?.entries?.length||0,tasks:d.tasks?.length||0,receipts:receiptReferences(finances).length,watchRecords:["steps","vitals","sleep","watchSports"].reduce((n,k)=>n+(d.health?.[k]?.length||0),0)}};
 }
 /* Full-save review only counts the captured raw rows. Invalid fields are
  * explicitly unavailable instead of silently shown as zero. Even equal counts
@@ -175,12 +182,12 @@ function lifeSaveReviewMetrics(raw){
  return {name:profile===null?"No saved profile":obj(profile)&&typeof profile.name==="string"?profile.name||"Unnamed profile":"Profile unavailable",rows:{
   accounts:financeCount("accounts"),transactions:financeCount("transactions"),debts:financeCount("debts"),budgets:financeCount("budgets"),receipts,
   events:count(parse(LIFE_CALENDAR_KEY)),meals:field(health,"entries"),foods:field(health,"foods"),plans:field(health,"plans"),workouts:field(health,"workouts"),water:field(health,"water"),weights:field(health,"weights"),
-  watchRecords:sum(["steps","vitals","sleep","watchSports"].map(k=>field(health,k))),tasks:count(parse(EVA_TASK_KEY))
+  watchRecords:sum(["steps","vitals","sleep","watchSports"].map(k=>field(health,k))),tasks:count(parse(EVA_TASK_KEY)),locationVisits:(()=>{const v=parse(LIFE_LOCATION_DIARY_KEY);return v===null?0:globalThis.LifeLocationCore?.validDiary(v)?v.length:null})(),locationRoutes:(()=>{const v=parse(LIFE_LOCATION_ROUTES_KEY);return v===null?0:globalThis.LifeLocationCore?.validSavedRoutes(v)?v.length:null})()
  }};
 }
-const LIFE_SAVE_REVIEW_LABELS=Object.freeze({accounts:"Finance accounts",transactions:"Transactions",debts:"Debts",budgets:"Budgets",receipts:"Receipt references",events:"Calendar events",meals:"Logged meals",foods:"My foods",plans:"Meal plans",workouts:"Planned workouts",water:"Water logs",weights:"Weight logs",watchRecords:"Watch records",tasks:"Tasks"});
+const LIFE_SAVE_REVIEW_LABELS=Object.freeze({accounts:"Finance accounts",transactions:"Transactions",debts:"Debts",budgets:"Budgets",receipts:"Receipt references",events:"Calendar events",meals:"Logged meals",foods:"My foods",plans:"Meal plans",workouts:"Planned workouts",water:"Water logs",weights:"Weight logs",watchRecords:"Watch records",tasks:"Tasks",locationVisits:"Saved location visits",locationRoutes:"Saved GPS routes"});
 function lifeSaveReviewModel(save,expected){
- const current=lifeSaveReviewMetrics(expected),incoming=lifeSaveReviewMetrics(save.local),rows=Object.keys(LIFE_SAVE_REVIEW_LABELS).map(key=>({key,label:LIFE_SAVE_REVIEW_LABELS[key],current:current.rows[key],incoming:incoming.rows[key]}));
+ const current=lifeSaveReviewMetrics(expected),incoming=lifeSaveReviewMetrics({...save.local,...(save.legacyLocation?{[LIFE_LOCATION_DIARY_KEY]:expected[LIFE_LOCATION_DIARY_KEY]}:{}),...(save.legacyRoutes?{[LIFE_LOCATION_ROUTES_KEY]:expected[LIFE_LOCATION_ROUTES_KEY]}:{})}),rows=Object.keys(LIFE_SAVE_REVIEW_LABELS).map(key=>({key,label:LIFE_SAVE_REVIEW_LABELS[key],current:current.rows[key],incoming:incoming.rows[key]}));
  return {currentProfile:current.name,incomingProfile:incoming.name,rows,lower:rows.filter(row=>row.current!==null&&row.incoming!==null&&row.incoming<row.current).length,unavailable:rows.some(row=>row.current===null||row.incoming===null)};
 }
 function lifeSaveReviewCount(value){return Number.isSafeInteger(value)?value.toLocaleString("en-MY"):"Unknown"}
@@ -190,7 +197,7 @@ function lifeReviewSaveImport(save,expected){
  const profile='<div class="save-review-profiles"><div><small>Current device</small><strong>'+lifeEscape(review.currentProfile)+'</strong></div><div><small>Incoming save</small><strong>'+lifeEscape(review.incomingProfile)+'</strong></div></div>';
  const warning=review.lower?'<p class="save-review-warning">'+review.lower+' record '+(review.lower===1?"group has":"groups have")+' fewer incoming rows. Records currently on this device may be lost.</p>':"";
  const unknown=review.unavailable?'<p class="small">Unknown means the current stored section could not be counted safely. It is not assumed empty.</p>':"";
- const body='<p class="save-review-warning"><strong>Full replacement, not a merge.</strong> Your existing LIFE EXP records and images will be replaced by the incoming file.</p>'+profile+warning+'<table class="save-review-table"><thead><tr><th scope="col">Stored rows</th><th scope="col">Now</th><th scope="col">File</th></tr></thead><tbody>'+rows+'</tbody></table>'+unknown+'<p class="small">Matching counts do not mean matching records. Profile images, cards, preferences and any newer watch history may also be replaced. Your local login and PIN stay unchanged.</p><p class="small">This clears local E.V.A. learning summaries and turns learning off. If restore fails and prior records are safely recovered, we try to recover the earlier learning summaries. To keep your current data, cancel and export a backup. Close other LIFE EXP tabs first. For watch-only history, use Watch history backup / merge instead.</p><label class="save-review-ack"><input id="lifeRestoreAck" type="checkbox"> I understand that my current save data will be replaced.</label>';
+ const body='<p class="save-review-warning"><strong>Full replacement, not a merge.</strong> Your existing LIFE EXP records and images will be replaced by the incoming file. Expense location tags are replaced with their finance transactions.</p>'+(save.legacyLocation?'<p class="small">This older file contains no location diary section. Existing location visits stay unchanged.</p>':'<p class="save-review-warning">Location diary is sensitive: the incoming file may contain exact coordinates, times and labels and will replace your saved visits.</p>')+(typeof cfRawHasLocationTags==="function"&&cfRawHasLocationTags(save.local[CF_STORAGE_KEY])?'<p class="save-review-warning">This file contains private expense location tags. Restoring replaces your finance records and their location tags.</p>':'')+(save.legacyRoutes?'<p class="small">This older file contains no GPS routes section. Existing GPS routes stay unchanged.</p>':'<p class="save-review-warning">Saved GPS routes contain precise coordinates and times. Incoming routes replace current saved routes.</p>')+profile+warning+'<table class="save-review-table"><thead><tr><th scope="col">Stored rows</th><th scope="col">Now</th><th scope="col">File</th></tr></thead><tbody>'+rows+'</tbody></table>'+unknown+'<p class="small">Matching counts do not mean matching records. Profile images, cards, preferences and any newer watch history may also be replaced. Your local login and PIN stay unchanged.</p><p class="small">This clears local E.V.A. learning summaries and turns learning off. If restore fails and prior records are safely recovered, we try to recover the earlier learning summaries. To keep your current data, cancel and export a backup. Close other LIFE EXP tabs first. For watch-only history, use Watch history backup / merge instead.</p><label class="save-review-ack"><input id="lifeRestoreAck" type="checkbox"> I understand that my current save data will be replaced.</label>';
  const overlay=lifeOpenDialog("Review full save import",body,'<div class="life-dialog-actions save-review-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(false)">Cancel</button><button id="lifeRestoreReplace" type="button" class="danger" disabled>Replace data</button></div>');
  return new Promise(resolve=>{lifeDialogResolver=resolve;const ack=overlay.querySelector("#lifeRestoreAck"),replace=overlay.querySelector("#lifeRestoreReplace");ack.addEventListener("change",()=>replace.disabled=!ack.checked);replace.addEventListener("click",()=>{if(ack.checked&&!replace.disabled)lifeCloseDialog(true)})});
 }
@@ -249,7 +256,7 @@ function lifeRollbackSaveKeys(previous,values,written){
 }
 async function lifeRestoreSaveData(save,expected=null){
  const previous=lifeCaptureSaveKeys(),written=new Set();
- const values=Object.fromEntries(LIFE_SAVE_KEYS.map(key=>[key,save.local[key]]));
+ const values=Object.fromEntries(LIFE_SAVE_KEYS.map(key=>[key,(key===LIFE_LOCATION_DIARY_KEY&&save.legacyLocation||key===LIFE_LOCATION_ROUTES_KEY&&save.legacyRoutes)?previous[key]:save.local[key]]));
  if(!LIFE_SAVE_KEYS.every(key=>values[key]===null||typeof values[key]==="string"))throw lifeRestoreIssue("Restore records were not validated","review-changed");
  if(expected&&!LIFE_SAVE_KEYS.every(key=>previous[key]===expected[key]))throw lifeRestoreIssue("Local records changed during review. Import cancelled.","review-changed");
  try{
@@ -317,7 +324,8 @@ async function lifeBuildRawRecoveryData(kind){
 async function exportLifeRawRecovery(kind){
  if(storageGet(KEY_LOGIN)!=="true"||lifeSaveBusy)return;lifeSaveBusy=true;
  try{
-  const payload=await lifeBuildRawRecoveryData(kind);
+  const account=localStorage.getItem(KEY_ACCOUNT),payload=await lifeBuildRawRecoveryData(kind);
+  if((kind==="full"&&(payload.records[LIFE_LOCATION_DIARY_KEY]!==null||payload.records[LIFE_LOCATION_ROUTES_KEY]!==null))||(typeof cfRawHasLocationTags==="function"&&cfRawHasLocationTags(payload.records[CF_STORAGE_KEY]))){if(!await lifeConfirm("Raw recovery may include private location tags, routes or diary bytes, with precise coordinates, times and labels. This file is not encrypted or importable.","Export sensitive location recovery?"))return;if(storageGet(KEY_LOGIN)!=="true"||localStorage.getItem(KEY_ACCOUNT)!==account||Object.keys(payload.records).some(k=>localStorage.getItem(k)!==payload.records[k])){lifeToast("Records changed. Export cancelled.");return}}
   let file=new Blob([JSON.stringify(payload)],{type:"application/json"});
   if(file.size>LIFE_SAVE_MAX_BYTES){
    // Keep exact local records even if embedded images exceed the file limit.
@@ -332,12 +340,13 @@ async function exportLifeRawRecovery(kind){
  finally{lifeSaveBusy=false}
 }
 function openLifeSaveData(){
- lifeOpenDialog("Save Data",'<p class="small">Move your entire LIFE EXP profile and offline records between devices. The file includes profile details and images, Personal and Business finance, calendar, meal and workout plans, tasks, receipt images, cards and preferences. Your PIN and login session are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportLifeSaveData()">Export save data</button><button type="button" class="secondary" onclick="document.getElementById(\'lifeSaveFile\').click()">Import save data</button></div><p class="small" style="margin-top:12px">Your save file is private and not encrypted. Keep it somewhere safe. On a new device, create a local account first, then import here. Import replaces existing save data, not your login. External GIF covers remain links.</p><button type="button" class="secondary full" onclick="openWatchHistoryTransfer()">Watch history backup / merge</button><button type="button" class="secondary full" onclick="exportLifeRawRecovery(&quot;full&quot;)">Raw recovery export (not importable)</button><p class="small">Use only when normal backup validation fails. This separate private file keeps raw records for later repair, but ordinary import cannot read it.</p><input id="lifeSaveFile" class="hidden" type="file" accept=".json,application/json" onchange="readLifeSaveData(event)">');
+ lifeOpenDialog("Save Data",'<p class="small">Move your entire LIFE EXP profile and offline records between devices. The file includes profile details and images, Personal and Business finance, calendar, meal and workout plans, tasks, receipt images, cards, preferences and saved location visits, GPS routes and expense location tags. Location coordinates, timestamps and labels are sensitive and are included unencrypted. Your PIN and login session are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportLifeSaveData()">Export save data</button><button type="button" class="secondary" onclick="document.getElementById(\'lifeSaveFile\').click()">Import save data</button></div><p class="small" style="margin-top:12px">Your save file is private and not encrypted. Keep it somewhere safe. On a new device, create a local account first, then import here. Import replaces existing save data, not your login. External GIF covers remain links.</p><button type="button" class="secondary full" onclick="openWatchHistoryTransfer()">Watch history backup / merge</button><button type="button" class="secondary full" onclick="exportLifeRawRecovery(&quot;full&quot;)">Raw recovery export (not importable)</button><p class="small">Use only when normal backup validation fails. This separate private file keeps raw records for later repair, but ordinary import cannot read it.</p><input id="lifeSaveFile" class="hidden" type="file" accept=".json,application/json" onchange="readLifeSaveData(event)">');
 }
 async function exportLifeSaveData(){
  if(storageGet(KEY_LOGIN)!=="true"||lifeSaveBusy)return;lifeSaveBusy=true;
  try{
-  const payload=await lifeBuildSaveData(),file=new Blob([JSON.stringify(payload)],{type:"application/json"});
+  const account=localStorage.getItem(KEY_ACCOUNT),reviewed=lifeCaptureSaveKeys(),payload=await lifeBuildSaveData(),file=new Blob([JSON.stringify(payload)],{type:"application/json"});
+  if(payload.data.locationDiary?.length||payload.data.locationRoutes?.length||(typeof cfHasLocationTags==="function"&&cfHasLocationTags(payload.data.finances))){if(!await lifeConfirm("This unencrypted backup includes saved location coordinates, timestamps, accuracy and optional labels. Only share it deliberately and keep it private.","Export sensitive location data?"))return;if(storageGet(KEY_LOGIN)!=="true"||localStorage.getItem(KEY_ACCOUNT)!==account||!lifeSaveKeysMatch(reviewed)){lifeToast("Records changed. Export cancelled; review again.");return}}
   if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("Save data is too large to export. Use smaller profile images.");return}
   const mode=await lifeDownloadBlob(file,"life-exp-save-"+lifeDateToday()+".json");
   if(mode==="browser")lifeToast("Full save data exported. Keep the file private.");

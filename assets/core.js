@@ -95,12 +95,13 @@ function lifeScreenFeature(id){
  if(id==="debtScreen")return "debt";
  if(id==="plannerScreen")return "planner";
  if(id==="healthMealHistoryScreen")return "nutrition";
+ if(id==="healthRouteScreen")return "workouts";
  if(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(id))return "watch";
  return null;
 }
 function lifeScreenModule(id){
  if(["financeScreen","cashFlowScreen","cashFlowAccountManagerScreen","cashFlowHistoryScreen","debtScreen","plannerScreen"].includes(id))return "finance";
- if(["healthScreen","healthMealHistoryScreen"].includes(id)||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(id)))return "health";
+ if(["healthScreen","healthMealHistoryScreen","healthRouteScreen"].includes(id)||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(id)))return "health";
  return null;
 }
 function lifeRenderModuleVisibility(){
@@ -209,6 +210,8 @@ function showScreen(id,options={}){
   if(id==="debtScreen"&&typeof renderDebts==="function")renderDebts();
   updateBottomNavigation(id);
   if(typeof evaLearningView==="function")evaLearningView(id);
+  if(typeof lifeLocationScreenChanged==="function")lifeLocationScreenChanged(id);
+  if(typeof lifeRouteScreenChanged==="function")lifeRouteScreenChanged(id);
   window.scrollTo(0,0);
   if(watchDetail)document.getElementById(id+"Title")?.focus({preventScroll:true});
 }
@@ -270,7 +273,7 @@ function updateBottomNavigation(screenId){
   const profileActive=screenId==="profileScreen";
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
   const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen"||screenId==="cashFlowAccountManagerScreen"||screenId==="debtScreen"||screenId==="plannerScreen";
-  const healthActive=screenId==="healthScreen"||screenId==="healthMealHistoryScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(screenId));
+  const healthActive=screenId==="healthScreen"||screenId==="healthMealHistoryScreen"||screenId==="healthRouteScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(screenId));
   const evaActive=screenId==="evaHomeScreen";
   const dashboard=document.getElementById("navDashboard");
   const finance=document.getElementById("navFinance");

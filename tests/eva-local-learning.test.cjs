@@ -136,3 +136,62 @@ test("Invalid or changing profile permissions cannot overwrite an earlier summar
  f.storage.getItem=function(k){if(k===taskKey)f.store.set(profileKey,JSON.stringify({modules:{finance:true,health:false}}));return oldGet.call(this,k)};
  assert.equal(f.run("evaLearningReview()"),false);assert.equal(f.store.get(key),prior);
 });
+test("routine memory is independently opt-in; only explicit reviewed day/category totals persist, no source reads",async()=>{
+ const f=fixture();await f.run("evaLearningEnable()");assert.equal(f.memory.routines,undefined);
+ f.els.evaLearningRoutineCategory.value="work";f.run("evaLearningRoutineRender()");
+ f.els.evaLearningRoutineCount.value="3";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),false);
+ f.confirm=false;assert.equal(await f.run("evaLearningRoutineToggle({isTrusted:true})"),false);assert.equal(f.memory.routines,undefined);
+ f.confirm=true;assert.equal(await f.run("evaLearningRoutineToggle({isTrusted:false})"),false);
+ const locationKeys=["life_exp_location_diary_v1","life_exp_location_routes_v1","life_exp_cashflow_v1"];
+ for(const k of locationKeys)f.store.set(k,'{"label":"PRIVATE LOCATION","latitude":1.25,"longitude":2.75}');
+ const original=locationKeys.map(k=>f.store.get(k));const n=f.reads.length;
+ assert.equal(await f.run("evaLearningRoutineToggle({isTrusted:true})"),true);
+ assert.deepEqual(f.memory.routines,{enabled:true,days:[]});
+ f.els.evaLearningRoutineCount.value="3";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),true);
+ assert.deepEqual(f.memory.routines,{enabled:true,days:[{date:day,counts:{work:3}}]});
+ f.els.evaLearningRoutineCount.value="2";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),true);
+ assert.deepEqual(f.memory.routines.days[0].counts,{work:2});
+ f.els.evaLearningRoutineCategory.value="errands";f.run("evaLearningRoutineSelect({isTrusted:true})");f.els.evaLearningRoutineCount.value="1";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),true);
+ assert.deepEqual(f.memory.routines.days[0].counts,{work:2,errands:1});
+ f.els.evaLearningRoutineCount.value="0";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),true);
+ assert.deepEqual(f.memory.routines.days[0].counts,{work:2});
+ assert.ok(!locationKeys.some(k=>f.reads.slice(n).includes(k)));assert.deepEqual(locationKeys.map(k=>f.store.get(k)),original);
+ assert.doesNotMatch(f.store.get(key),/PRIVATE LOCATION|latitude|longitude|timestamp/);
+ for(const value of ["21","-1","1.5","1e1",""]){f.els.evaLearningRoutineCategory.value="work";f.run("evaLearningRoutineSelect({isTrusted:true})");f.els.evaLearningRoutineCount.value=value;assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),false)}
+ assert.deepEqual(f.memory.routines.days[0].counts,{work:2});
+});
+test("routine pause, stale day and account changes, clear confirmation, main reset and restore preserve safety",async()=>{
+ const f=fixture();await f.run("evaLearningEnable()");f.els.evaLearningRoutineCategory.value="work";await f.run("evaLearningRoutineToggle({isTrusted:true})");
+ f.els.evaLearningRoutineCount.value="1";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),true);
+ f.date="2027-01-03";f.els.evaLearningRoutineCount.value="2";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),false);
+ f.els.evaLearningRoutineCount.value="2";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),true);
+ await f.run("evaLearningRoutineToggle({isTrusted:true})");assert.equal(f.memory.routines.enabled,false);
+ const snapshot=f.store.get(key);f.els.evaLearningRoutineCount.value="4";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),false);assert.equal(f.store.get(key),snapshot);
+ f.confirm=false;await f.run("evaLearningRoutineClear({isTrusted:true})");assert.equal(f.store.get(key),snapshot);
+ f.confirm=true;f.ctx.tx=f.run("evaLearningPrepareRestore()");assert.equal(f.memory.routines,undefined);assert.equal(f.run("evaLearningFinishRestore(tx,true)"),true);assert.equal(f.store.get(key),snapshot);
+ await f.run("evaLearningRoutineClear({isTrusted:true})");assert.equal(f.memory.routines,undefined);assert.equal(f.memory.enabled,true);assert.ok(f.memory.summaries.length>0);
+ await f.run("evaLearningRoutineToggle({isTrusted:true})");await f.run("evaLearningReset()");assert.equal(f.memory,null);
+});
+test("routine schema rejects raw values, unknown categories, duplicate dates, oversized counts, and future-clock reviews",async()=>{
+ const f=fixture();await f.run("evaLearningEnable()");const legacy=f.memory;
+ const valid={enabled:true,days:[{date:day,counts:{work:1}}]};
+ f.ctx.candidate={...legacy,routines:valid};assert.equal(f.run("evaLearningRecordValid(candidate)"),true);
+ for(const routine of [
+  {...valid,latitude:1}, {...valid,days:[{date:day,counts:{home:1}}]},
+  {...valid,days:[{date:day,counts:{work:21}}]}, {...valid,days:[{date:day,counts:{work:0}}]},
+  {...valid,days:[{date:day,counts:{work:1},timestamp:1}]}, {...valid,days:[valid.days[0],valid.days[0]]},
+  {...valid,days:[{date:day,counts:{}}]}, {...valid,enabled:"yes"}]){
+  f.ctx.candidate={...legacy,routines:routine};assert.equal(f.run("evaLearningRecordValid(candidate)"),false);
+ }
+ f.store.set(key,JSON.stringify({...legacy,routines:{enabled:true,days:[{date:"2027-01-03",counts:{work:1}}]}}));assert.equal(f.run("evaLearningRead().status"),"clock");
+});
+test("routine retention is bounded and does not read location records during automatic review",async()=>{
+ const f=fixture();await f.run("evaLearningEnable()");f.els.evaLearningRoutineCategory.value="work";await f.run("evaLearningRoutineToggle({isTrusted:true})");
+ const dates=Array.from({length:90},(_,i)=>{const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-89+i);return d.toISOString().slice(0,10)});
+ f.store.set(key,JSON.stringify({...f.memory,routines:{enabled:true,days:dates.map(date=>({date,counts:{work:1}}))}}));
+ for(const source of ["tasks","meals","workouts"])f.run("evaLearningToggleSource('"+source+"')");
+ f.date="2027-01-03";const n=f.reads.length;assert.equal(f.run("evaLearningReview()"),true);
+ assert.equal(f.memory.routines.days.length,89);assert.ok(!f.reads.slice(n).includes(taskKey)&&!f.reads.slice(n).includes(healthKey));
+ f.run("evaLearningRender()");f.els.evaLearningRoutineCount.value="1";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),true);assert.equal(f.memory.routines.days.length,90);
+ f.fail("noop");f.els.evaLearningRoutineCount.value="2";assert.equal(f.run("evaLearningRoutineSave({isTrusted:true})"),false);assert.equal(f.run("evaLearningPausedHere"),true);
+});

@@ -1880,3 +1880,14 @@ body.light .eva-teaser-eyes,body.light .eva-teaser-smile{filter:none}
 #healthScreen .health-tab-strip[data-visible-tabs="1"]{grid-template-columns:minmax(0,1fr)}
 #healthScreen .health-tab-strip[data-visible-tabs="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 #healthScreen .health-tab-strip[data-visible-tabs="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+.life-location-preview{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.5}
+
+/* Optional transaction location: a compact local-only review, not a map. */
+.location-expense{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--panel2);overflow-wrap:anywhere}.location-expense[hidden],#cfExpenseLocationFix[hidden]{display:none!important}.location-expense .cashflow-form-actions{flex-wrap:wrap;margin-top:8px}.location-expense .cashflow-form-actions button{min-width:105px;min-height:44px;font-size:12px}.location-expense .small{margin:5px 0;line-height:1.45}#cfExpenseLocationFix{padding:8px 0;font-variant-numeric:tabular-nums}
+
+.life-route-plot {width:100%;height:auto;max-height:180px;color:var(--text);border-radius:12px;background:rgba(120,140,160,.09);margin:8px 0}
+.life-route-plot[hidden] {display:none}
+#healthRouteScreen .health-focus-grid strong{display:block;font-size:1.35rem;overflow-wrap:anywhere}
+#healthRouteScreen .cashflow-form-actions {flex-wrap:wrap}
+#lifeRouteHistory .account-row-name{min-width:0;overflow-wrap:anywhere}
