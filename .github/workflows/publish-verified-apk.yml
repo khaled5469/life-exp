@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK 236
+on:
+  push:
+    branches: [apk-release-build236]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '8494c88637b8c1d40bbed91af70c552824475ba44e1e469595ad36da523bbe15  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '302b1ccd18702863f8bcb2d2f9dac3aeeb243afc61c11ec5dd0c2f80394ac04e  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-236 LIFE-EXP.apk -R "$GH_REPO" --target 0a7275ed927b02c3232d6e7f8355070dbc3f72cf --title 'LIFE EXP Alpha 1 · Build 236' --notes 'Five updates: safer task editing; account-specific CSV imports; supported text PDF statement reading entirely offline (scans, password-protected and unfamiliar layouts require CSV); postpaid subscription missed-cycle estimates separate from actual bills; reusable My foods calories per unit and quantity for meal plans and diary. 309 JS and 16 native host/harness checks passed, synthetic mobile browser tests passed. Physical Android and specific bank PDF layouts not yet verified. Export a private backup before updating.' --latest
