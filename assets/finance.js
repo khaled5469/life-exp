@@ -279,52 +279,83 @@ function setCashFlowTab(tab){if(!["transactions","accounts","budgets","reports"]
 let cfTrendBuckets = [];
 
 function cfDateOnly(date){
- return new Date(date.getFullYear(),date.getMonth(),date.getDate());
+ const day=new Date(date);day.setHours(0,0,0,0);return day;
+}
+// Actual ledger views share a local-calendar cutoff. All stored entries stay in
+// history; integer sen are summed exactly, with decimal half-up rounding for
+// older fractional-sen values. Numbers are used only for chart coordinates
+// and legacy numeric read-model fields; displayed amounts use exact sen.
+function cfToSen(value){
+ if(value===null||value===undefined||value===""||!["number","string"].includes(typeof value))return null;
+ const n=Number(value);if(!Number.isFinite(n))return null;
+ const [mantissa,exponent="0"]=Math.abs(n).toString().toLowerCase().split("e"),[whole,fraction=""]=mantissa.split(".");
+ const digits=BigInt(whole+fraction),shift=2+Number(exponent)-fraction.length;
+ let sen;
+ if(shift>=0)sen=digits*10n**BigInt(shift);else{const divisor=10n**BigInt(-shift);sen=(digits+divisor/2n)/divisor}
+ return n<0?-sen:sen;
+}
+function cfSenMoney(sen){const n=sen<0n?-sen:sen;return "RM "+(sen<0n?"-":"")+(n/100n).toLocaleString("en-MY")+"."+String(n%100n).padStart(2,"0")}
+function cfSenNumber(sen){const n=Number(sen)/100;return Number.isFinite(n)?Math.max(-1e300,Math.min(1e300,n)):sen<0n?-1e300:1e300}
+function cfLedgerDate(value){return typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T12:00:00Z"))&&new Date(value+"T12:00:00Z").toISOString().slice(0,10)===value}
+function cfLedgerEntries(transactions,asOf){
+ const actual=[],future=[];let invalidCount=0;
+ for(const t of transactions||[]){
+  if(!t||!cfLedgerDate(t.date)||!["income","expense","transfer"].includes(t.type)){invalidCount++;continue}
+  const sen=cfToSen(t.amount);if(sen===null||sen<=0n){invalidCount++;continue}
+  (t.date<=asOf?actual:future).push({t,sen});
+ }
+ return {actual,future,invalidCount};
+}
+function cfFlowTotals(entries,month=null){
+ let incomeSen=0n,expenseSen=0n,incomeCount=0,expenseCount=0,transferCount=0;
+ for(const {t,sen} of entries){if(month!==null&&t.date.slice(0,7)!==month)continue;if(t.type==="income"){incomeSen+=sen;incomeCount++}else if(t.type==="expense"){expenseSen+=sen;expenseCount++}else transferCount++}
+ return {incomeSen,expenseSen,netSen:incomeSen-expenseSen,incomeCount,expenseCount,transferCount,count:incomeCount+expenseCount+transferCount};
+}
+function cfLedgerSnapshot(space,asOf=cfToday()){
+ const {actual,future,invalidCount}=cfLedgerEntries(space.transactions,asOf),month=asOf.slice(0,7),byName=new Map();
+ let openingSen=0n,unassignedSen=0n;
+ const all=(space.accounts||[]).map(a=>{const opening=cfToSen(a.opening)||0n;openingSen+=opening;const row={...a,balanceSen:opening,monthIncomeSen:0n,monthExpenseSen:0n,count:0,futureCount:0};if(!byName.has(a.name))byName.set(a.name,[]);byName.get(a.name).push(row);return row});
+ for(const {t,sen} of actual){
+  const from=byName.get(t.account)||[];
+  if(t.type==="transfer"){
+   // Internal transfers are never income/expense. Both endpoints affect
+   // their respective balance, including archived accounts. Unknown legacy
+   // endpoints do not manufacture an external cash movement.
+   if(t.account===t.toAccount)continue;
+   const to=byName.get(t.toAccount)||[];
+   from.forEach(a=>{a.balanceSen-=sen;a.count++});to.forEach(a=>{a.balanceSen+=sen;a.count++});
+  }else{
+   const income=t.type==="income",delta=income?sen:-sen;
+   if(!from.length)unassignedSen+=delta;
+   from.forEach(a=>{a.balanceSen+=delta;a.count++;if(t.date.slice(0,7)===month){if(income)a.monthIncomeSen+=sen;else a.monthExpenseSen+=sen}});
+  }
+ }
+ for(const {t} of future){const linked=new Set([...(byName.get(t.account)||[]),...(t.type==="transfer"?(byName.get(t.toAccount)||[]):[])]);linked.forEach(a=>a.futureCount++)}
+ for(const a of all){a.balance=cfSenNumber(a.balanceSen);a.monthIncome=cfSenNumber(a.monthIncomeSen);a.monthExpense=cfSenNumber(a.monthExpenseSen)}
+ const active=all.filter(a=>!a.archived),archived=all.filter(a=>a.archived),sum=rows=>rows.reduce((v,a)=>v+a.balanceSen,0n);
+ const netSen=sum(active),archivedSen=sum(archived),positiveSen=sum(active.filter(a=>a.balanceSen>=0n)),negativeSen=-sum(active.filter(a=>a.balanceSen<0n)),flow=cfFlowTotals(actual),monthly=cfFlowTotals(actual,month);
+ return {asOf,all,active,archived,netSen,archivedSen,unassignedSen,positiveSen,negativeSen,recordedSen:openingSen+flow.netSen,monthly,actual,future,futureCount:future.length,invalidCount,net:cfSenNumber(netSen),positive:cfSenNumber(positiveSen),negative:cfSenNumber(negativeSen)};
 }
 function cfDateKey(date){
- return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+ return [String(date.getFullYear()).padStart(4,"0"),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
 }
 function cfPeriodLabel(period){
  return ({month:"This month",quarter:"Quarterly",year:"This year",all:"All time"})[period]||"This month";
 }
-function cfBuildTrendBuckets(transactions,period){
- const now=cfDateOnly(new Date()),buckets=[];
- let start=new Date(now);
- if(period==="month"){
-  start=new Date(now.getFullYear(),now.getMonth(),1);
- }else if(period==="quarter"){
-  start=new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1);
- }else if(period==="year"){
-  start=new Date(now.getFullYear(),0,1);
- }else{
-  let earliest=null;
-  transactions.forEach(t=>{
-   const d=new Date(t.date+"T00:00:00");
-   if(!isNaN(d)&&d<=now&&(!earliest||d<earliest))earliest=d;
-  });
-  start=earliest?new Date(earliest.getFullYear(),earliest.getMonth(),1):new Date(now.getFullYear(),now.getMonth()-11,1);
+function cfBuildTrendBuckets(transactions,period,asOf=cfDateKey(cfDateOnly(new Date()))){
+ const now=cfDateOnly(new Date(asOf+"T12:00:00")),buckets=[],actual=cfLedgerEntries(transactions,asOf).actual;
+ let start=new Date(now);start.setDate(1);
+ if(period==="quarter")start.setMonth(Math.floor(now.getMonth()/3)*3,1);
+ else if(period==="year")start.setMonth(0,1);
+ else if(period!=="month"){
+  let earliest=null;for(const {t} of actual)if(earliest===null||t.date<earliest)earliest=t.date;
+  if(earliest){start=cfDateOnly(new Date(earliest+"T12:00:00"));start.setDate(1)}else start.setMonth(now.getMonth()-11,1);
  }
- if(period==="month"){
-  for(let d=new Date(start);d<=now;d.setDate(d.getDate()+1)){
-   buckets.push({key:cfDateKey(d),label:d.toLocaleDateString("en-MY",{day:"numeric",month:"short"}),income:0,expense:0,net:0});
-  }
- }else{
-  for(let d=new Date(start.getFullYear(),start.getMonth(),1);d<=now;d.setMonth(d.getMonth()+1)){
-   buckets.push({key:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),label:d.toLocaleDateString("en-MY",{month:"short",year:"2-digit"}),income:0,expense:0,net:0});
-  }
- }
- const lookup=new Map(buckets.map((b,i)=>[b.key,i]));
- transactions.forEach(t=>{
-  const date=new Date(t.date+"T00:00:00");
-  if(isNaN(date)||date>now)return;
-  const key=period==="month"?cfDateKey(date):date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
-  const index=lookup.get(key);
-  if(index===undefined)return;
-  const amount=Number(t.amount)||0;
-  if(t.type==="income")buckets[index].income+=amount;
-  else if(t.type==="expense")buckets[index].expense+=amount;
- });
- buckets.forEach(b=>b.net=b.income-b.expense);
+ if(period==="month")for(let d=new Date(start);d<=now;d.setDate(d.getDate()+1))buckets.push({key:cfDateKey(d),label:d.toLocaleDateString("en-MY",{day:"numeric",month:"short"}),incomeSen:0n,expenseSen:0n});
+ else for(let d=new Date(start);d<=now;d.setMonth(d.getMonth()+1))buckets.push({key:cfDateKey(d).slice(0,7),label:d.toLocaleDateString("en-MY",{month:"short",year:"2-digit"}),incomeSen:0n,expenseSen:0n});
+ const lookup=new Map(buckets.map(b=>[b.key,b]));
+ for(const {t,sen} of actual){const b=lookup.get(period==="month"?t.date:t.date.slice(0,7));if(!b)continue;if(t.type==="income")b.incomeSen+=sen;else if(t.type==="expense")b.expenseSen+=sen}
+ for(const b of buckets){b.netSen=b.incomeSen-b.expenseSen;b.income=cfSenNumber(b.incomeSen);b.expense=cfSenNumber(b.expenseSen);b.net=cfSenNumber(b.netSen)}
  return buckets;
 }
 function cfShowTrendPoint(index){
@@ -333,9 +364,9 @@ function cfShowTrendPoint(index){
  const detail=document.getElementById("cfTrendDetail");
  if(!detail)return;
  detail.innerHTML="<strong>"+cfEscape(b.label)+"</strong>"+
-  "<div>Income: <span class='cf-positive'>"+cfMoney(b.income)+"</span></div>"+
-  "<div>Expenses: <span class='cf-negative'>"+cfMoney(b.expense)+"</span></div>"+
-  "<div>Net cash flow: <strong class='"+(b.net>=0?"cf-positive":"cf-negative")+"'>"+cfMoney(b.net)+"</strong></div>";
+  "<div>Income: <span class='cf-positive'>"+cfSenMoney(b.incomeSen)+"</span></div>"+
+  "<div>Expenses: <span class='cf-negative'>"+cfSenMoney(b.expenseSen)+"</span></div>"+
+  "<div>Net cash flow: <strong class='"+(b.net>=0?"cf-positive":"cf-negative")+"'>"+cfSenMoney(b.netSen)+"</strong></div>";
 }
 let cfSelectedSeries=null;
 function toggleCashFlowSeries(key){
@@ -422,7 +453,7 @@ function cfRenderTrendChart(buckets){
  });
  buckets.forEach((b,i)=>{
   series.forEach(s=>{
-   const aria=cfEscape(b.label+" "+s.key+" "+cfMoney(b[s.key]));
+   const aria=cfEscape(b.label+" "+s.key+" "+cfSenMoney(b[s.key+"Sen"]));
    svg+='<circle cx="'+x(i)+'" cy="'+y(b[s.key])+'" r="10" fill="transparent" class="cashflow-chart-point" onclick="cfShowTrendPoint('+i+')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){cfShowTrendPoint('+i+');event.preventDefault()}" tabindex="0" role="button" aria-label="'+aria+'"/>';
   });
  });
@@ -432,38 +463,19 @@ function cfRenderTrendChart(buckets){
  cfShowTrendPoint(buckets.length-1);
 }
 function renderCashFlow(){
- const space=cfSpace(),tx=space.transactions||[],now=new Date();
- const month=tx.filter(t=>{
-  const d=new Date(t.date+"T12:00:00");
-  return !isNaN(d)&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();
- });
- const sum=(list,type)=>list.filter(t=>t.type===type).reduce((a,t)=>a+Number(t.amount||0),0);
- const income=sum(month,"income"),expense=sum(month,"expense");
- const balance=(space.accounts||[]).reduce((a,x)=>a+Number(x.opening||0),0)+sum(tx,"income")-sum(tx,"expense");
+ const space=cfSpace(),asOf=cfToday(),ledger=cfLedgerSnapshot(space,asOf),month=ledger.monthly;
  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
- set("cfTotalBalance",cfDisplayAccountMoney(balance));
- set("cfAccountCount",(space.accounts||[]).filter(a=>!a.archived).length+" active · recorded history incl. archived/unassigned");
- set("cfMonthIncome",cfMoney(income));
- set("cfMonthExpense",cfMoney(expense));
- set("cfIncomeCount",month.filter(t=>t.type==="income").length+" transactions");
- set("cfExpenseCount",month.filter(t=>t.type==="expense").length+" transactions");
- const period=document.getElementById("cfPeriod")?.value||"month";
- const buckets=cfBuildTrendBuckets(tx,period);
- const periodIncome=buckets.reduce((a,b)=>a+b.income,0);
- const periodExpense=buckets.reduce((a,b)=>a+b.expense,0);
- const net=periodIncome-periodExpense;
- set("cfPeriodIncome",cfMoney(periodIncome));
- set("cfPeriodExpense",cfMoney(periodExpense));
- set("cfNetFlow",cfMoney(net));
-  cfApplyNetFlowMode();
- set("cfNetFlowPeriod",cfPeriodLabel(period));
- const netElement=document.getElementById("cfNetFlow");
- if(netElement)netElement.className=net>=0?"cf-positive":"cf-negative";
- cfRenderTrendChart(buckets);
- renderCashFlowTransactions();
- renderCashFlowAccounts();
- renderCashFlowBudgets();
- renderCashFlowReports();
+ set("cfTotalBalance",cfDisplaySen(ledger.recordedSen));
+ const title=document.getElementById("cfTotalBalance")?.closest?.(".cashflow-summary-card")?.querySelector("span");if(title)title.textContent="All recorded balance · through today";
+ set("cfAccountCount","Active today: "+cfDisplaySen(ledger.netSen)+" · Includes archived/unassigned in total · "+ledger.futureCount+" future excluded"+(ledger.invalidCount?" · "+ledger.invalidCount+" invalid record(s) excluded":""));
+ set("cfMonthIncome",cfSenMoney(month.incomeSen));set("cfMonthExpense",cfSenMoney(month.expenseSen));
+ set("cfIncomeCount",month.incomeCount+(month.incomeCount===1?" transaction":" transactions")+" through today");set("cfExpenseCount",month.expenseCount+(month.expenseCount===1?" transaction":" transactions")+" through today");
+ const period=document.getElementById("cfPeriod")?.value||"month",buckets=cfBuildTrendBuckets(space.transactions||[],period,asOf);
+ const income=buckets.reduce((a,b)=>a+b.incomeSen,0n),expense=buckets.reduce((a,b)=>a+b.expenseSen,0n),net=income-expense;
+ set("cfPeriodIncome",cfSenMoney(income));set("cfPeriodExpense",cfSenMoney(expense));set("cfNetFlow",cfSenMoney(net));
+ cfApplyNetFlowMode();set("cfNetFlowPeriod",cfPeriodLabel(period)+" · through today");
+ const netElement=document.getElementById("cfNetFlow");if(netElement)netElement.className=net>=0n?"cf-positive":"cf-negative";
+ cfRenderTrendChart(buckets);renderCashFlowTransactions(asOf);renderCashFlowAccounts(space,asOf,ledger);renderCashFlowBudgets(space,asOf);renderCashFlowReports(space,asOf,ledger);
 }
 function cfEmpty(message){return '<div class="cashflow-empty">'+message+'</div>'}
 function cfRefreshHistoryAccountOptions(selected){
@@ -570,22 +582,22 @@ async function cfDeleteSelectedTransactions(){
  const removed=space.transactions.filter(t=>cfSelectedTransactionIds.includes(String(t.id)));space.transactions=(space.transactions||[]).filter(t=>!cfSelectedTransactionIds.includes(String(t.id)));
  if(cfSave(data)){for(const t of removed)if(t.receiptId)await receiptDeleteBlob(t.receiptId);cfSelectedTransactionIds=[];cfExitBulkSelectMode();renderCashFlow();}
 }
-function cfTransactionRow(t){
+function cfTransactionRow(t,asOf=cfToday()){
  const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense",sign=type==="transfer"?"⇄ ":type==="income"?"+":"−",selected=cfSelectedTransactionIds.includes(String(t.id));
- return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'" tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(t.receiptId?' <small class="small" aria-label="Receipt attached">📎</small>':"")+(type==="transfer"?'<small class="small" style="display:block">'+cfEscape(t.account)+' → '+cfEscape(t.toAccount)+'</small>':"")+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ return '<div class="cashflow-item cf-transaction-row '+(selected?"cf-selected":"")+(cfBulkSelectMode?" cf-selectable":"")+'" data-cf-transaction-id="'+cfEscape(String(t.id))+'" role="'+(cfBulkSelectMode?"checkbox":"button")+'" aria-checked="'+selected+'" tabindex="0"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(cfLedgerDate(t.date)&&t.date>asOf?'<small class="small" style="display:block">Future · '+cfEscape(cfDate(t.date))+'</small>':'')+(t.receiptId?' <small class="small" aria-label="Receipt attached">📎</small>':"")+(type==="transfer"?'<small class="small" style="display:block">'+cfEscape(t.account)+' → '+cfEscape(t.toAccount)+'</small>':"")+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
-function cfTransactionPreviewRow(t){
+function cfTransactionPreviewRow(t,asOf=cfToday()){
  const type=t.type==="transfer"?"transfer":t.type==="income"?"income":"expense";
  const sign=type==="transfer"?"⇄ ":type==="income"?"+":"−";
- return '<div class="cashflow-item"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
+ return '<div class="cashflow-item"><span class="cashflow-item-description '+type+'">'+cfEscape(t.title)+(cfLedgerDate(t.date)&&t.date>asOf?'<small class="small" style="display:block">Future · '+cfEscape(cfDate(t.date))+'</small>':'')+'</span><span class="cashflow-item-amount '+type+'">'+sign+cfMoney(t.amount)+'</span></div>';
 }
-function renderCashFlowTransactions(){
+function renderCashFlowTransactions(asOf=cfToday()){
  const list=cfSortedTransactions();
  const preview=list.slice(0,5);
- document.getElementById("cfTransactionList").innerHTML=preview.length?preview.map(cfTransactionPreviewRow).join(""):cfEmpty("No transactions yet. Add your first income or expense.");
- renderCashFlowHistory();
+ document.getElementById("cfTransactionList").innerHTML=preview.length?preview.map(t=>cfTransactionPreviewRow(t,asOf)).join(""):cfEmpty("No transactions yet. Add your first income or expense.");
+ renderCashFlowHistory(asOf);
 }
-function renderCashFlowHistory(){
+function renderCashFlowHistory(asOf=cfToday()){
  const search=(document.getElementById("cfAllSearch")?.value||"").toLowerCase(),type=document.getElementById("cfAllTypeFilter")?.value||"all",category=document.getElementById("cfAllCategoryFilter")?.value||"all";
  const all=cfSortedTransactions(),cat=document.getElementById("cfAllCategoryFilter");
  if(cat){const selected=cat.value,categories=[...new Set(all.map(t=>t.category==null||t.category===""?"__uncategorized__":String(t.category)))].sort();cat.innerHTML='<option value="all">All categories</option>'+categories.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c==="__uncategorized__"?"Uncategorized":c)+'</option>').join("");cat.value=Array.from(cat.options).some(option=>option.value===selected)?selected:"all"}
@@ -593,7 +605,7 @@ function renderCashFlowHistory(){
  const filtered=all.filter(t=>(accountFilter==="all"||(accountFilter==="__unassigned__"?!accounts.some(a=>a.name===t.account):selectedAccount&&cfTransactionLinked(t,selectedAccount.name)))&&(type==="all"||t.type===type)&&(category==="all"||(category==="__uncategorized__"?t.category==null||t.category==="":t.category===category))&&[t.title,cfCategoryLabel(t.category),t.note,t.account,t.toAccount].join(" ").toLowerCase().includes(search));
  document.getElementById("cfAllTransactionCount").textContent=filtered.length+" records";
  const list=document.getElementById("cfAllTransactionList");
- list.innerHTML=filtered.length?filtered.map(cfTransactionRow).join(""):cfEmpty("No matching transactions found.");
+ list.innerHTML=filtered.length?filtered.map(t=>cfTransactionRow(t,asOf)).join(""):cfEmpty("No matching transactions found.");
  cfBindTransactionInteractions();
 }
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -658,16 +670,11 @@ function cfTransferValid(t,space){
  const cents=Math.round(t.amount*100);
  return t.type==="transfer"&&typeof t.account==="string"&&typeof t.toAccount==="string"&&t.account!==t.toAccount&&space.accounts.some(a=>a.name===t.account)&&space.accounts.some(a=>a.name===t.toAccount)&&Number.isSafeInteger(cents)&&cents>0&&Math.abs(t.amount*100-cents)<0.0001&&lifeValidDate(t.date);
 }
-function cfAccountStats(space,a,asOf=null){
- const transactions=(space.transactions||[]).filter(t=>cfTransactionLinked(t,a.name)&&(!asOf||t.date<=asOf)),month=(asOf||cfToday()).slice(0,7);
- let income=0,expense=0,monthIncome=0,monthExpense=0,transferNet=0;
- for(const t of transactions){const amount=Math.round(Number(t.amount||0)*100);if(!Number.isFinite(amount))continue;if(t.type==="transfer"){transferNet+=t.toAccount===a.name?amount:-amount}else if(t.type==="income"){income+=amount;if(t.date?.slice(0,7)===month)monthIncome+=amount}else if(t.type==="expense"){expense+=amount;if(t.date?.slice(0,7)===month)monthExpense+=amount}}
- return {balance:(Math.round(Number(a.opening||0)*100)+income-expense+transferNet)/100,monthIncome:monthIncome/100,monthExpense:monthExpense/100,count:transactions.length};
+function cfAccountStats(space,a,asOf=cfToday()){
+ const rows=cfLedgerSnapshot(space,asOf||cfToday()).all;
+ return rows.find(r=>a.id!==undefined&&String(r.id)===String(a.id))||rows.find(r=>r.name===a.name)||{balance:0,balanceSen:0n,monthIncome:0,monthIncomeSen:0n,monthExpense:0,monthExpenseSen:0n,count:0,futureCount:0};
 }
-function cfAccountOverview(space){
- const all=(space.accounts||[]).map(a=>({...a,...cfAccountStats(space,a)})),active=all.filter(a=>!a.archived),archived=all.filter(a=>a.archived);
- return {active,archived,net:active.reduce((s,a)=>s+Math.round(a.balance*100),0)/100,positive:active.filter(a=>a.balance>=0).reduce((s,a)=>s+Math.round(a.balance*100),0)/100,negative:active.filter(a=>a.balance<0).reduce((s,a)=>s+Math.round(-a.balance*100),0)/100};
-}
+function cfAccountOverview(space,asOf=cfToday()){return cfLedgerSnapshot(space,asOf)}
 async function openCashFlowTransfer(id=null,presetId=null){
  const scope=cfScope,space=cfLoad()[scope],old=id==null?null:space.transactions.find(t=>String(t.id)===String(id)&&t.type==="transfer");
  if(id!=null&&!old)return lifeToast("Transfer not found.");
@@ -686,30 +693,31 @@ async function openCashFlowTransfer(id=null,presetId=null){
   if(cfSave(latest)){cfCloseModal();renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();lifeToast("Transfer recorded. No money was moved by the app.")}
  });
 }
-function cfBalanceDifference(recorded,statement){return (Math.round(statement*100)-Math.round(recorded*100))/100}
+function cfBalanceDifference(recorded,statement){return cfSenNumber((cfToSen(statement)||0n)-(cfToSen(recorded)||0n))}
 async function cfCompareManagedBalance(){
  const a=managedAccount(),scope=cfScope;if(!a)return;
  const result=await lifeAskForm("Compare statement balance",[{label:"Statement date",type:"date",value:cfToday(),required:true},{label:"Actual balance (RM)",type:"number",step:"0.01",value:"",required:true,placeholder:"Enter your bank or cash balance"}],"Compare");
  if(!result)return;const amount=Number(result[1]),date=result[0];
  if(!lifeValidDate(date)||date>cfToday()||!result[1].trim()||!Number.isFinite(amount)||Math.abs(amount)>1000000000)return lifeToast("Enter a valid statement date and balance.");
  const current=cfLoad()[scope],account=current.accounts.find(x=>String(x.id)===String(a.id));if(!account)return;
- const recorded=cfAccountStats(current,account,date).balance,diff=cfBalanceDifference(recorded,amount);
- lifeOpenDialog("Balance check",'<p class="small">'+cfEscape(account.name)+' · '+cfEscape(plannerDateText(date))+'</p><div class="account-overview-split"><div><span>Recorded balance</span><strong>'+cfMoney(recorded)+'</strong></div><div><span>Actual balance</span><strong>'+cfMoney(amount)+'</strong></div></div><p class="account-overview-balance">'+(diff===0?"Balances match":cfMoney(Math.abs(diff))+" difference")+'</p><p class="small">'+(diff===0?"No difference found in the recorded total. This does not verify individual transactions.":diff>0?"Actual balance is higher. Review missing income or transfers, duplicate expenses, and the opening balance.":"Actual balance is lower. Review missing expenses or transfers, duplicate income, and the opening balance.")+' Nothing was changed. Use account history to review. </p><button type="button" class="secondary full" onclick="lifeCloseDialog(null)">Done</button>');
+ const recorded=cfAccountStats(current,account,date).balanceSen,diff=(cfToSen(amount)||0n)-recorded;
+ lifeOpenDialog("Balance check",'<p class="small">'+cfEscape(account.name)+' · '+cfEscape(plannerDateText(date))+'</p><div class="account-overview-split"><div><span>Recorded balance</span><strong>'+cfSenMoney(recorded)+'</strong></div><div><span>Actual balance</span><strong>'+cfSenMoney(cfToSen(amount)||0n)+'</strong></div></div><p class="account-overview-balance">'+(diff===0n?"Balances match":cfSenMoney(diff<0n?-diff:diff)+" difference")+'</p><p class="small">'+(diff===0n?"No difference found in the recorded total. This does not verify individual transactions.":diff>0n?"Actual balance is higher. Review missing income or transfers, duplicate expenses, and the opening balance.":"Actual balance is lower. Review missing expenses or transfers, duplicate income, and the opening balance.")+' Opening balance is carried in without a recorded date. Nothing was changed. Use account history to review. </p><button type="button" class="secondary full" onclick="lifeCloseDialog(null)">Done</button>');
 }
 function cfDisplayAccountMoney(value){return cfAccountAmountsHidden?"••••":cfMoney(value)}
+function cfDisplaySen(sen){return cfAccountAmountsHidden?"••••":cfSenMoney(sen)}
 function cfToggleAccountAmounts(){cfAccountAmountsHidden=!cfAccountAmountsHidden;renderCashFlow();if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager()}
 function cfAccountRow(a){
- return '<button type="button" class="account-row" data-account-id="'+cfEscape(a.id)+'" onclick="openCashFlowAccountManager(this.dataset.accountId)"><span class="account-type-icon">'+cfAccountIcon(cfAccountType(a))+'</span><span class="account-row-name"><strong>'+cfEscape(a.name)+'</strong><small>'+a.count+' linked '+(a.count===1?"record":"records")+'</small></span><strong class="account-row-balance '+(a.balance<0?"cf-negative":"")+'">'+cfDisplayAccountMoney(a.balance)+'</strong><span aria-hidden="true" class="account-chevron">›</span></button>';
+ return '<button type="button" class="account-row" data-account-id="'+cfEscape(a.id)+'" onclick="openCashFlowAccountManager(this.dataset.accountId)"><span class="account-type-icon">'+cfAccountIcon(cfAccountType(a))+'</span><span class="account-row-name"><strong>'+cfEscape(a.name)+'</strong><small>'+a.count+' through today'+(a.futureCount?' · '+a.futureCount+' future':'')+'</small></span><strong class="account-row-balance '+(a.balanceSen<0n?"cf-negative":"")+'">'+cfDisplaySen(a.balanceSen)+'</strong><span aria-hidden="true" class="account-chevron">›</span></button>';
 }
-function renderCashFlowAccounts(){
- const overview=cfAccountOverview(cfSpace()),target=document.getElementById("cfAccountList");
+function renderCashFlowAccounts(space=cfSpace(),asOf=cfToday(),overview=cfAccountOverview(space,asOf)){
+ const target=document.getElementById("cfAccountList");
  if(!target)return;
  const summary=document.getElementById("cfAccountOverview");
- summary.innerHTML='<div class="account-overview-title"><span class="small">Active account balance</span><button type="button" class="account-privacy" onclick="cfToggleAccountAmounts()" aria-pressed="'+cfAccountAmountsHidden+'">'+(cfAccountAmountsHidden?"Show balances":"Hide balances")+'</button></div><strong class="account-overview-balance '+(overview.net<0?"cf-negative":"")+'">'+cfDisplayAccountMoney(overview.net)+'</strong><div class="account-overview-split"><div><span>Positive balances</span><strong>'+cfDisplayAccountMoney(overview.positive)+'</strong></div><div><span>Negative balances</span><strong class="cf-negative">'+cfDisplayAccountMoney(overview.negative)+'</strong></div></div><small class="small">'+overview.active.length+' active account(s) · Archived and unassigned records excluded from this balance, not from history.</small>';
+ summary.innerHTML='<div class="account-overview-title"><span class="small">Active account balance · today</span><button type="button" class="account-privacy" onclick="cfToggleAccountAmounts()" aria-pressed="'+cfAccountAmountsHidden+'">'+(cfAccountAmountsHidden?"Show balances":"Hide balances")+'</button></div><strong class="account-overview-balance '+(overview.netSen<0n?"cf-negative":"")+'">'+cfDisplaySen(overview.netSen)+'</strong><div class="account-overview-split"><div><span>Positive balances</span><strong>'+cfDisplaySen(overview.positiveSen)+'</strong></div><div><span>Negative balances</span><strong class="cf-negative">'+cfDisplaySen(overview.negativeSen)+'</strong></div></div><small class="small">'+overview.active.length+' active account(s) · Archived: '+cfDisplaySen(overview.archivedSen)+' · Unassigned net: '+cfDisplaySen(overview.unassignedSen)+' · '+overview.futureCount+' future records excluded from actuals, not from history.</small>';
  const groups=CF_ACCOUNT_GROUPS.map(type=>{
   const members=overview.active.filter(a=>cfAccountType(a)===type);if(!members.length)return "";
-  const total=members.reduce((sum,a)=>sum+Math.round(a.balance*100),0)/100;
-  return '<details class="account-group" open><summary><span>'+cfEscape(type)+' <small>'+members.length+'</small></span><strong>'+cfDisplayAccountMoney(total)+'</strong></summary><div class="account-group-rows">'+members.map(cfAccountRow).join("")+'</div></details>';
+  const total=members.reduce((sum,a)=>sum+a.balanceSen,0n);
+  return '<details class="account-group" open><summary><span>'+cfEscape(type)+' <small>'+members.length+'</small></span><strong>'+cfDisplaySen(total)+'</strong></summary><div class="account-group-rows">'+members.map(cfAccountRow).join("")+'</div></details>';
  }).join("");
  target.innerHTML=(groups||cfEmpty("Add an account to start tracking balances."))+(overview.archived.length?'<details class="account-group"><summary><span>Archived <small>'+overview.archived.length+'</small></span><strong>View</strong></summary><div class="account-group-rows">'+overview.archived.map(cfAccountRow).join("")+'</div></details>':"");
 }
@@ -720,7 +728,7 @@ function renderCashFlowAccountManager(){
  const space=cfSpace(),account=managedAccount();
  if(!account){closeCashFlowAccountManager();return}
  const stats=cfAccountStats(space,account),archived=!!account.archived;
- document.getElementById("cfAccountManagerDetails").innerHTML='<div class="account-overview-card"><div class="account-manager-identity"><span class="account-type-icon large">'+cfAccountIcon(cfAccountType(account))+'</span><div><h2>'+cfEscape(account.name)+'</h2><p class="small">'+cfEscape(account.type||"Account")+(archived?" · Archived":" · Active")+'</p></div><button type="button" class="account-privacy" onclick="cfToggleAccountAmounts()">'+(cfAccountAmountsHidden?"Show":"Hide")+'</button></div><span class="small">Current tracked balance</span><strong class="account-overview-balance '+(stats.balance<0?"cf-negative":"")+'">'+cfDisplayAccountMoney(stats.balance)+'</strong><div class="account-overview-split"><div><span>Income this month</span><strong class="planner-positive">'+cfDisplayAccountMoney(stats.monthIncome)+'</strong></div><div><span>Expenses this month</span><strong class="cf-negative">'+cfDisplayAccountMoney(stats.monthExpense)+'</strong></div></div><p class="small" style="margin:0">'+stats.count+' linked record(s) · Manual ledger, not a connected bank balance.</p></div><div class="account-action-stack">'+(archived?'<button type="button" class="primary full" onclick="manageArchiveCashFlowAccount()">Restore account</button>':'<button type="button" class="primary full" onclick="addManagedAccountTransaction()">＋ Add transaction</button><button type="button" class="secondary full" onclick="openCashFlowTransfer(null,cfManagedAccountId)">⇄ Transfer</button>')+'<button type="button" class="secondary full" onclick="cfCompareManagedBalance()">Compare statement balance</button><button type="button" class="secondary full" onclick="viewManagedAccountHistory()">View account transactions ›</button></div><div class="cashflow-panel"><div class="section-heading"><h2>Manage account</h2></div><div class="account-action-stack"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button>'+(archived?'':'<button type="button" class="secondary" onclick="manageArchiveCashFlowAccount()">Archive account</button>')+'<button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div><p class="small" style="margin:12px 0 0">Archiving hides an inactive account from active balance totals and new entries. All linked transactions remain in your history.</p></div>';
+ document.getElementById("cfAccountManagerDetails").innerHTML='<div class="account-overview-card"><div class="account-manager-identity"><span class="account-type-icon large">'+cfAccountIcon(cfAccountType(account))+'</span><div><h2>'+cfEscape(account.name)+'</h2><p class="small">'+cfEscape(account.type||"Account")+(archived?" · Archived":" · Active")+'</p></div><button type="button" class="account-privacy" onclick="cfToggleAccountAmounts()">'+(cfAccountAmountsHidden?"Show":"Hide")+'</button></div><span class="small">Tracked balance · today</span><strong class="account-overview-balance '+(stats.balanceSen<0n?"cf-negative":"")+'">'+cfDisplaySen(stats.balanceSen)+'</strong><div class="account-overview-split"><div><span>Income this month</span><strong class="planner-positive">'+cfDisplaySen(stats.monthIncomeSen)+'</strong></div><div><span>Expenses this month</span><strong class="cf-negative">'+cfDisplaySen(stats.monthExpenseSen)+'</strong></div></div><p class="small" style="margin:0">'+stats.count+' record(s) through today · '+stats.futureCount+' future excluded · Manual ledger, not a connected bank balance.</p></div><div class="account-action-stack">'+(archived?'<button type="button" class="primary full" onclick="manageArchiveCashFlowAccount()">Restore account</button>':'<button type="button" class="primary full" onclick="addManagedAccountTransaction()">＋ Add transaction</button><button type="button" class="secondary full" onclick="openCashFlowTransfer(null,cfManagedAccountId)">⇄ Transfer</button>')+'<button type="button" class="secondary full" onclick="cfCompareManagedBalance()">Compare statement balance</button><button type="button" class="secondary full" onclick="viewManagedAccountHistory()">View account transactions ›</button></div><div class="cashflow-panel"><div class="section-heading"><h2>Manage account</h2></div><div class="account-action-stack"><button type="button" class="secondary" onclick="manageEditCashFlowAccount()">Edit account</button>'+(archived?'':'<button type="button" class="secondary" onclick="manageArchiveCashFlowAccount()">Archive account</button>')+'<button type="button" class="danger" onclick="manageDeleteCashFlowAccount()">Delete account</button></div><p class="small" style="margin:12px 0 0">Archiving hides an inactive account from active balance totals and new entries. All linked transactions remain in your history.</p></div>';
 }
 function addManagedAccountTransaction(){
  const a=managedAccount();if(!a||a.archived)return;
@@ -783,38 +791,36 @@ function cfBudgetMonthShift(month,delta){
  const y=Math.floor(n/12);
  return y>=1900&&y<=2199?String(y)+"-"+String(n%12+1).padStart(2,"0"):null;
 }
-function cfBudgetModel(space,month){
- const spent=new Map(),used=new Set();let expenseCents=0;
- for(const t of space.transactions||[]){
-  if(t.type!=="expense"||typeof t.date!=="string"||t.date.slice(0,7)!==month||!Number.isFinite(t.amount)||t.amount<=0)continue;
-  const k=cfBudgetKey(t.category),c=Math.round(t.amount*100);
-  expenseCents+=c;spent.set(k,(spent.get(k)||0)+c);
+function cfBudgetModel(space,month,asOf=cfToday()){
+ const spent=new Map(),used=new Set();let expenseSen=0n;
+ for(const {t,sen} of cfLedgerEntries(space.transactions,asOf).actual){if(t.type!=="expense"||t.date.slice(0,7)!==month)continue;const k=cfBudgetKey(t.category);expenseSen+=sen;spent.set(k,(spent.get(k)||0n)+sen)}
+ let limitSen=0n,coveredSen=0n,overCount=0,duplicateCount=0;
+ const rows=[];
+ for(const b of space.budgets||[]){const limit=cfToSen(b.amount);if(limit===null||limit<=0n)continue;
+  const key=cfBudgetKey(b.category),duplicate=used.has(key),actual=spent.get(key)||0n,remaining=limit-actual;
+  if(duplicate)duplicateCount++;else{used.add(key);limitSen+=limit;coveredSen+=actual;if(actual>limit)overCount++}
+  const percent=Number((actual*100n+limit/2n)/limit);
+  rows.push({...b,limitSen:limit,actualSen:actual,remainingSen:remaining,limit:Number(limit),actual:Number(actual),remaining:Number(remaining),duplicate,percent:Number.isFinite(percent)?percent:Number.MAX_SAFE_INTEGER});
  }
- let limitCents=0,coveredCents=0,overCount=0,duplicateCount=0;
- const rows=(space.budgets||[]).filter(b=>Number.isFinite(b.amount)&&b.amount>0).map(b=>{
-  const key=cfBudgetKey(b.category),duplicate=used.has(key),limit=Math.round(b.amount*100),actual=spent.get(key)||0;
-  if(duplicate)duplicateCount++;else{used.add(key);limitCents+=limit;coveredCents+=actual;if(actual>limit)overCount++}
-  return {...b,limit,actual,duplicate,remaining:limit-actual,percent:limit>0?Math.round(actual*100/limit):0};
- });
- return {rows,limitCents,coveredCents,expenseCents,unbudgetedCents:expenseCents-coveredCents,overCount,duplicateCount};
+ return {rows,limitSen,coveredSen,expenseSen,unbudgetedSen:expenseSen-coveredSen,limitCents:Number(limitSen),coveredCents:Number(coveredSen),expenseCents:Number(expenseSen),unbudgetedCents:Number(expenseSen-coveredSen),overCount,duplicateCount};
 }
 function cfBudgetNavigate(delta){
  const next=cfBudgetMonthShift(cfBudgetMonth||cfToday().slice(0,7),delta);
  if(next&&next<=cfToday().slice(0,7)){cfBudgetMonth=next;renderCashFlowBudgets()}
 }
 function cfBudgetResetMonth(){cfBudgetMonth=cfToday().slice(0,7);renderCashFlowBudgets()}
-function renderCashFlowBudgets(){
+function renderCashFlowBudgets(space=cfSpace(),asOf=cfToday()){
  const el=document.getElementById("cfBudgetList");if(!el)return;
- const current=cfToday().slice(0,7);if(!cfBudgetMonth||cfBudgetMonth>current)cfBudgetMonth=current;
- const model=cfBudgetModel(cfSpace(),cfBudgetMonth),money=c=>cfMoney(c/100),remain=model.limitCents-model.coveredCents;
+ const current=asOf.slice(0,7);if(!cfBudgetMonth||cfBudgetMonth>current)cfBudgetMonth=current;
+ const model=cfBudgetModel(space,cfBudgetMonth,asOf),money=cfSenMoney,remain=model.limitSen-model.coveredSen;
  document.getElementById("cfBudgetMonthLabel").textContent=new Date(cfBudgetMonth+"-01T12:00:00Z").toLocaleDateString("en-MY",{month:"long",year:"numeric",timeZone:"UTC"});
  document.getElementById("cfBudgetNext").disabled=cfBudgetMonth>=current;
  document.getElementById("cfBudgetPrev").disabled=!cfBudgetMonthShift(cfBudgetMonth,-1);
  const summary=document.getElementById("cfBudgetSummary");
- summary.innerHTML='<div class="budget-summary-top"><div><small class="small">Spent in budgeted categories</small><strong>'+money(model.coveredCents)+'</strong></div><span class="budget-flag '+(model.overCount?'over':'')+'">'+(model.overCount?model.overCount+" over limit":model.rows.length?"On track":"No limits")+'</span></div><div class="budget-summary-grid"><div><small>Total recurring limits</small><strong>'+money(model.limitCents)+'</strong></div><div><small>'+(remain<0?"Over total limit":"Remaining across limits")+'</small><strong class="'+(remain<0?"budget-over":"")+'">'+money(Math.abs(remain))+'</strong></div><div><small>Unbudgeted spending</small><strong>'+money(model.unbudgetedCents)+'</strong></div><div><small>All expenses</small><strong>'+money(model.expenseCents)+'</strong></div></div>'+(model.duplicateCount?'<p class="small budget-over">Duplicate category limits are excluded from totals. Edit or remove them below.</p>':"");
+ summary.innerHTML='<div class="budget-summary-top"><div><small class="small">Spent in budgeted categories'+(cfBudgetMonth===current?' · through today':'')+'</small><strong>'+money(model.coveredSen)+'</strong></div><span class="budget-flag '+(model.overCount?'over':'')+'">'+(model.overCount?model.overCount+" over limit":model.rows.length?"On track":"No limits")+'</span></div><div class="budget-summary-grid"><div><small>Total recurring limits</small><strong>'+money(model.limitSen)+'</strong></div><div><small>'+(remain<0n?"Over total limit":"Remaining across limits")+'</small><strong class="'+(remain<0n?"budget-over":"")+'">'+money(remain<0n?-remain:remain)+'</strong></div><div><small>Unbudgeted spending</small><strong>'+money(model.unbudgetedSen)+'</strong></div><div><small>All expenses</small><strong>'+money(model.expenseSen)+'</strong></div></div>'+(model.duplicateCount?'<p class="small budget-over">Duplicate category limits are excluded from totals. Edit or remove them below.</p>':"");
  el.innerHTML=model.rows.length?model.rows.map(b=>{
-  const badge=b.duplicate?"Duplicate limit":b.remaining<0?"Over by "+money(-b.remaining):money(b.remaining)+" remaining";
-  return '<div class="budget-row"><div class="section-heading"><div><strong>'+cfEscape(cfCategoryLabel(b.category))+'</strong><small class="small">'+b.percent+'% used · '+cfEscape(badge)+'</small></div><button type="button" class="secondary" data-budget-id="'+cfEscape(b.id)+'" onclick="editCashFlowBudget(this.dataset.budgetId)">Edit</button></div><div class="cashflow-progress" role="progressbar" aria-label="'+cfEscape(cfCategoryLabel(b.category))+' usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.min(100,b.percent)+'"><span style="width:'+Math.min(100,b.percent)+'%;background:'+(b.remaining<0?"var(--danger)":"var(--accent)")+'"></span></div><div class="budget-row-values"><b class="'+(b.remaining<0?"budget-over":"")+'">'+money(b.actual)+' / '+money(b.limit)+'</b><button type="button" class="budget-delete" data-budget-id="'+cfEscape(b.id)+'" onclick="deleteCashFlowBudget(this.dataset.budgetId)">Remove</button></div></div>';
+  const badge=b.duplicate?"Duplicate limit":b.remainingSen<0n?"Over by "+money(-b.remainingSen):money(b.remainingSen)+" remaining";
+  return '<div class="budget-row"><div class="section-heading"><div><strong>'+cfEscape(cfCategoryLabel(b.category))+'</strong><small class="small">'+b.percent+'% used · '+cfEscape(badge)+'</small></div><button type="button" class="secondary" data-budget-id="'+cfEscape(b.id)+'" onclick="editCashFlowBudget(this.dataset.budgetId)">Edit</button></div><div class="cashflow-progress" role="progressbar" aria-label="'+cfEscape(cfCategoryLabel(b.category))+' usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.min(100,b.percent)+'"><span style="width:'+Math.min(100,b.percent)+'%;background:'+(b.remainingSen<0n?"var(--danger)":"var(--accent)")+'"></span></div><div class="budget-row-values"><b class="'+(b.remainingSen<0n?"budget-over":"")+'">'+money(b.actualSen)+' / '+money(b.limitSen)+'</b><button type="button" class="budget-delete" data-budget-id="'+cfEscape(b.id)+'" onclick="deleteCashFlowBudget(this.dataset.budgetId)">Remove</button></div></div>';
  }).join(""):cfEmpty("No budgets set. Add a monthly limit for a category.");
 }
 async function addCashFlowBudget(){return editCashFlowBudget()}
@@ -846,11 +852,11 @@ async function deleteCashFlowBudget(id){
  const latest=cfLoad();latest[scope].budgets=latest[scope].budgets.filter(b=>String(b.id)!==String(id));
  if(cfSave(latest)){renderCashFlowBudgets();lifeToast("Budget removed.")}
 }
-function renderCashFlowReports(){
- const space=cfSpace(),tx=space.transactions||[],month=tx.filter(t=>t.date.slice(0,7)===cfToday().slice(0,7)),income=month.filter(t=>t.type==="income").reduce((a,t)=>a+t.amount,0),expense=month.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amount,0);
- document.getElementById("cfReportSummary").innerHTML=[["Monthly income",cfMoney(income)],["Monthly expenses",cfMoney(expense)],["Net cash flow",cfMoney(income-expense)],["Transactions",String(month.length)]].map(x=>'<div class="cashflow-report-stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join("");
- const groups=Object.create(null);month.filter(t=>t.type==="expense").forEach(t=>{const c=cfCategoryLabel(t.category);groups[c]=(groups[c]||0)+t.amount});const top=Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5);
- document.getElementById("cfCategoryReport").innerHTML=top.length?top.map(([c,v])=>'<div class="cashflow-item"><div class="cashflow-item-copy"><strong>'+cfEscape(c)+'</strong></div><b>'+cfMoney(v)+'</b></div>').join(""):cfEmpty("No expense data for this month yet.");
+function renderCashFlowReports(space=cfSpace(),asOf=cfToday(),ledger=cfLedgerSnapshot(space,asOf)){
+ const month=ledger.monthly;
+ document.getElementById("cfReportSummary").innerHTML=[["Monthly income · actual",cfSenMoney(month.incomeSen)],["Monthly expenses · actual",cfSenMoney(month.expenseSen)],["Net this month · actual",cfSenMoney(month.netSen)],["Recorded this month",String(month.count)]].map(x=>'<div class="cashflow-report-stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join("");
+ const groups=new Map();for(const {t,sen} of ledger.actual){if(t.type!=="expense"||t.date.slice(0,7)!==asOf.slice(0,7))continue;const c=cfCategoryLabel(t.category);groups.set(c,(groups.get(c)||0n)+sen)}const top=[...groups.entries()].sort((a,b)=>a[1]===b[1]?0:a[1]>b[1]?-1:1).slice(0,5);
+ document.getElementById("cfCategoryReport").innerHTML=top.length?top.map(([c,v])=>'<div class="cashflow-item"><div class="cashflow-item-copy"><strong>'+cfEscape(c)+'</strong></div><b>'+cfSenMoney(v)+'</b></div>').join(""):cfEmpty("No actual expense data this month through today.");
 }
 async function exportCashFlowCSV(){
  const tx=cfSpace().transactions||[];if(!tx.length)return lifeToast("There are no transactions to export.");
@@ -861,13 +867,14 @@ async function exportCashFlowCSV(){
 
 /* LOCAL FINANCE BACKUP */
 function cfBackupSnapshot(){
- return {format:"life-exp-finance",version:1,exportedAt:new Date().toISOString(),data:cfLoad()};
+ const payload={format:"life-exp-finance",version:1,exportedAt:new Date().toISOString(),data:cfLoad()};
+ cfValidateBackup(payload);return payload;
 }
 async function exportFinanceBackup(){
- try{const data=cfBackupSnapshot();data.receipts=await receiptPackSet(data.data);const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});if(blob.size>LIFE_SAVE_MAX_BYTES)return lifeToast("Finance backup is too large.");const mode=await lifeDownloadBlob(blob,"life-exp-finance-"+cfToday()+".json");if(mode==="browser")lifeToast("Finance backup downloaded. Keep it private.")}catch(error){lifeToast("Could not export the finance backup.")}
+ try{const data=cfBackupSnapshot();data.receipts=await receiptPackSet(data.data);const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});if(blob.size>LIFE_SAVE_MAX_BYTES)return lifeToast("Finance backup is too large.");const mode=await lifeDownloadBlob(blob,"life-exp-finance-"+cfToday()+".json");if(mode==="browser")lifeToast("Finance backup downloaded. Keep it private.")}catch(error){lifeToast(cfDuplicateBackupFeedback(error,"export")||"Could not export the finance backup.")}
 }
 function openFinanceBackup(){
- lifeOpenDialog("Finance backup",'<p class="small">Save a private JSON backup of both Personal and Business transactions, accounts, categories, budgets, debts and attached receipt images. Nothing is uploaded. Your PIN, profile and photos are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportFinanceBackup()">Export backup</button><button type="button" class="secondary" onclick="document.getElementById(\'financeBackupFile\').click()">Restore backup</button></div><p class="small" style="margin-top:12px">A restore replaces both finance spaces, rather than merging transactions. Export a current backup first if you want to keep a copy.</p><input type="file" id="financeBackupFile" accept=".json,application/json" class="hidden" onchange="readFinanceBackup(event)">');
+ lifeOpenDialog("Finance backup",'<p class="small">Save a private JSON backup of both Personal and Business transactions, accounts, categories, budgets, debts and attached receipt images. Nothing is uploaded. Your PIN, profile and photos are not included.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportFinanceBackup()">Export backup</button><button type="button" class="secondary" onclick="document.getElementById(\'financeBackupFile\').click()">Restore backup</button></div><p class="small" style="margin-top:12px">A restore replaces both finance spaces, rather than merging transactions. Export a current backup first if you want to keep a copy.</p><button type="button" class="secondary full" onclick="exportLifeRawRecovery(&quot;finance&quot;)">Raw recovery export (not importable)</button><p class="small">For records that cannot pass backup validation. This separate private file preserves raw finance records for later repair; ordinary restore cannot read it.</p><input type="file" id="financeBackupFile" accept=".json,application/json" class="hidden" onchange="readFinanceBackup(event)">');
 }
 function cfValidateBackup(payload){
  const fail=()=>{throw new Error("This is not a valid LIFE EXP finance backup.")};
@@ -886,8 +893,15 @@ function cfValidateBackup(payload){
   for(const k of ["transactions","accounts","budgets","debts"]){
    if(!s[k].every(r=>obj(r)&&id(r.id))||new Set(s[k].map(r=>String(r.id))).size!==s[k].length)fail();
   }
-  if(!s.transactions.every(t=>(["expense","income"].includes(t.type)||(t.type==="transfer"&&cfTransferValid(t,s)))&&(t.receiptId==null||(t.type!=="transfer"&&receiptIdValid(t.receiptId)))&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
   if(!s.accounts.every(a=>str(a.name)&&optionalStr(a.type)&&(a.archived===undefined||typeof a.archived==="boolean")&&(a.opening==null||(typeof a.opening==="number"&&Number.isFinite(a.opening)))))fail();
+  // Legacy transaction references are exact account names, not account IDs.
+  // Archived accounts can still have linked history. Never silently pick,
+  // merge or rename two same-name accounts in a single finance space.
+  if(new Set(s.accounts.map(a=>a.name)).size!==s.accounts.length){
+   const error=new Error("Duplicate account names in "+scope+" finance.");
+   error.financeBackupIssue="duplicate-account-name";error.financeBackupScope=scope;throw error;
+  }
+  if(!s.transactions.every(t=>(["expense","income"].includes(t.type)||(t.type==="transfer"&&cfTransferValid(t,s)))&&(t.receiptId==null||(t.type!=="transfer"&&receiptIdValid(t.receiptId)))&&num(t.amount)&&t.amount>0&&str(t.title)&&date(t.date)&&optionalStr(t.category)&&optionalStr(t.account)&&optionalStr(t.note)&&(t.recurring===undefined||typeof t.recurring==="boolean")))fail();
   if(!s.budgets.every(b=>num(b.amount)&&b.amount>0&&optionalStr(b.category)))fail();
   if(!s.debts.every(d=>{
    if(!str(d.name)||!optionalStr(d.lender)||!optionalStr(d.note)||!optionalNum(d.lateCharges)||!(d.dueDate==null||d.dueDate===""||date(d.dueDate)))return false;
@@ -899,11 +913,18 @@ function cfValidateBackup(payload){
  }
  return validated;
 }
+function cfDuplicateBackupFeedback(error,action){
+ if(error?.financeBackupIssue!=="duplicate-account-name"||!["personal","business"].includes(error.financeBackupScope))return null;
+ const scope=error.financeBackupScope==="personal"?"Personal":"Business";
+ return action==="export"
+  ?scope+" finance has duplicate account names. A normal backup cannot be safely restored. Use Raw recovery export; keep your current records."
+  :scope+" finance in this file has duplicate account names. Transactions use account names, so restore cannot safely identify each account. No data changed. Keep the original file.";
+}
 async function readFinanceBackup(event){
  const file=event.target.files?.[0];event.target.value="";if(!file)return;
  if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("This backup is too large.");return}
  let data,receipts;
- try{const payload=JSON.parse(await file.text());data=cfValidateBackup(payload);receipts=receiptUnpackSet(payload.receipts,data)}catch(e){lifeToast("Could not read this LIFE EXP finance backup. No data changed.");return}
+ try{const payload=JSON.parse(await file.text());data=cfValidateBackup(payload);receipts=receiptUnpackSet(payload.receipts,data)}catch(e){lifeToast(cfDuplicateBackupFeedback(e,"import")||"Could not read this LIFE EXP finance backup. No data changed.");return}
  const info=["personal","business"].map(scope=>scope[0].toUpperCase()+scope.slice(1)+": "+data[scope].transactions.length+" transactions, "+data[scope].accounts.length+" accounts, "+data[scope].debts.length+" debts.").join(" ");
  if(!await lifeConfirm(info+" Restore will replace both existing finance spaces. Export your current backup first if you have not saved it.","Restore finance backup?"))return;
  const previous=localStorage.getItem(CF_STORAGE_KEY);if(cfSave(data)){try{await receiptReplaceSet(receipts);lifeToast("Finance backup restored.");showScreen("settingsScreen")}catch(error){if(previous===null)localStorage.removeItem(CF_STORAGE_KEY);else localStorage.setItem(CF_STORAGE_KEY,previous);lifeToast("Restore failed. Previous finance records kept.")}}

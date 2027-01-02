@@ -2,7 +2,7 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),vm=requir
 const app=require("./source.cjs").readAppSource();
 const section=(s,e)=>app.slice(app.indexOf(s),app.indexOf(e,app.indexOf(s)));
 const ctx=vm.createContext({cfToday:()=>"2027-01-01",EVA_TASK_PRIORITIES:["High","Normal","Low"]});
-for(const [s,e] of [["function lifeValidDate(value)","function healthDiaryLoad("],["function plannerPlusDays(","function plannerDateText("],["function cfTransactionLinked(","function cfAccountOverview("],["function healthStepDaily(","/* Reviewed UTE"],["function evaTaskGroups(","function evaCalendarTasks("],["function missionDashboardData(","function missionSet("]])vm.runInContext(section(s,e),ctx);
+for(const [s,e] of [["function lifeValidDate(value)","function healthDiaryLoad("],["function plannerPlusDays(","function plannerDateText("],["function cfDateOnly(","function cfBuildTrendBuckets("],["function cfTransactionLinked(","function cfAccountOverview("],["function healthStepDaily(","/* Reviewed UTE"],["function evaTaskGroups(","function evaCalendarTasks("],["function missionDashboardData(","function missionSet("]])vm.runInContext(section(s,e),ctx);
 const today="2027-01-01",base={source:"ute-watch",date:today,observedAt:1000};
 const build=()=>vm.runInContext("missionDashboardData(space,diary,tasks,events,'2027-01-01')",ctx);
 test("Mission summary distinguishes missing data and excludes future, transfer, archived and unrelated records",()=>{

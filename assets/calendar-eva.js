@@ -123,11 +123,10 @@ function renderEvaBriefing(){
 
 /* Mission Control, read-only real-data summary. Missing watch readings stay unknown. */
 function missionDashboardData(space,diary,tasks,events,today){
- const validTx=(space.transactions||[]).filter(t=>lifeValidDate(t.date)&&Number.isFinite(t.amount)&&t.amount>0&&["income","expense"].includes(t.type));
- const cents=t=>Math.round(t.amount*100)*(t.type==="income"?1:-1);
- const week=Array.from({length:7},(_,i)=>plannerPlusDays(today,i-6));
- let running=0;const netSeries=week.map(date=>{running+=validTx.filter(t=>t.date===date).reduce((sum,t)=>sum+cents(t),0);return running/100});
- const month=validTx.filter(t=>t.date.slice(0,7)===today.slice(0,7)&&t.date<=today);
+ const ledger=cfLedgerSnapshot(space,today),month=ledger.monthly;
+ const week=Array.from({length:7},(_,i)=>plannerPlusDays(today,i-6)),daily=new Map();
+ for(const {t,sen} of ledger.actual)if(["income","expense"].includes(t.type)&&t.date>=week[0]&&t.date<=today)daily.set(t.date,(daily.get(t.date)||0n)+(t.type==="income"?sen:-sen));
+ let running=0n;const netSeries=week.map(date=>{running+=daily.get(date)||0n;return cfSenNumber(running)});
  const todayMeals=diary.entries.filter(e=>e.date===today);
  const heart=diary.vitals.filter(r=>r.metric==="heart"&&r.date<=today&&(r.date<today||r.time<=new Date().toTimeString().slice(0,5))).sort((a,b)=>(a.date+"T"+a.time).localeCompare(b.date+"T"+b.time));
  const latestHeart=heart.at(-1)||null;
@@ -137,9 +136,8 @@ function missionDashboardData(space,diary,tasks,events,today){
  const due=[...taskGroups.overdue,...taskGroups.today,...taskGroups.upcoming].map(t=>({kind:"task",date:t.date,title:t.title,detail:t.priority+" priority · "+t.area}));
  const schedule=events.filter(e=>lifeValidDate(e.date)&&e.date>=today&&e.date<=end).map(e=>({kind:e.generated?"debt":"event",date:e.date,title:String(e.title),detail:String(e.notes||e.time||"Calendar event"),scope:e.scope}));
  const agenda=[...due,...schedule].sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));
- const active=(space.accounts||[]).filter(a=>!a.archived);
- const balance=active.reduce((sum,a)=>sum+Math.round(cfAccountStats(space,a,today).balance*100),0)/100;
- return {today,step,heart:latestHeart,heartSeries:latestHeart?heart.filter(r=>r.date===latestHeart.date).slice(-24).map(r=>r.value):[],sleep:lastSleep,calories:todayMeals.reduce((sum,e)=>sum+e.kcal,0),mealCount:todayMeals.length,target:diary.target,accountCount:active.length,balance,monthNet:month.reduce((sum,t)=>sum+cents(t),0)/100,monthCount:month.length,netSeries:validTx.some(t=>t.date>=week[0]&&t.date<=today)?netSeries:[],agenda,taskCount:taskGroups.overdue.length+taskGroups.today.length,overdueCount:taskGroups.overdue.length,eventCount:schedule.length};
+
+ return {today,step,heart:latestHeart,heartSeries:latestHeart?heart.filter(r=>r.date===latestHeart.date).slice(-24).map(r=>r.value):[],sleep:lastSleep,calories:todayMeals.reduce((sum,e)=>sum+e.kcal,0),mealCount:todayMeals.length,target:diary.target,accountCount:ledger.active.length,balance:ledger.net,balanceSen:ledger.netSen,monthNet:cfSenNumber(month.netSen),monthNetSen:month.netSen,monthCount:month.incomeCount+month.expenseCount,futureCount:ledger.futureCount,netSeries:daily.size?netSeries:[],agenda,taskCount:taskGroups.overdue.length+taskGroups.today.length,overdueCount:taskGroups.overdue.length,eventCount:schedule.length};
 }
 function missionSet(id,value){const e=document.getElementById(id);if(e&&e.textContent!==String(value))e.textContent=value}
 function missionChart(id,series,height){
@@ -185,8 +183,8 @@ function renderMissionDashboard(){
  const asleep=d.sleep?d.sleep.deep+d.sleep.light+d.sleep.rem:0;
  missionBar("missionSleepBar",asleep?[d.sleep.deep/asleep*100,d.sleep.light/asleep*100,d.sleep.rem/asleep*100]:[]);
  const masked=cfAccountAmountsHidden;
- missionSet("missionBalance",d.accountCount?cfDisplayAccountMoney(d.balance):"—");
- missionSet("missionCashflow",masked?"Balances hidden":d.monthCount?"Month net "+(d.monthNet>=0?"+":"−")+cfMoney(Math.abs(d.monthNet))+(d.netSeries.length?" · 7-day net trend":""):"No transactions this month");
+ missionSet("missionBalance",d.accountCount?cfDisplaySen(d.balanceSen):"—");
+ missionSet("missionCashflow",masked?"Balances hidden":d.monthCount?"Month actual net "+(d.monthNetSen>=0n?"+":"−")+cfSenMoney(d.monthNetSen<0n?-d.monthNetSen:d.monthNetSen)+(d.netSeries.length?" · 7-day net trend":""):"No actual transactions this month");
  missionChart("missionFinanceChart",masked?[]:d.netSeries,45);
  const agenda=document.getElementById("missionAgenda");
  if(agenda){
@@ -199,6 +197,7 @@ function renderMissionDashboard(){
  }
  missionWatchPastRendered=view;missionRefreshWatch();
  if(typeof watchViewRendered==="function")watchViewRendered("dashboardScreen");
+ lifeHubRendered("dashboardScreen");
 }
 function missionOpenAction(button){
  if(storageGet(KEY_LOGIN)!=="true")return;
@@ -231,53 +230,78 @@ function lifeRefreshLocalCalendar(resume=false){
  const changed=healthUpdateCalendarClock();
  if(typeof activeScreenId==="undefined")return changed;
  const dirty=typeof watchViewNeedsRefresh==="function"&&watchViewNeedsRefresh(activeScreenId);
+ const hubDirty=typeof lifeHubNeedsRefresh==="function"&&lifeHubNeedsRefresh(activeScreenId);
  if((activeScreenId==="healthScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)))&&(changed||resume||dirty||typeof healthRenderedPastView!=="undefined"&&healthRenderedPastView&&typeof watchPastViewChanged==="function"&&watchPastViewChanged(healthRenderedPastView,watchPastDisplay())))healthRefreshSelectedView();
- else if(activeScreenId==="dashboardScreen"&&(changed||resume||dirty||typeof missionWatchPastRendered!=="undefined"&&missionWatchPastRendered&&watchPastViewChanged(missionWatchPastRendered,watchPastDisplay())))renderMissionDashboard();
+ else if(activeScreenId==="dashboardScreen"&&(changed||resume||dirty||hubDirty||typeof missionWatchPastRendered!=="undefined"&&missionWatchPastRendered&&watchPastViewChanged(missionWatchPastRendered,watchPastDisplay())))renderMissionDashboard();
+ else if(activeScreenId==="financeScreen"&&(changed||resume||hubDirty))renderMcFinanceHub();
+ else if(changed||resume){
+  if(activeScreenId==="cashFlowScreen")renderCashFlow();
+  else if(activeScreenId==="cashFlowAccountManagerScreen")renderCashFlowAccountManager();
+  else if(activeScreenId==="cashFlowHistoryScreen")renderCashFlowHistory();
+ }
  if(typeof refreshWatchRecentCharts==="function")refreshWatchRecentCharts();
  return changed;
 }
 // A storage event comes from another document; reload current local bytes,
-// never trust event readings or persist the display projection. Coalesce bursts
-// and retry only while a visible, signed-in dirty view is blocked by a dialog.
-let lifeExternalDiaryTimer=null;
-function lifeQueueExternalDiaryRefresh(){
- if(lifeExternalDiaryTimer!==null||document.hidden||storageGet(KEY_LOGIN)!=="true"||
-    typeof activeScreenId==="undefined"||!(["healthScreen","dashboardScreen"].includes(activeScreenId)||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)))||
-    !watchViewNeedsRefresh(activeScreenId))return;
- lifeExternalDiaryTimer=window.setTimeout(()=>{
-  lifeExternalDiaryTimer=null;
-  if(document.hidden||storageGet(KEY_LOGIN)!=="true")return;
+// never trust event contents or persist a display projection. A finance edit
+// invalidates both hubs; task and calendar edits affect only the Dashboard.
+// Keep inactive views dirty until they render naturally on navigation.
+const lifeExternalHubDirty={dashboardScreen:false,financeScreen:false};
+function lifeHubNeedsRefresh(screen){return lifeExternalHubDirty[screen]===true}
+function lifeHubRendered(screen){if(Object.hasOwn(lifeExternalHubDirty,screen))lifeExternalHubDirty[screen]=false}
+function lifeExternalVisibleViewDirty(){
+ if(document.hidden||storageGet(KEY_LOGIN)!=="true"||typeof activeScreenId==="undefined")return false;
+ return lifeHubNeedsRefresh(activeScreenId)||
+  (typeof watchViewNeedsRefresh==="function"&&watchViewNeedsRefresh(activeScreenId));
+}
+// One timer for both diary and hub updates; recheck whether the current view
+// still needs a refresh before work (navigation or a regular tick may already
+// have handled it). Retry only while the relevant signed-in view is visible.
+let lifeExternalViewTimer=null;
+function lifeQueueExternalViewRefresh(){
+ if(lifeExternalViewTimer!==null||!lifeExternalVisibleViewDirty())return;
+ lifeExternalViewTimer=window.setTimeout(()=>{
+  lifeExternalViewTimer=null;
+  if(!lifeExternalVisibleViewDirty())return;
   lifeRefreshLocalCalendar();
-  lifeQueueExternalDiaryRefresh();
+  lifeQueueExternalViewRefresh();
  },500);
 }
-function lifeHandleExternalDiaryChange(event){
- if(!lifeIsLocalStorageEvent(event)||!(event.key===HEALTH_DIARY_KEY||event.key===null)||
-    (event.key!==null&&event.oldValue===event.newValue)||storageGet(KEY_LOGIN)!=="true")return;
- watchMarkViewsDirty();
- lifeQueueExternalDiaryRefresh();
+function lifeHandleExternalViewChange(event){
+ if(!lifeIsLocalStorageEvent(event)||(event.key!==null&&event.oldValue===event.newValue)||
+    storageGet(KEY_LOGIN)!=="true")return;
+ const all=event.key===null,diary=all||event.key===HEALTH_DIARY_KEY;
+ const finance=all||(typeof CF_STORAGE_KEY!=="undefined"&&event.key===CF_STORAGE_KEY);
+ const agenda=all||(typeof LIFE_CALENDAR_KEY!=="undefined"&&event.key===LIFE_CALENDAR_KEY)||
+    (typeof EVA_TASK_KEY!=="undefined"&&event.key===EVA_TASK_KEY);
+ if(!diary&&!finance&&!agenda)return;
+ if(diary)watchMarkViewsDirty();
+ if(finance||agenda)lifeExternalHubDirty.dashboardScreen=true;
+ if(finance)lifeExternalHubDirty.financeScreen=true;
+ lifeQueueExternalViewRefresh();
 }
 function lifeResumeLocalViews(){
  if(document.hidden)return;
  lifeRefreshLocalCalendar(true);
- lifeQueueExternalDiaryRefresh();
+ lifeQueueExternalViewRefresh();
 }
 document.addEventListener("visibilitychange",lifeResumeLocalViews);
 window.addEventListener("pageshow",lifeResumeLocalViews);
-window.addEventListener("storage",lifeHandleExternalDiaryChange);
+window.addEventListener("storage",lifeHandleExternalViewChange);
 if(typeof window.setInterval==="function")window.setInterval(()=>lifeRefreshLocalCalendar(),30000);
 
 /* Finance hub displays local records only, with the same privacy toggle as Accounts. */
 function renderMcFinanceHub(){
  if(storageGet(KEY_LOGIN)!=="true"||!document.getElementById("mcPersonalBalance"))return;
- const data=cfLoad();
+ const data=cfLoad(),asOf=cfToday();
  for(const [scope,label] of [["personal","Personal"],["business","Business"]]){
-  const overview=cfAccountOverview(data[scope]);
-  missionSet("mc"+label+"Balance",overview.active.length?cfDisplayAccountMoney(overview.net):"—");
-  missionSet("mc"+label+"Accounts",overview.active.length+" active account"+(overview.active.length===1?"":"s"));
+  const overview=cfAccountOverview(data[scope],asOf);
+  missionSet("mc"+label+"Balance",overview.active.length?cfDisplaySen(overview.netSen):"—");
+  missionSet("mc"+label+"Accounts",overview.active.length+" active today · "+overview.futureCount+" future excluded");
  }
  const button=document.getElementById("mcFinanceMask");
  if(button){button.textContent=cfAccountAmountsHidden?"Show balances":"Hide balances";button.setAttribute("aria-pressed",String(cfAccountAmountsHidden))}
+ lifeHubRendered("financeScreen");
 }
 function mcToggleFinanceMask(){cfToggleAccountAmounts();renderMcFinanceHub()}
 function mcFinanceAccounts(scope){

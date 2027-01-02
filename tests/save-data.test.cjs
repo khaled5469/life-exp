@@ -157,3 +157,124 @@ test("full restore rechecks confirmation snapshot and exact local bytes before w
  await vm.runInContext("lifeRestoreSaveData(lifeValidateSaveData(payload))",context);
  assert.equal(mediaWrites,1);assert.equal(JSON.parse(storage.get("profile")).name,"Portable");assert.equal(storage.get("account"),"local credential");
 });
+
+function restoreFixture(){
+ storage.clear();
+ storage.set("profile",JSON.stringify({name:"Earlier",height:"170"}));
+ storage.set("cards",JSON.stringify([{id:1,title:"Prior"}]));
+ storage.set("profileCards",JSON.stringify([{id:2,title:"Prior profile card"}]));
+ storage.set("account","local credential");
+ storage.set("login","true");
+ storage.set("unrelated","keep");
+ context.payload=sample();
+ return vm.runInContext("lifeValidateSaveData(payload)",context);
+}
+test("failed media restore preserves divergent touched and untouched keys, rolling back only its own unchanged writes",async()=>{
+ context.save=restoreFixture();
+ let rejectMedia;
+ context.lifeWriteMediaPair=()=>new Promise((resolve,reject)=>{rejectMedia=reject});
+ const operation=vm.runInContext("lifeRestoreSaveData(save)",context);
+ assert.equal(JSON.parse(storage.get("profile")).name,"Portable");
+ assert.equal(storage.has("profileCards"),false);
+ storage.set("profile",JSON.stringify({name:"Newer from other tab"}));
+ storage.set("profileCards",JSON.stringify([{id:3,title:"Newer card"}]));
+ storage.set("financeCards",JSON.stringify([{id:4,title:"New untouched card"}]));
+ storage.set("unrelated","new unrelated");
+ rejectMedia(new Error("synthetic transaction abort"));
+ await assert.rejects(operation,e=>e.restoreOutcome==="conflict");
+ assert.equal(JSON.parse(storage.get("profile")).name,"Newer from other tab");
+ assert.equal(JSON.parse(storage.get("profileCards"))[0].id,3);
+ assert.equal(JSON.parse(storage.get("financeCards"))[0].id,4);
+ assert.deepEqual(JSON.parse(storage.get("cards")),[{id:1,title:"Prior"}]);
+ assert.equal(storage.has("finance"),false);
+ assert.equal(storage.has("health"),false);
+ assert.equal(storage.get("unrelated"),"new unrelated");
+ assert.equal(storage.get("account"),"local credential");
+ assert.equal(storage.get("login"),"true");
+ assert.match(vm.runInContext("lifeRestoreFeedback('conflict')",context),/Newer local changes were preserved/);
+});
+test("partial local setter failure recovers completed setters, not divergent or untouched writes",async()=>{
+ context.save=restoreFixture();
+ let mediaWrites=0;context.lifeWriteMediaPair=async()=>{mediaWrites++};
+ const original=context.localStorage.setItem;
+ context.localStorage.setItem=(key,value)=>{
+  if(key==="finance"){
+   // A separate document changed an already written and a later untouched key.
+   storage.set("profile",JSON.stringify({name:"Newer touched"}));
+   storage.set("health",JSON.stringify({target:1900,unrecognized:{keep:true}}));
+   throw Error("synthetic quota");
+  }
+  original(key,value);
+ };
+ try{
+  await assert.rejects(vm.runInContext("lifeRestoreSaveData(save)",context),e=>e.restoreOutcome==="conflict");
+  assert.equal(mediaWrites,0);
+  assert.equal(JSON.parse(storage.get("profile")).name,"Newer touched");
+  assert.deepEqual(JSON.parse(storage.get("health")),{target:1900,unrecognized:{keep:true}});
+  assert.deepEqual(JSON.parse(storage.get("cards")),[{id:1,title:"Prior"}]);
+  assert.deepEqual(JSON.parse(storage.get("profileCards")),[{id:2,title:"Prior profile card"}]);
+  assert.equal(storage.has("finance"),false);
+  assert.equal(storage.get("account"),"local credential");
+ }finally{context.localStorage.setItem=original}
+});
+test("if an earlier setter changes a later reviewed key the restore aborts before overwriting it",async()=>{
+ context.save=restoreFixture();let mediaWrites=0;context.lifeWriteMediaPair=async()=>{mediaWrites++};
+ const original=context.localStorage.setItem;
+ context.localStorage.setItem=(key,value)=>{
+  original(key,value);
+  if(key==="profile"&&JSON.parse(value).name==="Portable"){
+   storage.set("cards",JSON.stringify([{id:9,title:"External draft"}]));
+  }
+ };
+ try{
+  await assert.rejects(vm.runInContext("lifeRestoreSaveData(save)",context),e=>e.restoreOutcome==="conflict");
+  assert.equal(mediaWrites,0);
+  assert.equal(JSON.parse(storage.get("profile")).name,"Earlier");
+  assert.deepEqual(JSON.parse(storage.get("cards")),[{id:9,title:"External draft"}]);
+  assert.deepEqual(JSON.parse(storage.get("profileCards")),[{id:2,title:"Prior profile card"}]);
+ }finally{context.localStorage.setItem=original}
+});
+test("rollback failure reports partial and still recovers other successfully written keys",async()=>{
+ context.save=restoreFixture();context.lifeWriteMediaPair=async()=>{throw Error("synthetic media abort")};
+ const original=context.localStorage.setItem;
+ context.localStorage.setItem=(key,value)=>{
+  if(key==="profile"&&JSON.parse(value).name==="Earlier")throw Error("synthetic recovery failure");
+  original(key,value);
+ };
+ try{
+  await assert.rejects(vm.runInContext("lifeRestoreSaveData(save)",context),e=>e.restoreOutcome==="partial");
+  assert.equal(JSON.parse(storage.get("profile")).name,"Portable");
+  assert.deepEqual(JSON.parse(storage.get("cards")),[{id:1,title:"Prior"}]);
+  assert.deepEqual(JSON.parse(storage.get("profileCards")),[{id:2,title:"Prior profile card"}]);
+  assert.equal(storage.has("finance"),false);
+  assert.equal(storage.get("account"),"local credential");
+  assert.match(vm.runInContext("lifeRestoreFeedback('partial')",context),/could not be fully verified/);
+ }finally{context.localStorage.setItem=original}
+});
+test("if local bytes diverge after successful media commit do not roll back over another editor",async()=>{
+ context.save=restoreFixture();
+ context.lifeWriteMediaPair=async()=>storage.set("profile",JSON.stringify({name:"Newer after media"}));
+ await assert.rejects(vm.runInContext("lifeRestoreSaveData(save)",context),e=>e.restoreOutcome==="media-committed");
+ assert.equal(JSON.parse(storage.get("profile")).name,"Newer after media");
+ assert.equal(storage.get("cards"),"[]");
+ assert.match(vm.runInContext("lifeRestoreFeedback('media-committed')",context),/Some records or images may have been imported/);
+ assert.equal(storage.get("account"),"local credential");
+});
+test("a normal media abort reports original failure and full recovery, including removed keys",async()=>{
+ context.save=restoreFixture();context.lifeWriteMediaPair=async()=>{throw Error("synthetic media abort")};
+ const previous=[...storage.entries()].sort();
+ await assert.rejects(vm.runInContext("lifeRestoreSaveData(save)",context),e=>e.restoreOutcome==="recovered"&&/synthetic media abort/.test(e.message));
+ assert.deepEqual([...storage.entries()].sort(),previous);
+ assert.match(vm.runInContext("lifeRestoreFeedback('recovered')",context),/Previous local records were recovered/);
+});
+test("after media commits a storage read error reports uncertain completed state instead of rolling back",async()=>{
+ context.save=restoreFixture();
+ const getter=context.localStorage.getItem;
+ context.lifeWriteMediaPair=async()=>{context.localStorage.getItem=()=>{throw Error("synthetic read denied")}};
+ try{
+  await assert.rejects(vm.runInContext("lifeRestoreSaveData(save)",context),e=>e.restoreOutcome==="media-committed");
+  assert.equal(JSON.parse(storage.get("profile")).name,"Portable");
+  assert.equal(storage.get("cards"),"[]");
+  assert.equal(storage.get("account"),"local credential");
+ }finally{context.localStorage.getItem=getter}
+});

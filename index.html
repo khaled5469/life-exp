@@ -170,51 +170,54 @@
     <div class="eva-teaser-visual" aria-hidden="true">
       <svg class="eva-teaser-head" viewBox="0 0 320 340" fill="none" aria-hidden="true" focusable="false">
         <defs>
-          <pattern id="evaDotMatrix" width="5.6" height="5.6" patternUnits="userSpaceOnUse"><circle cx="2.8" cy="2.8" r="1.13" fill="white"/></pattern>
+          <pattern id="evaDotMatrix" width="5.2" height="5.2" patternUnits="userSpaceOnUse"><circle cx="2.6" cy="2.6" r="1.05" fill="white"/></pattern>
           <mask id="evaDotMask" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="340"><rect width="320" height="340" fill="url(#evaDotMatrix)"/></mask>
-          <radialGradient id="evaFaceTint" cx=".5" cy=".4" r=".66"><stop offset="0" stop-color="var(--accent)" stop-opacity=".96"/><stop offset=".58" stop-color="var(--accent)" stop-opacity=".78"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".28"/></radialGradient>
-          <linearGradient id="evaFacePlane" x1="0" y1="0" x2="1" y2=".9"><stop stop-color="var(--accent)" stop-opacity=".3"/><stop offset=".5" stop-color="var(--accent)" stop-opacity=".9"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".2"/></linearGradient>
-          <linearGradient id="evaNeckTint" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".58"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
-          <linearGradient id="evaScanTint" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity="0"/><stop offset=".5" stop-color="var(--accent)" stop-opacity=".8"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
-          <path id="evaHeadOutline" d="M160 25 C123 25 94 40 77 64 C64 81 58 103 59 130 L59 147 L53 154 L55 183 L65 195 L77 222 L97 244 L123 267 L145 279 Q160 288 175 279 L197 267 L223 244 L243 222 L255 195 L265 183 L267 154 L261 147 L261 130 C262 103 256 81 243 64 C226 40 197 25 160 25Z"/>
-          <clipPath id="evaHeadClip"><use href="#evaHeadOutline"/></clipPath>
+          <linearGradient id="evaShell" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="var(--eva-metal)"/><stop offset=".35" stop-color="var(--eva-shell)"/><stop offset=".72" stop-color="var(--eva-metal)"/><stop offset="1" stop-color="var(--eva-shell)"/></linearGradient>
+          <linearGradient id="evaTorso" x1="0" y1="0" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity=".14"/></linearGradient>
+          <mask id="evaTorsoFade" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="340"><rect x="0" y="0" width="320" height="340" fill="url(#evaTorso)"/></mask>
+          <path id="evaVisorOutline" d="M88 72Q91 58 112 57H208Q229 58 232 72L239 152Q239 170 220 178L184 190H136L100 178Q81 170 81 152Z"/>
+          <clipPath id="evaVisorClip"><use href="#evaVisorOutline"/></clipPath>
+          <linearGradient id="evaScanTint" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--eva-display)" stop-opacity="0"/><stop offset=".5" stop-color="var(--eva-display)" stop-opacity=".28"/><stop offset="1" stop-color="var(--eva-display)" stop-opacity="0"/></linearGradient>
         </defs>
 
-        <!-- Restrained digital framing rather than an orbit or planetary motif. -->
+        <!-- Original digital companion silhouette: helmet, display visor, neck and shoulder armor. -->
         <g class="eva-teaser-frame" stroke="var(--accent)" stroke-width="1">
-          <path d="M38 68V44h22 M260 44h22v24 M38 257v24h22 M260 281h22v-24"/>
+          <path d="M38 68V44h22 M260 44h22v24 M20 297v24h22 M300 321h-22v-24"/>
           <path d="M26 123h11 M26 132h6 M26 141h11 M26 150h6 M283 123h11 M288 132h6 M283 141h11 M288 150h6"/>
-          <path d="M146 14h28 M160 9v10 M146 312h28 M160 307v10"/>
+          <path d="M146 15h28 M160 10v10"/>
         </g>
         <g class="eva-teaser-robot">
-          <!-- Neck, shoulders and independent cheek/temple planes. -->
-          <path d="M123 260L117 289L85 310L62 325H258L235 310L203 289L197 260" fill="url(#evaNeckTint)" mask="url(#evaDotMask)"/>
-          <path d="M123 269l8 22 29 14 29-14 8-22 M117 289l15 17 M203 289l-15 17" stroke="var(--accent)" stroke-opacity=".3"/>
-          <use href="#evaHeadOutline" fill="var(--accent)" fill-opacity=".045"/>
-          <use href="#evaHeadOutline" fill="url(#evaFaceTint)" mask="url(#evaDotMask)"/>
-          <use href="#evaHeadOutline" stroke="var(--accent)" stroke-opacity=".46" stroke-width="1.1"/>
-          <g mask="url(#evaDotMask)">
-            <path d="M160 31L126 40L100 65L93 102L118 116L160 104L202 116L227 102L220 65L194 40Z" fill="url(#evaFacePlane)" opacity=".86"/>
-            <path d="M74 89L88 105L86 147L72 170L80 206L108 230L118 212L107 181L110 153L90 124L96 89Z" fill="var(--accent)" opacity=".38"/>
-            <path d="M246 89L232 105L234 147L248 170L240 206L212 230L202 212L213 181L210 153L230 124L224 89Z" fill="var(--accent)" opacity=".49"/>
-            <path d="M96 179L118 157L141 172L133 206L118 222L103 214Z M224 179L202 157L179 172L187 206L202 222L217 214Z" fill="var(--accent)" opacity=".89"/>
-            <path d="M160 111L146 163L150 187L160 193L170 187L174 163Z" fill="var(--accent)"/>
-            <path d="M120 230L139 218L160 224L181 218L200 230L177 258L160 270L143 258Z" fill="var(--accent)" opacity=".74"/>
+          <g mask="url(#evaTorsoFade)" stroke-linejoin="round">
+            <!-- Layered mechanical shoulders, collar and chest fade into the dot grid. -->
+            <path d="M121 198L117 220L79 234Q47 238 32 261L16 310L105 330H215L304 310L288 261Q273 238 241 234L203 220L199 198Z" fill="url(#evaShell)" stroke="var(--eva-metal)" stroke-width="1.4"/>
+            <path d="M121 198L117 220L79 234Q47 238 32 261L16 310L105 330H215L304 310L288 261Q273 238 241 234L203 220L199 198Z" fill="var(--accent)" opacity=".84" mask="url(#evaDotMask)"/>
+            <path d="M117 221L91 241L106 270L145 285H175L214 270L229 241L203 221" fill="var(--eva-shell)" stroke="var(--eva-metal)"/>
+            <path d="M21 297L39 263Q54 242 82 238L96 257L76 287L34 310Z M299 297L281 263Q266 242 238 238L224 257L244 287L286 310Z" fill="var(--accent)" fill-opacity=".15" stroke="var(--accent)" stroke-opacity=".65"/>
+            <path d="M40 284L81 250 M280 284L239 250 M99 277L125 294L134 325 M221 277L195 294L186 325" stroke="var(--eva-metal)" stroke-width="1.5"/>
+            <path d="M126 183L124 218L139 240H181L196 218L194 183Z" fill="var(--eva-visor)" stroke="var(--eva-metal)"/>
+            <path d="M129 202h62 M129 210h62 M132 218h56 M138 226h44" stroke="var(--accent)" stroke-opacity=".65" stroke-width="1.7"/>
+            <path d="M112 240l32 20h32l32-20 M143 280h34l-7 14h-20Z" stroke="var(--accent)" stroke-width="1.6" opacity=".9"/>
           </g>
-          <g stroke="var(--accent)" stroke-width="1" stroke-opacity=".42" stroke-linejoin="round">
-            <path d="M160 33L160 104 M93 102L118 116L139 112 M227 102L202 116L181 112"/>
-            <path d="M73 169L90 179L105 213L123 229 M247 169L230 179L215 213L197 229"/>
-            <path d="M160 111l-14 52 4 19 10 9 10-9 4-19Z M137 217l23 7 23-7 M143 259l17 11 17-11"/>
-            <path d="M62 150l-4 17 6 17 9-1 M258 150l4 17-6 17-9-1"/>
+          <!-- Ear/temple modules and metallic continuous rim. -->
+          <path d="M76 93L58 102L54 138L62 160L79 166 M244 93L262 102L266 138L258 160L241 166" fill="url(#evaShell)" stroke="var(--eva-metal)" stroke-width="1.5"/>
+          <path d="M61 111L70 107L72 151L64 147 M259 111L250 107L248 151L256 147" stroke="var(--accent)" stroke-width="2.5"/>
+          <path d="M112 34Q88 36 74 57L68 95L71 155Q74 184 105 198L137 214H183L215 198Q246 184 249 155L252 95L246 57Q232 36 208 34Z" fill="url(#evaShell)" stroke="var(--eva-metal)" stroke-width="2.1" stroke-linejoin="round"/>
+          <path d="M112 34Q88 36 74 57L68 95L71 155Q74 184 105 198L137 214H183L215 198Q246 184 249 155L252 95L246 57Q232 36 208 34Z" fill="var(--accent)" opacity=".8" mask="url(#evaDotMask)"/>
+          <path d="M90 55Q98 44 115 43H205Q222 44 230 55 M83 172L105 190L138 204H182L215 190L237 172" stroke="var(--eva-metal)" stroke-width="2" stroke-linecap="round"/>
+          <use href="#evaVisorOutline" fill="var(--eva-visor)" stroke="var(--eva-metal)" stroke-width="2.8"/>
+          <g clip-path="url(#evaVisorClip)">
+            <rect x="79" y="55" width="162" height="139" fill="var(--eva-display)" mask="url(#evaDotMask)" opacity=".11"/>
+            <path d="M92 79Q93 67 112 67H181" stroke="var(--eva-display)" opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
+            <rect class="eva-teaser-scan" x="79" y="55" width="162" height="28" fill="url(#evaScanTint)"/>
+            <!-- Rounded eyes compress together like eyelids, smile remains stable. -->
+            <g class="eva-teaser-eyes" fill="var(--eva-display)">
+              <rect class="eva-teaser-eye" x="116" y="101" width="23" height="30" rx="11.5"/>
+              <rect class="eva-teaser-eye" x="181" y="101" width="23" height="30" rx="11.5"/>
+            </g>
+            <path class="eva-teaser-smile" d="M139 148Q160 169 181 148" stroke="var(--eva-display)" stroke-width="6" stroke-linecap="round"/>
+            <g fill="var(--eva-display)" opacity=".54"><circle cx="108" cy="143" r="1.5"/><circle cx="113" cy="143" r="1.5"/><circle cx="207" cy="143" r="1.5"/><circle cx="212" cy="143" r="1.5"/></g>
           </g>
-          <!-- Eye sockets cut into the dot field, with a single lit visor on each side. -->
-          <path d="M91 126L112 115L137 120L145 132L133 147L105 147L88 138Z M229 126L208 115L183 120L175 132L187 147L215 147L232 138Z" fill="var(--bg)" stroke="var(--accent)" stroke-opacity=".64"/>
-          <g class="eva-teaser-eyes" fill="var(--accent)">
-            <path d="M101 131L115 124L133 130L128 136L108 138Z M219 131L205 124L187 130L192 136L212 138Z" opacity=".93"/>
-            <g fill="var(--text)"><circle cx="119" cy="131" r="2.2"/><circle cx="201" cy="131" r="2.2"/></g>
-          </g>
-          <path d="M140 208L160 211L180 208" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" opacity=".74"/>
-          <g clip-path="url(#evaHeadClip)"><rect class="eva-teaser-scan" x="57" y="25" width="206" height="44" fill="url(#evaScanTint)" mask="url(#evaDotMask)"/></g>
+          <path d="M142 194H178" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-opacity=".8"/>
         </g>
       </svg>
     </div>
@@ -681,7 +684,7 @@
     <span class="settings-chevron" aria-hidden="true">›</span>
   </button>
   <div style="text-align:center;margin:28px 0 12px;padding:18px 8px 10px;border-top:1px solid var(--border);color:var(--muted)">
-    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202602012027232</div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.35px;color:var(--text);overflow-wrap:anywhere">Build Number · A12912202602012027233</div>
   </div>
 </div>
 </section>

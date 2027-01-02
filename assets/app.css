@@ -1816,23 +1816,26 @@ body.light .watch-vital-plot-oxygen .watch-vital-lines,body.light .watch-overvie
 /* E.V.A. teaser: original dotted vector artwork, purely decorative/offline. */
 #evaHomeScreen{min-height:calc(100vh - 82px - env(safe-area-inset-bottom));min-height:calc(100dvh - 82px - env(safe-area-inset-bottom))}
 #evaHomeScreen .eva-teaser{width:min(calc(100% - 32px),620px);min-height:inherit;display:grid;align-content:center;justify-items:center;text-align:center;gap:clamp(8px,2vh,23px);padding:20px 0!important}
-.eva-teaser-visual{width:min(100%,clamp(180px,50vh,365px));position:relative;isolation:isolate}
+.eva-teaser-visual{width:min(100%,clamp(180px,50vh,365px));position:relative;isolation:isolate;--eva-metal:#a7c2cc;--eva-shell:#243943;--eva-visor:#071c22;--eva-display:#9cf4ed}
 .eva-teaser-visual:before{content:"";position:absolute;inset:9% 10% 13%;z-index:-1;background:radial-gradient(ellipse,var(--accent) 0,transparent 69%);opacity:.10;pointer-events:none}
 .eva-teaser-head{display:block;width:100%;height:auto;overflow:visible}
 .eva-teaser-frame{opacity:.22}
 .eva-teaser-robot{transform-origin:160px 157px;animation:evaHeadBreath 4.8s ease-in-out infinite}
-.eva-teaser-eyes{animation:evaEyeGlow 4.8s ease-in-out infinite;filter:drop-shadow(0 0 5px var(--accent))}
+.eva-teaser-eyes,.eva-teaser-smile{filter:drop-shadow(0 0 3px var(--eva-display))}
+.eva-teaser-eye{transform-box:fill-box;transform-origin:center;animation:evaNaturalBlink 36s linear infinite}
 .eva-teaser-scan{opacity:0;animation:evaScanPass 6.5s ease-in-out infinite}
 .eva-teaser-copy{display:grid;justify-items:center;gap:10px;min-width:0}
 #evaHomeScreen #evaHomeTitle{margin:0;font-family:ui-monospace,Consolas,monospace;font-size:clamp(39px,12vw,64px);font-weight:750;letter-spacing:.12em;line-height:1.08;color:var(--accent);padding-left:.12em}
 .eva-teaser-subtitle{margin:0;color:var(--text);font-size:clamp(16px,4.6vw,22px);line-height:1.35;letter-spacing:-.025em;font-weight:650}
 .eva-teaser-coming{margin:4px 0 0;color:var(--muted);font:700 clamp(11px,3.3vw,13px)/1.4 ui-monospace,Consolas,monospace;letter-spacing:.04em}
 body.light .eva-teaser-visual:before{opacity:.07}
-body.light .eva-teaser-eyes{filter:none}
+body.light .eva-teaser-visual{--eva-metal:#78979b;--eva-shell:#d2e0e2;--eva-visor:#09252a;--eva-display:#abf6ee}
+body.light .eva-teaser-eyes,body.light .eva-teaser-smile{filter:none}
 @keyframes evaHeadBreath{0%,100%{transform:scale(1);opacity:.91}50%{transform:scale(1.022);opacity:1}}
-@keyframes evaEyeGlow{0%,100%{opacity:.82}50%{opacity:1}}
-@keyframes evaScanPass{0%{transform:translateY(-42px);opacity:0}13%{opacity:.32}68%{opacity:.24}88%,100%{transform:translateY(254px);opacity:0}}
+/* A 36-second cycle with irregular 3.6–8.3s gaps and six smooth ~160ms eyelid movements. */
+@keyframes evaNaturalBlink{0%,11.667%,12.111%,26.667%,27.111%,36.667%,37.111%,52.778%,53.222%,75.278%,75.722%,88.611%,89.055%,100%{transform:scaleY(1)}11.889%,26.889%,36.889%,53%,75.5%,88.833%{transform:scaleY(.08)}}
+@keyframes evaScanPass{0%{transform:translateY(-42px);opacity:0}13%{opacity:.32}68%{opacity:.24}88%,100%{transform:translateY(162px);opacity:0}}
 @media(max-height:500px){#evaHomeScreen .eva-teaser{gap:5px;padding:10px 0!important}.eva-teaser-visual{width:min(100%,200px)}#evaHomeScreen #evaHomeTitle{font-size:36px}.eva-teaser-copy{gap:5px}}
-@media(prefers-reduced-motion:reduce){.eva-teaser-robot,.eva-teaser-eyes,.eva-teaser-scan{animation:none!important;transform:none}.eva-teaser-robot,.eva-teaser-eyes{opacity:1}.eva-teaser-scan{display:none}}
+@media(prefers-reduced-motion:reduce){.eva-teaser-robot,.eva-teaser-eyes,.eva-teaser-eye,.eva-teaser-scan{animation:none!important;transform:none}.eva-teaser-robot,.eva-teaser-eyes{opacity:1}.eva-teaser-scan{display:none}}
 @media(prefers-contrast:more){.eva-teaser-frame{opacity:.58}.eva-teaser-robot{opacity:1}.eva-teaser-coming{color:var(--text)}}
-@media(forced-colors:active){.eva-teaser-visual{--accent:CanvasText;--bg:Canvas;--text:CanvasText;forced-color-adjust:none}.eva-teaser-eyes{filter:none}.eva-teaser-visual:before{display:none}.eva-teaser-frame{opacity:.6}}
+@media(forced-colors:active){.eva-teaser-visual{--accent:CanvasText;--bg:Canvas;--text:CanvasText;--eva-metal:CanvasText;--eva-shell:Canvas;--eva-visor:Canvas;--eva-display:CanvasText;forced-color-adjust:none}.eva-teaser-eyes{filter:none}.eva-teaser-visual:before{display:none}.eva-teaser-frame{opacity:.6}}

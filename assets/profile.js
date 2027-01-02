@@ -104,8 +104,48 @@ function editProfile(returnTo="profile"){
   showScreen("profileEditorScreen");
 }
 function editProfileFromSettings(){editProfile("settings")}
+function profileSaveAlert(){
+  let alert=document.getElementById("profileSaveAlert");
+  if(!alert){
+    const save=document.querySelector('#profileEditorScreen button[onclick="saveProfile()"]');
+    if(!save)return null;
+    alert=document.createElement("div");
+    alert.id="profileSaveAlert";
+    alert.setAttribute("role","alert");
+    alert.setAttribute("aria-atomic","true");
+    alert.className="small";
+    alert.style.color="var(--danger)";
+    alert.style.overflowWrap="anywhere";
+    save.before(alert);
+  }
+  return alert;
+}
+function showProfileSaveError(text){
+  const alert=profileSaveAlert();
+  if(!alert){if(text)lifeToast(text);return}
+  alert.style.marginBottom=text?"12px":"0";
+  alert.textContent=text;
+  if(text)alert.scrollIntoView({block:"nearest"});
+}
+let profileEditorBaseline,profileEditorAttempt=null;
+function profileEditorRead(){
+  const raw=window.localStorage.getItem(KEY_PROFILE);
+  const saved=raw===null?{}:JSON.parse(raw);
+  if(!saved||typeof saved!=="object"||Array.isArray(saved))throw new Error("Invalid profile");
+  return {raw,profile:{...defaultProfile,...saved}};
+}
 function loadEditor(){
-  const p=getProfile();
+  profileEditorBaseline=undefined;
+  profileEditorAttempt=null;
+  let p={...defaultProfile};
+  try{
+    const saved=profileEditorRead();
+    profileEditorBaseline=saved.raw;
+    p=saved.profile;
+    showProfileSaveError("");
+  }catch(error){
+    showProfileSaveError("Could not load your existing profile. Nothing will be replaced. Check device storage, then reopen this editor.");
+  }
   selectedAvatar=p.gender||p.avatar||"male";
   document.getElementById("profileName").value=p.name==="My Profile"?"":p.name;
   document.getElementById("profileHeadline").value=p.headline||"";
@@ -145,7 +185,23 @@ function updateAvatarChoices(){
   document.getElementById("femaleChoice").setAttribute("aria-pressed",String(selectedAvatar==="female"));
 }
 function saveProfile(){
-  const old=getProfile();
+  if(activeScreenId!=="profileEditorScreen"||storageGet(KEY_LOGIN)!=="true")return false;
+  let old;
+  try{
+    const saved=profileEditorRead();
+    if(profileEditorBaseline===undefined){
+      showProfileSaveError("Your original profile could not be loaded. Copy any edits you need, then reopen the editor before saving.");
+      return false;
+    }
+    if(saved.raw!==profileEditorBaseline&&(profileEditorAttempt===null||saved.raw!==profileEditorAttempt)){
+      showProfileSaveError("Your saved profile changed while you were editing. Copy any edits you need, then reopen the editor to review the newer profile.");
+      return false;
+    }
+    old=saved.profile;
+  }catch(error){
+    showProfileSaveError("Could not read your existing profile. No changes were saved. Check device storage and try again; your edits are still here.");
+    return false;
+  }
   const p={
     ...old,
     name:document.getElementById("profileName").value.trim()||"My Profile",
@@ -159,10 +215,18 @@ function saveProfile(){
     achievements:document.getElementById("profileAchievements").value.trim(),
     gender:selectedAvatar,avatar:selectedAvatar,columns:5
   };
-  saveProfileData(p);
+  profileEditorAttempt=JSON.stringify(p);
+  if(!saveProfileData(p)){
+    showProfileSaveError("Could not confirm your profile was saved. Your edits are still here. Check device storage and try again.");
+    return false;
+  }
+  profileEditorBaseline=profileEditorAttempt;
+  profileEditorAttempt=null;
+  showProfileSaveError("");
   if(editorReturn==="setup")showDashboard();
-  else if(editorReturn==="settings")showScreen("settingsScreen");
+  else if(editorReturn==="settings"){updateIdentityHeaders();showScreen("settingsScreen")}
   else showProfilePage();
+  return true;
 }
 function backFromEditor(){
   if(editorReturn==="setup")logout();

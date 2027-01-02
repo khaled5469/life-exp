@@ -40,8 +40,12 @@ function getProfile(){
   }catch(e){return {...defaultProfile}}
 }
 function saveProfileData(p){
-  storageSet(KEY_PROFILE,JSON.stringify(p));
+  try{
+    const bytes=JSON.stringify(p);
+    if(typeof bytes!=="string"||!storageSet(KEY_PROFILE,bytes)||window.localStorage.getItem(KEY_PROFILE)!==bytes)return false;
+  }catch(error){return false}
   if(activeScreenId==="healthScreen")loadHealthMeasurements();
+  return true;
 }
 function getCards(scope="dashboard"){
   const key=scope==="profile"?KEY_PROFILE_CARDS:scope==="finance"?KEY_FINANCE_CARDS:KEY_CARDS;

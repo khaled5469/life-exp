@@ -6,6 +6,7 @@ const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.inde
 const ctx=vm.createContext({cfToday:()=>"2027-01-01"});
 vm.runInContext(section("function lifeValidDate(value)","function healthDiaryLoad("),ctx);
 vm.runInContext(section("const HEALTH_MEALS=","/* CASH FLOW SYSTEM */"),ctx);
+vm.runInContext(section("function cfDateOnly(","function cfBuildTrendBuckets("),ctx);
 vm.runInContext(section("/* ACCOUNT MANAGEMENT */","function cfDisplayAccountMoney("),ctx);
 const run=s=>vm.runInContext(s,ctx);
 test("active balances use exact cents, keep archive and unassigned history separate",()=>{

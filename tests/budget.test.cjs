@@ -1,7 +1,7 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm");
 const app=require("./source.cjs").readAppSource();
 const source=app.slice(app.indexOf("function cfBudgetKey("),app.indexOf("function cfBudgetNavigate("));
-const ctx=vm.createContext({});vm.runInContext(source,ctx);
+const ctx=vm.createContext({cfToday:()=>"2027-01-31"});vm.runInContext(app.slice(app.indexOf("function cfDateOnly("),app.indexOf("function cfBuildTrendBuckets(")),ctx);vm.runInContext(source,ctx);
 const run=(space,month)=>{ctx.space=space;ctx.month=month;return vm.runInContext("cfBudgetModel(space,month)",ctx)};
 const tx=(type,date,amount,category)=>({type,date,amount,category});
 test("monthly budgets exclude income, transfers and other months, and use integer cents",()=>{
