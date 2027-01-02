@@ -1,0 +1,24 @@
+name: Publish verified APK
+on:
+  push:
+    branches: [apk-release-build229]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '73da0f106bb81032fa3488bc3362cb0f4edf7971158737667bdd9611d35bd8b7  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo 'a902eb0bde3a6987086339c6bf449e860b58d0d304f869ace8cdfdd963022e3c  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-229 LIFE-EXP.apk -R "$GH_REPO" --target 17c1637151232c1e4925ce78ff3068bf2f4fc26e --title 'LIFE EXP alpha build 229' --notes 'Five tested improvements: private watch verification, operational functions first, empty E.V.A. tab, activity rings with vertical legend and real hourly step chart, and collapsed accessible development tools. 170 JS tests and 14 native host tests passed; physical comparison remains pending. Export private backup before updating.' --latest
