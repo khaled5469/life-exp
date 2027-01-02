@@ -144,7 +144,7 @@ function lifeValidateSaveData(payload){
   try{watchTransferValidate(d.health)}catch(e){fail()}
   if(d.health.weights!==undefined&&(!Array.isArray(d.health.weights)||!d.health.weights.every(healthWeightValid)||!unique(d.health.weights)||new Set(d.health.weights.map(w=>w.date)).size!==d.health.weights.length))fail();
   if(!(d.health.target==null||(Number.isFinite(d.health.target)&&d.health.target>0)))fail();
-  if(Object.hasOwn(d.health,"entries")&&(!Array.isArray(d.health.entries)||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal))&&(e.foodPortion===undefined||healthFoodPortionMatches(e)))||!unique(d.health.entries)))fail();
+  if(Object.hasOwn(d.health,"entries")&&(!Array.isArray(d.health.entries)||!d.health.entries.every(e=>obj(e)&&text(e.id)&&text(e.food)&&lifeValidDate(e.date)&&Number.isFinite(e.kcal)&&e.kcal>=0&&(e.meal==null||text(e.meal))&&healthFoodPortionMatches(e))||!unique(d.health.entries)))fail();
  }
  if(d.tasks!=null&&(!Array.isArray(d.tasks)||!d.tasks.every(evaTaskValid)||!unique(d.tasks)))fail();
  if(![null,"light","dark","system"].includes(d.theme)||![null,"small","big"].includes(d.cashFlowMode))fail();

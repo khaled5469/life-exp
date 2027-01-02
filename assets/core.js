@@ -114,7 +114,7 @@ function lifeIsLocalStorageEvent(event){
 }
 window.addEventListener("storage",event=>{
  if(lifeIsLocalStorageEvent(event)&&(event.key===KEY_LOGIN||event.key===null)&&storageGet(KEY_LOGIN)!=="true"){
-  watchVerificationReset();autoWatchResetEvidence();cfCloseModal();lifeCloseDialog(null);showLogin();showScreen("loginScreen");
+  if(typeof healthWaterDraftReset==="function")healthWaterDraftReset();watchVerificationReset();autoWatchResetEvidence();cfCloseModal();lifeCloseDialog(null);showLogin();showScreen("loginScreen");
  }
 });
 window.addEventListener("popstate",event=>{
