@@ -1298,6 +1298,9 @@ function cfStatementReview(state,draft,rows){
  const seen=new Set();
  return rows.map(row=>({...row,warning:cfStatementDuplicate(row,state.space,account.name,seen)}));
 }
+function cfStatementCategoryValid(space,row,category){
+ return category===null||(["income","expense"].includes(row.type)&&!row.problem&&typeof category==="string"&&cfGetCategories(row.type,space).includes(category));
+}
 function cfStatementLive(draft){
  return draft&&cfStatementDraft===draft&&draft.form?.isConnected&&storageGet(KEY_LOGIN)==="true"&&storageGet(KEY_ACCOUNT)===draft.auth&&cfScope===draft.scope&&String(cfManagedAccountId)===draft.account.id&&activeScreenId==="cashFlowAccountManagerScreen";
 }
@@ -1358,15 +1361,30 @@ function cfStatementPreview(){
  try{
   const state=cfReadTransactionState(draft.scope);
   const rows=cfStatementParse(draft.rows,{date:idx("Date"),title:idx("Title"),debit:idx("Debit"),credit:idx("Credit"),amount:idx("Amount"),type:idx("Type")},value("Order"),value("Mode"));
-  draft.review=cfStatementReview(state,draft,rows);status.textContent="Review every row before importing.";
+  draft.review=cfStatementReview(state,draft,rows);draft.categories=new Map();status.textContent="Review every row before importing.";
   cfStatementRenderReview(draft);
  }catch(error){cfStatementInvalidate();status.textContent=error.message||"Could not prepare preview."}
 }
 function cfStatementRenderReview(draft){
  const rows=draft.review,valid=rows.filter(r=>!r.problem),warnings=valid.filter(r=>r.warning);
- document.getElementById("cfStatementPreview").innerHTML='<div class="cashflow-panel"><h3>Import preview</h3><p class="small">'+valid.length+' valid · '+warnings.length+' possible duplicates · '+(rows.length-valid.length)+' invalid. Possible duplicates start unchecked. No balance or existing transaction is overwritten.</p><p class="small">Uncheck any transfers, incorrect rows or transactions already recorded under another name. New records are uncategorized.</p>'+
- rows.map(r=>'<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere"><input style="width:auto;flex-shrink:0" type="checkbox" data-statement-index="'+r.index+'" '+(r.problem?"disabled":r.warning?"":"checked")+' onchange="cfStatementUpdateTotal()"><span style="flex:1;min-width:0"><strong>'+cfEscape(r.title||"Row "+r.index)+'</strong><small class="small" style="display:block">'+cfEscape(r.date?plannerDateText(r.date):"Unknown date")+' · '+cfEscape(r.type?(r.type==="expense"?"Expense":"Income"):"Unknown direction")+(r.sen!==null&&r.sen>0n?" · "+cfEscape(cfSenMoney(r.sen)):"")+'</small>'+(r.problem||r.warning?'<small class="small" style="display:block">'+cfEscape(r.problem||r.warning)+'</small>':"")+'</span></label>').join("")+(draft.pdf?'<label style="display:flex;align-items:flex-start;gap:8px;padding:10px 0"><input id="cfStatementPDFChecked" type="checkbox" style="width:auto;flex-shrink:0" onchange="cfStatementUpdateTotal()"><span class="small">I compared these dates, amounts and transaction directions with the original PDF and reviewed omitted lines and transfers.</span></label>':"")+'<p class="small" id="cfStatementTotal" role="status"></p><button type="button" class="save-button full" id="cfStatementImport" onclick="cfStatementImport()">Import selected</button></div>';
+ document.getElementById("cfStatementPreview").innerHTML='<div class="cashflow-panel"><h3>Import preview</h3><p class="small">'+valid.length+' valid · '+warnings.length+' possible duplicates · '+(rows.length-valid.length)+' invalid. Possible duplicates start unchecked. No balance or existing transaction is overwritten.</p><p class="small">Uncheck any transfers, incorrect rows or transactions already recorded under another name. Choose categories for individual rows or leave them uncategorized.</p>'+
+ rows.map(r=>'<div style="border-bottom:1px solid var(--border);padding:8px 0"><label style="display:flex;gap:10px;align-items:flex-start;padding:0;overflow-wrap:anywhere"><input style="width:auto;flex-shrink:0" type="checkbox" data-statement-index="'+r.index+'" '+(r.problem?"disabled":r.warning?"":"checked")+' onchange="cfStatementUpdateTotal()"><span style="flex:1;min-width:0"><strong>'+cfEscape(r.title||"Row "+r.index)+'</strong><small class="small" style="display:block">'+cfEscape(r.date?plannerDateText(r.date):"Unknown date")+' · '+cfEscape(r.type?(r.type==="expense"?"Expense":"Income"):"Unknown direction")+(r.sen!==null&&r.sen>0n?" · "+cfEscape(cfSenMoney(r.sen)):"")+'</small>'+(r.problem||r.warning?'<small class="small" style="display:block">'+cfEscape(r.problem||r.warning)+'</small>':"")+'</span></label>'+(!r.problem?'<button type="button" class="secondary" style="margin:6px 0 0 28px;max-width:calc(100% - 28px);overflow-wrap:anywhere" data-statement-category="'+r.index+'" aria-label="Category for row '+r.index+'" onclick="cfStatementChooseCategory('+r.index+')">'+cfEscape(draft.categories?.get(r.index)||"Uncategorized")+'</button>':"")+'</div>').join("")+(draft.pdf?'<label style="display:flex;align-items:flex-start;gap:8px;padding:10px 0"><input id="cfStatementPDFChecked" type="checkbox" style="width:auto;flex-shrink:0" onchange="cfStatementUpdateTotal()"><span class="small">I compared these dates, amounts and transaction directions with the original PDF and reviewed omitted lines and transfers.</span></label>':"")+'<p class="small" id="cfStatementTotal" role="status"></p><button type="button" class="save-button full" id="cfStatementImport" onclick="cfStatementImport()">Import selected</button></div>';
  cfStatementUpdateTotal();
+}
+async function cfStatementChooseCategory(index){
+ const draft=cfStatementDraft,review=draft?.review,row=review?.find(r=>r.index===index);
+ if(!cfStatementLive(draft)||draft.busy||!row||row.problem)return;
+ try{
+  const state=cfReadTransactionState(draft.scope);
+  if(JSON.stringify(cfStatementAccount(state,draft.account.id))!==JSON.stringify(draft.account))throw Error("Account changed. Reopen its statement upload.");
+  const categories=cfGetCategories(row.type,state.space),previous=draft.categories?.get(index)||"";
+  const choice=await lifeAskForm("Transaction category",[{label:"Category",type:"select",value:categories.includes(previous)?previous:"",options:[{value:"",label:"Uncategorized"},...categories.map(c=>({value:c,label:c}))]}],"Save");
+  if(!choice||!cfStatementLive(draft)||draft.review!==review||draft.busy)return;
+  const next=choice[0]||null,latest=cfReadTransactionState(draft.scope);
+  if(!cfStatementCategoryValid(latest.space,row,next))throw Error("Category changed. Choose again.");
+  if(next===null)draft.categories.delete(index);else draft.categories.set(index,next);
+  const button=draft.form.querySelector('[data-statement-category="'+index+'"]');if(button)button.textContent=next||"Uncategorized";
+ }catch(error){lifeToast(error.message||"Could not choose category.")}
 }
 function cfStatementSelected(draft){
  return [...draft.form.querySelectorAll("[data-statement-index]:checked:not(:disabled)")].map(el=>Number(el.dataset.statementIndex));
@@ -1382,7 +1400,7 @@ async function cfStatementImport(){
  const draft=cfStatementDraft;if(!cfStatementLive(draft)||!draft.review||draft.busy||(draft.pdf&&!document.getElementById("cfStatementPDFChecked")?.checked))return;
  const selected=cfStatementSelected(draft),review=draft.review,rows=review.filter(r=>selected.includes(r.index)&&!r.problem);
  if(!rows.length)return;
- const warningCount=rows.filter(r=>r.warning).length;
+ const warningCount=rows.filter(r=>r.warning).length,categoryChoices=rows.map(r=>draft.categories?.get(r.index)||null);
  draft.busy=true;cfStatementUpdateTotal();
  try{
   if(!await lifeConfirm("Import "+rows.length+" selected transaction(s) into "+draft.account.name+"?"+(warningCount?" "+warningCount+" possible duplicate(s) are selected. Confirm only if they are genuinely separate transactions.":"")+" This records local history only; no money is moved.","Import statement?"))return;
@@ -1391,10 +1409,14 @@ async function cfStatementImport(){
   if(latest.some((r,i)=>r.warning!==review[i].warning)){
    draft.review=latest;cfStatementRenderReview(draft);return lifeToast("Existing records changed. Review the refreshed duplicate warnings before importing.");
   }
+  if(rows.some((r,i)=>!cfStatementCategoryValid(state.space,r,categoryChoices[i]))){
+   for(const r of rows)if(!cfStatementCategoryValid(state.space,r,draft.categories?.get(r.index)||null))draft.categories.delete(r.index);
+   cfStatementRenderReview(draft);return lifeToast("A category changed. Review the refreshed categories before importing.");
+  }
   const ids=new Set(state.space.transactions.map(t=>String(t.id)));
-  const additions=rows.map(r=>{
+  const additions=rows.map((r,i)=>{
    let id;do{id="statement-"+crypto.randomUUID()}while(ids.has(id));ids.add(id);
-   return {id,type:r.type,amount:Number(r.sen)/100,title:r.title,category:null,account:draft.account.name,date:r.date,recurring:false,note:""};
+   return {id,type:r.type,amount:Number(r.sen)/100,title:r.title,category:categoryChoices[i],account:draft.account.name,date:r.date,recurring:false,note:""};
   });
   state.space.transactions.push(...additions);
   const result=cfPersistTransactionState(state);

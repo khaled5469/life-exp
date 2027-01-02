@@ -297,6 +297,7 @@ function lifeRefreshLocalCalendar(resume=false){
  const dirty=typeof watchViewNeedsRefresh==="function"&&watchViewNeedsRefresh(activeScreenId);
  const hubDirty=typeof lifeHubNeedsRefresh==="function"&&lifeHubNeedsRefresh(activeScreenId);
  if((activeScreenId==="healthScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)))&&(changed||resume||dirty||typeof healthRenderedPastView!=="undefined"&&healthRenderedPastView&&typeof watchPastViewChanged==="function"&&watchPastViewChanged(healthRenderedPastView,watchPastDisplay())))healthRefreshSelectedView();
+ else if(activeScreenId==="healthMealHistoryScreen"&&(changed||resume||hubDirty))renderHealthMealHistory();
  else if(activeScreenId==="dashboardScreen"&&(changed||resume||dirty||hubDirty||typeof missionWatchPastRendered!=="undefined"&&missionWatchPastRendered&&watchPastViewChanged(missionWatchPastRendered,watchPastDisplay())))renderMissionDashboard();
  else if(activeScreenId==="financeScreen"&&(changed||resume||hubDirty))renderMcFinanceHub();
  else if(activeScreenId==="debtScreen"&&(changed||resume||hubDirty))renderDebts();
@@ -313,7 +314,7 @@ function lifeRefreshLocalCalendar(resume=false){
 // never trust event contents or persist a display projection. A finance edit
 // invalidates both hubs; task and calendar edits affect only the Dashboard.
 // Keep inactive views dirty until they render naturally on navigation.
-const lifeExternalHubDirty={dashboardScreen:false,financeScreen:false,debtScreen:false};
+const lifeExternalHubDirty={dashboardScreen:false,financeScreen:false,debtScreen:false,healthMealHistoryScreen:false};
 function lifeHubNeedsRefresh(screen){return lifeExternalHubDirty[screen]===true}
 function lifeHubRendered(screen){if(Object.hasOwn(lifeExternalHubDirty,screen))lifeExternalHubDirty[screen]=false}
 function lifeExternalVisibleViewDirty(){
@@ -342,7 +343,7 @@ function lifeHandleExternalViewChange(event){
  const agenda=all||(typeof LIFE_CALENDAR_KEY!=="undefined"&&event.key===LIFE_CALENDAR_KEY)||
     (typeof EVA_TASK_KEY!=="undefined"&&event.key===EVA_TASK_KEY);
  if(!diary&&!finance&&!agenda)return;
- if(diary)watchMarkViewsDirty();
+ if(diary){watchMarkViewsDirty();lifeExternalHubDirty.healthMealHistoryScreen=true;}
  if(finance||agenda)lifeExternalHubDirty.dashboardScreen=true;
  if(finance){lifeExternalHubDirty.financeScreen=true;lifeExternalHubDirty.debtScreen=true;}
  lifeQueueExternalViewRefresh();

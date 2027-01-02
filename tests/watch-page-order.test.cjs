@@ -1,6 +1,6 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const src=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
-const page=src.slice(src.indexOf('<div data-health-panel="watch"'),src.indexOf('<div data-health-panel="progress"'));
+const page=src.slice(src.indexOf('<div data-health-panel="watch"'),src.indexOf('<!-- Dedicated local Watch metric and connection screens -->'));
 function groups(){
  const first=page.indexOf('id="watchFunctionsGroup"'),second=page.indexOf('id="watchDevelopmentGroup"');
  assert.ok(first>=0&&second>first);

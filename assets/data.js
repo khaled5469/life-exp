@@ -156,6 +156,41 @@ function lifeValidateSaveData(payload){
  local[KEY_THEME]=d.theme;local.lifeExpCashFlowPanelMode=d.cashFlowMode;
  return {local,media:{avatar:lifeUnpackMedia(payload.media.avatar),cover:lifeUnpackMedia(payload.media.cover,true),receipts:receiptUnpackSet(payload.media.receipts,finances)},preview:{name:d.profile?.name||"No profile",transactions:finances.personal.transactions.length+finances.business.transactions.length,debts:finances.personal.debts.length+finances.business.debts.length,events:d.calendar?.length||0,meals:d.health?.entries?.length||0,tasks:d.tasks?.length||0,receipts:receiptReferences(finances).length,watchRecords:["steps","vitals","sleep","watchSports"].reduce((n,k)=>n+(d.health?.[k]?.length||0),0)}};
 }
+/* Full-save review only counts the captured raw rows. Invalid fields are
+ * explicitly unavailable instead of silently shown as zero. Even equal counts
+ * do not imply identical records; this is replacement, never a merge. */
+function lifeSaveReviewMetrics(raw){
+ const BAD=Symbol("unreadable"),obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+ const parse=key=>{try{return raw[key]===null||raw[key]===undefined?null:JSON.parse(raw[key])}catch(error){return BAD}};
+ const count=(value,missing=true)=>value===undefined||value===null&&missing?0:Array.isArray(value)?value.length:null;
+ const field=(value,key)=>value===null?0:obj(value)?count(value[key],false):null;
+ const sum=values=>values.every(Number.isSafeInteger)?values.reduce((n,v)=>n+v,0):null;
+ const profile=parse(KEY_PROFILE),finance=parse(CF_STORAGE_KEY),health=parse(HEALTH_DIARY_KEY),scope=name=>finance===null?null:obj(finance)?(Object.hasOwn(finance,name)?obj(finance[name])?finance[name]:BAD:null):BAD;
+ const personal=scope("personal"),business=scope("business"),financeCount=k=>sum([field(personal,k),field(business,k)]);
+ let receipts=null;
+ try{receipts=finance===null?0:receiptReferences(lifeFinanceSnapshot(raw[CF_STORAGE_KEY])).length}catch(error){}
+ return {name:profile===null?"No saved profile":obj(profile)&&typeof profile.name==="string"?profile.name||"Unnamed profile":"Profile unavailable",rows:{
+  accounts:financeCount("accounts"),transactions:financeCount("transactions"),debts:financeCount("debts"),budgets:financeCount("budgets"),receipts,
+  events:count(parse(LIFE_CALENDAR_KEY)),meals:field(health,"entries"),foods:field(health,"foods"),plans:field(health,"plans"),workouts:field(health,"workouts"),water:field(health,"water"),weights:field(health,"weights"),
+  watchRecords:sum(["steps","vitals","sleep","watchSports"].map(k=>field(health,k))),tasks:count(parse(EVA_TASK_KEY))
+ }};
+}
+const LIFE_SAVE_REVIEW_LABELS=Object.freeze({accounts:"Finance accounts",transactions:"Transactions",debts:"Debts",budgets:"Budgets",receipts:"Receipt references",events:"Calendar events",meals:"Logged meals",foods:"My foods",plans:"Meal plans",workouts:"Planned workouts",water:"Water logs",weights:"Weight logs",watchRecords:"Watch records",tasks:"Tasks"});
+function lifeSaveReviewModel(save,expected){
+ const current=lifeSaveReviewMetrics(expected),incoming=lifeSaveReviewMetrics(save.local),rows=Object.keys(LIFE_SAVE_REVIEW_LABELS).map(key=>({key,label:LIFE_SAVE_REVIEW_LABELS[key],current:current.rows[key],incoming:incoming.rows[key]}));
+ return {currentProfile:current.name,incomingProfile:incoming.name,rows,lower:rows.filter(row=>row.current!==null&&row.incoming!==null&&row.incoming<row.current).length,unavailable:rows.some(row=>row.current===null||row.incoming===null)};
+}
+function lifeSaveReviewCount(value){return Number.isSafeInteger(value)?value.toLocaleString("en-MY"):"Unknown"}
+function lifeReviewSaveImport(save,expected){
+ const review=lifeSaveReviewModel(save,expected);
+ const rows=review.rows.map(row=>'<tr><th scope="row">'+lifeEscape(row.label)+'</th><td>'+lifeEscape(lifeSaveReviewCount(row.current))+'</td><td'+(row.current!==null&&row.incoming!==null&&row.incoming<row.current?' class="save-review-lower"':'')+'>'+lifeEscape(lifeSaveReviewCount(row.incoming))+'</td></tr>').join("");
+ const profile='<div class="save-review-profiles"><div><small>Current device</small><strong>'+lifeEscape(review.currentProfile)+'</strong></div><div><small>Incoming save</small><strong>'+lifeEscape(review.incomingProfile)+'</strong></div></div>';
+ const warning=review.lower?'<p class="save-review-warning">'+review.lower+' record '+(review.lower===1?"group has":"groups have")+' fewer incoming rows. Records currently on this device may be lost.</p>':"";
+ const unknown=review.unavailable?'<p class="small">Unknown means the current stored section could not be counted safely. It is not assumed empty.</p>':"";
+ const body='<p class="save-review-warning"><strong>Full replacement, not a merge.</strong> Your existing LIFE EXP records and images will be replaced by the incoming file.</p>'+profile+warning+'<table class="save-review-table"><thead><tr><th scope="col">Stored rows</th><th scope="col">Now</th><th scope="col">File</th></tr></thead><tbody>'+rows+'</tbody></table>'+unknown+'<p class="small">Matching counts do not mean matching records. Profile images, cards, preferences and any newer watch history may also be replaced. Your local login and PIN stay unchanged.</p><p class="small">This clears local E.V.A. learning summaries and turns learning off. If restore fails and prior records are safely recovered, we try to recover the earlier learning summaries. To keep your current data, cancel and export a backup. Close other LIFE EXP tabs first. For watch-only history, use Watch history backup / merge instead.</p><label class="save-review-ack"><input id="lifeRestoreAck" type="checkbox"> I understand that my current save data will be replaced.</label>';
+ const overlay=lifeOpenDialog("Review full save import",body,'<div class="life-dialog-actions save-review-actions"><button type="button" class="secondary" onclick="lifeCloseDialog(false)">Cancel</button><button id="lifeRestoreReplace" type="button" class="danger" disabled>Replace data</button></div>');
+ return new Promise(resolve=>{lifeDialogResolver=resolve;const ack=overlay.querySelector("#lifeRestoreAck"),replace=overlay.querySelector("#lifeRestoreReplace");ack.addEventListener("change",()=>replace.disabled=!ack.checked);replace.addEventListener("click",()=>{if(ack.checked&&!replace.disabled)lifeCloseDialog(true)})});
+}
 function lifeRestoreIssue(message,outcome){
  const error=new Error(message);error.restoreOutcome=outcome;return error;
 }
@@ -313,8 +348,8 @@ async function readLifeSaveData(event){
   if(file.size>LIFE_SAVE_MAX_BYTES){lifeToast("This save-data file is too large.");return}
   let save;
   try{save=lifeValidateSaveData(JSON.parse(await file.text()))}catch(error){lifeToast(cfDuplicateBackupFeedback(error,"import")||"Invalid or unsupported LIFE EXP save data. Nothing was changed.");return}
-  const expected=lifeCaptureSaveKeys(),p=save.preview;
-  if(!await lifeConfirm(p.name+": "+p.transactions+" transactions, "+p.debts+" debts, "+p.events+" calendar events, "+p.meals+" meals and "+p.tasks+" tasks and "+p.receipts+" receipts, "+p.watchRecords+" watch records. Import replaces existing save data and images on this device, including newer watch history. For watch records only, cancel and use Watch history backup. Export your current data first if needed and close other LIFE EXP tabs. Your local login and PIN stay unchanged. This import clears this device’s E.V.A. learning summaries and turns learning off; learning is not part of your backup. If the import fails and prior data is safely recovered, we will try to recover its previous learning memory too.","Import full save data?"))return;
+  const expected=lifeCaptureSaveKeys();
+  if(!await lifeReviewSaveImport(save,expected))return;
   if(storageGet(KEY_LOGIN)!=="true"||!lifeSaveKeysMatch(expected)){lifeToast("Your records changed. Review the file again before importing.");return}
   let learningRestore=null;
   try{if(typeof evaLearningPrepareRestore==="function")learningRestore=evaLearningPrepareRestore()}

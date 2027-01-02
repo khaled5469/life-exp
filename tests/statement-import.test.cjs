@@ -5,6 +5,8 @@ const context=vm.createContext({cfToday:()=>"2027-01-02"});
 vm.runInContext(section("function cfToSen(","function cfFlowTotals("),context);
 vm.runInContext(section("function cfAccountIdentity(","function cfNewTransactionReview("),context);
 vm.runInContext(section("/* LOCAL ACCOUNT STATEMENT IMPORT */","function cfStatementLive("),context);
+const financeState=fs.readFileSync(path.join(__dirname,"..","assets","finance-state.js"),"utf8");
+vm.runInContext(financeState.match(/const CF_CATEGORIES=.*?;/)[0]+financeState.match(/function cfGetCategories[^\n]+/)[0],context);
 const run=s=>vm.runInContext(s,context),plain=s=>JSON.parse(run("JSON.stringify("+s+",(k,v)=>typeof v==='bigint'?String(v):v)"));
 const csv=s=>{context.csv=s;return plain("cfStatementCSV(csv)")};
 test("CSV handles BOM, CRLF, quoted commas and escaped quotes, and rejects malformed/oversized inputs",()=>{
@@ -48,4 +50,20 @@ test("source hooks keep local review separate from explicit import and account m
  assert.match(source,/await lifeConfirm\("Import "\+rows.length/);
  assert.match(source,/cfPersistTransactionState\(state\)/);
  assert.match(source,/function cfCloseModal\(\)\{debtScheduleReview=null;cfStatementDraft\?\.readAbort\?\.abort\(\);cfStatementDraft=null/);
+});
+
+test("statement category selections are optional, income/expense specific and revalidated against current categories",()=>{
+ context.categorySpace={categories:{income:["Contract income"],expense:["Supplies"]}};
+ context.categoryRow={type:"expense",problem:null};
+ assert.equal(run("cfStatementCategoryValid(categorySpace,categoryRow,null)"),true);
+ assert.equal(run("cfStatementCategoryValid(categorySpace,categoryRow,'Food & dining')"),true);
+ assert.equal(run("cfStatementCategoryValid(categorySpace,categoryRow,'Supplies')"),true);
+ assert.equal(run("cfStatementCategoryValid(categorySpace,categoryRow,'Salary')"),false);
+ assert.equal(run("cfStatementCategoryValid(categorySpace,categoryRow,'Contract income')"),false);
+ run("categorySpace.categories.expense=[]");
+ assert.equal(run("cfStatementCategoryValid(categorySpace,categoryRow,'Supplies')"),false);
+ run("categoryRow.problem='Invalid date'");
+ assert.equal(run("cfStatementCategoryValid(categorySpace,categoryRow,'Food & dining')"),false);
+ assert.match(source,/category:categoryChoices\[i\]/);
+ assert.match(source,/A category changed. Review the refreshed categories/);
 });

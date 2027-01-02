@@ -45,3 +45,45 @@ test("date-only local label is stable for year boundary and matching/missing not
  f.seed({...f.data,entries:[{...entry,date}]});assert.equal(f.run("healthPlanLogNote(healthDiaryLoad().plans[0],healthDiaryLoad())"),"Logged on planned date.");
  f.seed({...f.data,entries:[]});assert.equal(f.run("healthPlanLogNote(healthDiaryLoad().plans[0],healthDiaryLoad())"),"");assert.equal(f.writes,0);
 });
+
+test("active planner hides completed plans (including cross-date logs), retains missing-link plans and data",()=>{
+ const f=fixture({plans:[{...plan,id:"p1",loggedEntryId:entry.id},{...plan,id:"p2",meal:"Breakfast",loggedEntryId:"same"},{...plan,id:"p3",meal:"Dinner",loggedEntryId:"missing"},{...plan,id:"p4",meal:"Lunch"}],entries:[entry,{...entry,id:"same",date}],workouts:[]});
+ const parts=f.run("healthPlanPartition(healthDiaryLoad().plans,healthDiaryLoad())");
+ assert.deepEqual(Array.from(parts.active.map(p=>p.id)),["p4","p3"]);
+ assert.deepEqual(Array.from(parts.logged.map(p=>p.id)),["p2","p1"]);
+ assert.equal(f.data.plans.length,4);assert.equal(f.writes,0);
+ const data=f.data;data.entries=data.entries.filter(e=>e.id!==entry.id);f.seed(data);
+ const after=f.run("healthPlanPartition(healthDiaryLoad().plans,healthDiaryLoad())");
+ assert.ok(after.active.some(p=>p.id==="p1"));assert.equal(after.logged.length,1);
+});
+test("Nutrition places diary before planner and keeps logged plans in a collapsed details disclosure",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+ const nutrition=html.slice(html.indexOf('data-health-panel="nutrition"'),html.indexOf('data-health-panel="workouts"'));
+ assert.ok(nutrition.indexOf('Calorie Diary')<nutrition.indexOf('Meal planner'));
+ assert.ok(nutrition.indexOf('Meal planner')<nutrition.indexOf('My foods'));
+ assert.match(nutrition,/<details id="healthCompletedPlans" class="health-completed-plans hidden">/);
+ assert.match(code,/partition\.active\.map\(planRow\)/);assert.match(code,/partition\.logged\.map\(planRow\)/);
+});
+
+test("latest five are selected-day and newest appended first without fabricated timestamps",()=>{
+ const rows=[...Array.from({length:7},(_,i)=>({id:"m"+i,date,food:"Food "+i,meal:"Lunch",kcal:i+1})),{id:"past",date:"2027-01-01",food:"Yesterday",meal:"Breakfast",kcal:50}];
+ const f=fixture({plans:[],entries:rows,workouts:[]});
+ const preview=f.run("healthMealPreview(healthDiaryLoad().entries,'2027-01-02')");
+ assert.deepEqual(Array.from(preview.map(e=>e.id)),["m6","m5","m4","m3","m2"]);
+ assert.equal(f.run("healthMealHistoryFilter(healthDiaryLoad().entries).length"),8);
+ assert.equal(f.run("healthMealHistoryFilter(healthDiaryLoad().entries,'Yesterday','Breakfast').length"),1);
+ assert.equal(f.run("healthMealHistoryFilter(healthDiaryLoad().entries,'','all','2027-01-02').length"),7);
+ const readOnly=f.run("healthMealRowMarkup(healthDiaryLoad().entries[0])");
+ assert.match(readOnly,/<div class="health-diary-entry health-diary-preview-row">/);assert.doesNotMatch(readOnly,/button|onclick|data-entry-id/);
+ assert.match(f.run("healthMealRowMarkup(healthDiaryLoad().entries[0],true,true)"),/onclick="healthMealHistoryOpen/);
+ assert.equal(f.writes,0);
+});
+
+test("Nutrition contains water and weight panels and retired Progress alias routes to Nutrition",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+ const nutrition=html.slice(html.indexOf('data-health-panel="nutrition"'),html.indexOf('data-health-panel="workouts"'));
+ assert.match(nutrition,/id="healthWaterDiaryCard"/);assert.match(nutrition,/id="healthWeightDiaryCard"/);
+ assert.doesNotMatch(html,/data-health-tab="progress"|data-health-panel="progress"/);
+ assert.equal((html.match(/id="healthWaterTotal"/g)||[]).length,1);assert.equal((html.match(/id="healthWeightList"/g)||[]).length,1);
+ const f=fixture();f.ctx.document.querySelectorAll=()=>[];f.run("setHealthTab('progress')");assert.equal(f.run("healthTab"),"nutrition");
+});

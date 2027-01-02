@@ -278,3 +278,21 @@ test("after media commits a storage read error reports uncertain completed state
   assert.equal(storage.get("account"),"local credential");
  }finally{context.localStorage.getItem=getter}
 });
+
+test("full restore review compares exact current and validated incoming row counts without mutating data",()=>{
+ context.payload=sample();
+ context.payload.data.health={entries:[{id:"meal-new",date:"2027-01-02",food:"New meal",meal:"Lunch",kcal:200}],foods:[],water:[]};
+ const incoming=vm.runInContext("lifeValidateSaveData(payload)",context);
+ context.incoming=incoming;
+ context.current={profile:JSON.stringify({name:"Earlier"}),finance:JSON.stringify({personal:space(),business:space()}),health:JSON.stringify({entries:[{id:"old1"},{id:"old2"}],water:[{id:"w"},{id:"w2"}],foods:[{id:"f"}]}),calendar:null,life_exp_eva_tasks_v1:null};
+ const model=vm.runInContext("lifeSaveReviewModel(incoming,current)",context);
+ assert.equal(model.currentProfile,"Earlier");assert.equal(model.incomingProfile,"Portable");
+ assert.equal(model.rows.find(x=>x.key==="meals").current,2);assert.equal(model.rows.find(x=>x.key==="meals").incoming,1);
+ assert.equal(model.rows.find(x=>x.key==="water").current,2);assert.equal(model.rows.find(x=>x.key==="water").incoming,0);assert.equal(model.lower,3);
+ const before=JSON.stringify([...storage]);vm.runInContext("lifeSaveReviewModel(incoming,current)",context);assert.equal(JSON.stringify([...storage]),before);
+});
+test("malformed current sections are unknown, not fabricated zero; legacy missing fields are count zero",()=>{
+ context.current={profile:"bad",finance:JSON.stringify({personal:null,business:space()}),health:JSON.stringify({entries:"bad",water:null,workouts:[]}),calendar:"bad",life_exp_eva_tasks_v1:null};
+ const r=vm.runInContext("lifeSaveReviewMetrics(current)",context);
+ assert.equal(r.name,"Profile unavailable");assert.equal(r.rows.accounts,null);assert.equal(r.rows.events,null);assert.equal(r.rows.meals,null);assert.equal(r.rows.water,null);assert.equal(r.rows.workouts,0);assert.equal(r.rows.plans,0);assert.equal(r.rows.tasks,0);
+});
