@@ -2,13 +2,41 @@
 const LIFE_CALENDAR_KEY="life_exp_calendar_events";
 let mainCalendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),mainCalendarSelected=lifeDateToday();
 function calendarLoadEvents(){try{const a=JSON.parse(storageGet(LIFE_CALENDAR_KEY)||"[]");return Array.isArray(a)?a.filter(e=>e&&e.id&&e.date&&e.title):[]}catch(e){return []}}
-function calendarSaveEvents(a){return storageSet(LIFE_CALENDAR_KEY,JSON.stringify(a))}
+let calendarRenderedState=null;
+// A filtered display fallback never authorizes replacing saved calendar records.
+function calendarMutationRead(){
+ try{
+  const storage=window.localStorage;
+  if(storage.getItem(KEY_LOGIN)!=="true")return null;
+  const account=storage.getItem(KEY_ACCOUNT),raw=storage.getItem(LIFE_CALENDAR_KEY),items=missionCalendarSource(raw);
+  return items?{account,raw,items}:null;
+ }catch{return null}
+}
+function calendarSameReview(review,current){
+ return !!review&&!!current&&review.account===current.account&&review.raw===current.raw;
+}
+function calendarMutationSave(review,items){
+ try{
+  const storage=window.localStorage,bytes=JSON.stringify(items);
+  if(activeScreenId!=="calendarScreen"||!calendarSameReview(review,calendarMutationRead()))return "stale";
+  if(!missionCalendarSource(bytes))return "failed";
+  try{storage.setItem(LIFE_CALENDAR_KEY,bytes)}catch{return "failed"}
+  return storage.getItem(LIFE_CALENDAR_KEY)===bytes?"saved":"stale";
+ }catch{return "failed"}
+}
+function calendarMutationNotice(state){
+ if(activeScreenId==="calendarScreen"&&storageGet(KEY_LOGIN)==="true")renderMainCalendar();
+ lifeToast(state?"Calendar changed. Review your current events before trying again.":"Calendar records unavailable. Nothing was changed.");
+}
 function openCalendarTab(){if(storageGet(KEY_LOGIN)!=="true")return;const d=new Date(mainCalendarSelected+"T12:00:00");mainCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMainCalendar();showScreen("calendarScreen")}
 function shiftMainCalendar(n){mainCalendarMonth=new Date(mainCalendarMonth.getFullYear(),mainCalendarMonth.getMonth()+n,1);renderMainCalendar()}
 function selectMainCalendarDate(v){mainCalendarSelected=v;renderMainCalendar()}
 function calendarDebtEvents(){
  if(!lifeFeatureEnabled("debt"))return [];
- const data=cfLoad(),events=[];
+ return calendarDebtEventsFrom(cfLoad());
+}
+function calendarDebtEventsFrom(data){
+ const events=[];
  for(const scope of ["personal","business"]){
   for(const debt of data[scope].debts){
    if(!lifeValidDate(debt.dueDate)||debtOutstandingAmount(debt)<=0)continue;
@@ -22,7 +50,12 @@ function calendarDebtEvents(){
 function openCalendarDebt(scope){if(!lifeFeatureEnabled("debt"))return;showScreen("debtScreen");setDebtScope(scope)}
 function renderMainCalendar(){
  const grid=document.getElementById("mainCalendarGrid");if(!grid)return;
- const y=mainCalendarMonth.getFullYear(),m=mainCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=lifeDateToday(),events=[...calendarLoadEvents(),...calendarDebtEvents(),...evaCalendarTasks()];
+ const y=mainCalendarMonth.getFullYear(),m=mainCalendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=lifeDateToday();
+ const state=calendarMutationRead(),taskState=evaTaskMutationRead(),debtEnabled=lifeFeatureEnabled("debt"),data=debtEnabled?cfLoad():null,debtReady=!debtEnabled||missionDebtAvailable(data);
+ calendarRenderedState=state;
+ const events=[...(state?.items||[]).map(e=>({...e,task:false,generated:false})),...(debtEnabled&&debtReady?calendarDebtEventsFrom(data):[]),...(taskState?taskState.items.filter(t=>!t.completedAt).map(t=>({id:"task-"+t.id,date:t.date,title:t.title,notes:t.priority+" priority · "+t.area,task:true,taskId:t.id})):[])];
+ const unavailable=[!state?"Calendar records unavailable":null,!taskState?"Tasks unavailable":null,!debtReady?"Debt dates unavailable":null].filter(Boolean);
+ const add=document.getElementById("calendarAddEvent");if(add)add.disabled=!state;
  document.getElementById("mainCalendarMonth").textContent=mainCalendarMonth.toLocaleDateString("en-MY",{month:"long",year:"numeric"});
  const heads=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<div class="calendar-weekday">'+d+'</div>').join("");let cells="";
  for(let i=0;i<first;i++)cells+='<div class="calendar-cell muted" aria-hidden="true"></div>';
@@ -30,17 +63,28 @@ function renderMainCalendar(){
  grid.innerHTML=heads+cells;
  const dt=new Date(mainCalendarSelected+"T12:00:00");document.getElementById("calendarSelectedLabel").textContent=dt.toLocaleDateString("en-MY",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const list=document.getElementById("calendarEventList"),items=events.filter(e=>e.date===mainCalendarSelected).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
- list.innerHTML=items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions">'+(e.task?'<button type="button" class="secondary" data-task-id="'+lifeEscape(e.taskId)+'" onclick="openEvaOpenTask(this.dataset.taskId)">View task</button>':e.generated?'<button type="button" class="secondary" data-scope="'+lifeEscape(e.scope)+'" onclick="openCalendarDebt(this.dataset.scope)">View debt</button>':'<button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Edit event" onclick="openCalendarEventForm(this.dataset.eventId)">✎</button><button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Delete event" onclick="deleteCalendarEvent(this.dataset.eventId)">×</button>')+'</div></article>').join(""):'<div class="calendar-empty">Nothing planned for this day yet.</div>';
+ list.innerHTML=(unavailable.length?'<p class="calendar-empty" role="status">'+lifeEscape(unavailable.join(" · ")+". Schedule may be incomplete.")+'</p>':"")+(items.length?items.map(e=>'<article class="calendar-event"><span class="calendar-event-mark"></span><div class="calendar-event-copy"><strong>'+lifeEscape(e.title)+'</strong><small>'+(e.time?lifeEscape(e.time)+" · ":"")+(e.notes?lifeEscape(e.notes):"Event")+'</small></div><div class="calendar-event-actions">'+(e.task?'<button type="button" class="secondary" data-task-id="'+lifeEscape(e.taskId)+'" onclick="openEvaOpenTask(this.dataset.taskId)">View task</button>':e.generated?'<button type="button" class="secondary" data-scope="'+lifeEscape(e.scope)+'" onclick="openCalendarDebt(this.dataset.scope)">View debt</button>':'<button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Edit event" onclick="openCalendarEventForm(this.dataset.eventId)">✎</button><button type="button" class="secondary" data-event-id="'+lifeEscape(e.id)+'" aria-label="Delete event" onclick="deleteCalendarEvent(this.dataset.eventId)">×</button>')+'</div></article>').join(""):unavailable.length?'':'<div class="calendar-empty">Nothing planned for this day yet.</div>');
 }
 async function openCalendarEventForm(eventId=null){
- const old=eventId?calendarLoadEvents().find(e=>e.id===eventId):null;
- const v=await lifeAskForm(old?"Edit event":"New event",[{label:"Event title",value:old?.title||"",required:true,placeholder:"e.g. Appointment"},{label:"Date",type:"date",value:old?.date||mainCalendarSelected,required:true},{label:"Time (optional)",type:"time",value:old?.time||""},{label:"Notes (optional)",value:old?.notes||"",placeholder:"Add a note"}],old?"Save changes":"Add event");
+ const state=calendarMutationRead(),old=eventId?state?.items.find(e=>e.id===eventId):null;
+ if(activeScreenId!=="calendarScreen"||!calendarSameReview(calendarRenderedState,state)||eventId&&!old){calendarMutationNotice(state);return}
+ const v=await lifeAskForm(old?"Edit event":"New event",[{label:"Event title",value:old?.title||"",required:true,placeholder:"e.g. Appointment"},{label:"Date",type:"date",value:old?.date||mainCalendarSelected,required:true},{label:"Time (optional)",type:"time",value:old?.time||""},{label:"Notes (optional)",value:old?.notes||"",placeholder:"Add a note"}],old?"Save":"Add event");
  if(!v)return;const title=v[0].trim();if(!title||!lifeValidDate(v[1])){lifeToast("Please enter an event title and valid date.");return}
- const a=calendarLoadEvents();if(old){const i=a.findIndex(e=>e.id===old.id);if(i>=0)a[i]={...old,title,date:v[1],time:v[2],notes:v[3]}}else a.push({id:"evt_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7),title,date:v[1],time:v[2],notes:v[3]});
- if(!calendarSaveEvents(a)){lifeToast("Could not save this event.");return}mainCalendarSelected=v[1];const d=new Date(v[1]+"T12:00:00");mainCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMainCalendar();lifeToast(old?"Event updated":"Event added");
+ const a=state.items.slice(),event={...(old||{}),id:old?.id||"evt_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7),title,date:v[1],time:v[2],notes:v[3]};
+ if(old)a[a.findIndex(e=>e.id===old.id)]=event;else a.push(event);
+ const saved=calendarMutationSave(state,a);
+ if(saved!=="saved"){if(saved==="stale")calendarMutationNotice(calendarMutationRead());else lifeToast("Could not save this event. Nothing was confirmed saved.");return}
+ mainCalendarSelected=v[1];const d=new Date(v[1]+"T12:00:00");mainCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMainCalendar();lifeToast(old?"Event updated":"Event added");
 }
-async function deleteCalendarEvent(id){const a=calendarLoadEvents(),e=a.find(x=>x.id===id);if(!e)return;const ok=await lifeConfirm('Delete "'+e.title+'"?',"Delete event");if(!ok)return;calendarSaveEvents(a.filter(x=>x.id!==id));renderMainCalendar();lifeToast("Event deleted")}
-
+async function deleteCalendarEvent(id){
+ const state=calendarMutationRead(),e=state?.items.find(x=>x.id===id);
+ if(activeScreenId!=="calendarScreen"||!calendarSameReview(calendarRenderedState,state)||!e){calendarMutationNotice(state);return}
+ if(!await lifeConfirm('Delete "'+e.title+'"?',"Delete event"))return;
+ const saved=calendarMutationSave(state,state.items.filter(x=>x.id!==id));
+ if(saved==="saved"){renderMainCalendar();lifeToast("Event deleted")}
+ else if(saved==="stale")calendarMutationNotice(calendarMutationRead());
+ else lifeToast("Could not delete this event.");
+}
 
 /* EVA ACTION CENTER */
 const EVA_TASK_KEY="life_exp_eva_tasks_v1";
@@ -234,35 +278,71 @@ function missionRefreshWatch(){
  const detail=connected?[battery,auto.state==="syncing"?"Reading history":auto.state==="waiting"?"Auto sync enabled":auto.state==="unsupported"?"History route unverified":"Open watch controls"].filter(Boolean).join(" · "):link.state==="bluetooth-off"?"Turn Bluetooth on to reconnect":link.available?"Open the watch hub":"Android APK required";
  missionSet("missionWatchDetail",detail);
 }
+// Dashboard figures must be based on readable records, not display fallbacks.
+function missionFinanceOverview(data,scope,today){
+ if(!cfReadSnapshots.has(data))return {ok:false,reason:"Finance records unavailable"};
+ const space=data[scope],ledger=cfLedgerSnapshot(space,today),accounts=space.accounts,transactions=space.transactions;
+ const missingId=rows=>rows.some(r=>!((typeof r.id==="string"&&r.id.trim())||Number.isSafeInteger(r.id)))||new Set(rows.map(r=>String(r.id))).size!==rows.length;
+ if(ledger.invalidCount||missingId(accounts)||missingId(transactions)||accounts.some(a=>typeof a.name!=="string"||!a.name.trim()||(a.archived!==undefined&&typeof a.archived!=="boolean")||(a.opening!=null&&(typeof a.opening!=="number"||!Number.isFinite(a.opening))))||new Set(accounts.map(a=>a.name)).size!==accounts.length||transactions.some(t=>t.type==="transfer"&&!cfTransferValid(t,space)))return {ok:false,reason:"Finance records need review"};
+ return {ok:true,ledger};
+}
+function missionDebtAvailable(data){
+ if(!cfReadSnapshots.has(data))return false;
+ const amount=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0;
+ return ["personal","business"].every(scope=>{
+  const rows=data[scope].debts;
+  return rows.every(d=>((typeof d.id==="string"&&d.id.trim())||Number.isSafeInteger(d.id))&&(d.type===undefined||["instalment","postpaid"].includes(d.type))&&typeof d.name==="string"&&d.name.trim()&&(d.dueDate==null||d.dueDate===""||lifeValidDate(d.dueDate))&&(debtIsBill(d)?amount(d.billPastDue)&&amount(d.billCurrentDue):amount(d.outstanding)&&(d.minimumPayment==null||amount(d.minimumPayment))))&&new Set(rows.map(d=>String(d.id))).size===rows.length;
+ });
+}
+function missionCalendarSource(raw=undefined){
+ try{
+  if(raw===undefined)raw=window.localStorage.getItem(LIFE_CALENDAR_KEY);
+  const events=raw===null?[]:JSON.parse(raw);
+  if(!Array.isArray(events)||new Set(events.map(e=>e?.id)).size!==events.length||!events.every(e=>e&&typeof e.id==="string"&&e.id&&lifeValidDate(e.date)&&typeof e.title==="string"&&e.title.trim()&&(e.time==null||typeof e.time==="string")&&(e.notes==null||typeof e.notes==="string")))return null;
+  return events;
+ }catch{return null}
+}
+function missionNutritionSource(){
+ try{
+  const {data}=autoWatchLocalDiary(),entries=Object.hasOwn(data,"entries")?data.entries:[],target=Object.hasOwn(data,"target")?data.target:null;
+  const readable=healthManualFieldValid("entries",entries),targetReadable=healthManualFieldValid("target",target);
+  return {readable,entries:readable?entries:[],targetReadable,target:targetReadable?target:null};
+ }catch{return {readable:false,entries:[],targetReadable:false,target:null}}
+}
 let missionWatchPastRendered=null;
 function renderMissionDashboard(){
  if(storageGet(KEY_LOGIN)!=="true"||!document.getElementById("missionDate"))return;
- const view=watchPastDisplay(),today=view.today,d=missionDashboardData(cfLoad().personal,{...healthDiaryLoad(),...view.records},evaTaskLoad(),[...calendarLoadEvents(),...calendarDebtEvents()],today);
+ const view=watchPastDisplay(),today=view.today,data=cfLoad(),finance=missionFinanceOverview(data,"personal",today),nutrition=missionNutritionSource();
+ const taskState=evaTaskMutationRead(),calendar=missionCalendarSource(),debtEnabled=lifeFeatureEnabled("debt"),debtReady=!debtEnabled||missionDebtAvailable(data);
+ const agendaIncomplete=!taskState||!calendar||!debtReady;
+ const d=missionDashboardData(finance.ok?data.personal:{accounts:[],transactions:[]},{entries:nutrition.entries,target:nutrition.target,...view.records},taskState?.items||[],[...(calendar||[]),...(debtEnabled&&debtReady?calendarDebtEventsFrom(data):[])],today);
  const fmt=n=>Number(n).toLocaleString("en-MY"),date=v=>new Date(v+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short"});
  missionSet("missionDate","SYSTEM / "+new Date(today+"T12:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}).toUpperCase());
- missionSet("missionHeadline",d.overdueCount?"Attention needed.":d.taskCount?"Ready for today.":"Your day, organized.");
- missionSet("missionBrief",d.taskCount+" task"+(d.taskCount===1?"":"s")+" due or overdue · "+d.eventCount+" event"+(d.eventCount===1?"":"s")+" in the next 7 days.");
+ missionSet("missionHeadline",d.overdueCount?"Attention needed.":agendaIncomplete?"Some records need review.":d.taskCount?"Ready for today.":"Your day, organized.");
+ missionSet("missionBrief",(taskState?d.taskCount+" task"+(d.taskCount===1?"":"s")+" due or overdue":"Tasks unavailable")+" · "+(calendar&&debtReady?d.eventCount+" event"+(d.eventCount===1?"":"s")+" in the next 7 days.":"Schedule incomplete."));
  missionSet("missionSteps",d.step.count?fmt(d.step.total):"—");missionSet("missionStepsNote",!view.fields.steps.readable?watchDisplayNotice(view.fields.steps):watchAppendFuture(watchDisplayAppend(d.step.count?d.step.count+"/24 hours reported today":"No saved steps today",view.fields.steps),view,today,"steps"));
  missionBar("missionStepsBar",d.step.count?[d.step.count/24*100]:[]); // coverage, not a step goal
  missionSet("missionHeart",d.heart?d.heart.value+" bpm":"—");missionSet("missionHeartNote",!view.fields.vitals.readable?watchDisplayNotice(view.fields.vitals):watchAppendFuture(watchDisplayAppend(d.heart?"Saved · "+date(d.heart.date)+" "+d.heart.time:"No saved reading",view.fields.vitals),view,today,"heart"));missionChart("missionHeartChart",d.heartSeries,26);
- missionSet("missionKcal",d.mealCount?fmt(Math.round(d.calories))+" kcal":"—");
- missionSet("missionKcalNote",d.target?(d.mealCount?fmt(d.target)+" kcal target":"No meals · "+fmt(d.target)+" kcal target"):(d.mealCount?"Logged today · No target":"No meals logged today"));
- missionBar("missionKcalBar",d.target&&d.mealCount?[d.calories/d.target*100]:[]);
+ missionSet("missionKcal",nutrition.readable&&d.mealCount?fmt(Math.round(d.calories))+" kcal":"—");
+ missionSet("missionKcalNote",!nutrition.readable?"Meal records unavailable":!nutrition.targetReadable?(d.mealCount?"Logged today · Target unavailable":"No meals logged · Target unavailable"):d.target?(d.mealCount?fmt(d.target)+" kcal target":"No meals · "+fmt(d.target)+" kcal target"):(d.mealCount?"Logged today · No target":"No meals logged today"));
+ missionBar("missionKcalBar",nutrition.readable&&nutrition.targetReadable&&d.target&&d.mealCount?[d.calories/d.target*100]:[]);
  missionSet("missionSleep",d.sleep?healthSleepDuration(d.sleep):"—");missionSet("missionSleepNote",!view.fields.sleep.readable?watchDisplayNotice(view.fields.sleep):watchDisplayAppend(d.sleep?"Watch-reported · "+date(d.sleep.date):"No saved sleep",view.fields.sleep));
  const asleep=d.sleep?d.sleep.deep+d.sleep.light+d.sleep.rem:0;
  missionBar("missionSleepBar",asleep?[d.sleep.deep/asleep*100,d.sleep.light/asleep*100,d.sleep.rem/asleep*100]:[]);
  const masked=cfAccountAmountsHidden;
- missionSet("missionBalance",d.accountCount?cfDisplaySen(d.balanceSen):"—");
- missionSet("missionCashflow",masked?"Balances hidden":d.monthCount?"Month actual net "+(d.monthNetSen>=0n?"+":"−")+cfSenMoney(d.monthNetSen<0n?-d.monthNetSen:d.monthNetSen)+(d.netSeries.length?" · 7-day net trend":""):"No actual transactions this month");
- missionChart("missionFinanceChart",masked?[]:d.netSeries,45);
+ missionSet("missionBalance",finance.ok&&d.accountCount?cfDisplaySen(d.balanceSen):"—");
+ missionSet("missionCashflow",!finance.ok?finance.reason:masked?"Balances hidden":d.monthCount?"Month actual net "+(d.monthNetSen>=0n?"+":"−")+cfSenMoney(d.monthNetSen<0n?-d.monthNetSen:d.monthNetSen)+(d.netSeries.length?" · 7-day net trend":""):"No actual transactions this month");
+ missionChart("missionFinanceChart",masked||!finance.ok?[]:d.netSeries,45);
  const agenda=document.getElementById("missionAgenda");
  if(agenda){
   const rows=d.agenda.slice(0,3).map(item=>{
    const debt=item.kind==="debt",task=item.kind==="task",when=item.date<today?"Overdue · "+date(item.date):item.date===today?"Today":date(item.date);
    const detail=debt&&masked?(item.scope==="business"?"Business":"Personal")+" debt · Balance hidden":item.detail;
    return '<button type="button" data-mission-kind="'+item.kind+'" data-mission-task-id="'+lifeEscape(item.taskId||"")+'" data-mission-date="'+item.date+'" data-mission-scope="'+(item.scope==="business"?"business":"personal")+'" onclick="missionOpenAction(this)"><span aria-hidden="true">'+(task?"✓":debt?"$":"▦")+'</span><span><strong>'+lifeEscape(item.title)+'</strong><small>'+lifeEscape(when+" · "+detail)+'</small></span></button>';
-  }).join("")||'<p class="mission-empty">No tasks, bills or events due in the next 7 days. Open EVA to plan your day.</p>';
-  if(agenda.innerHTML!==rows)agenda.innerHTML=rows;
+  }).join("");
+  const incomplete=agendaIncomplete?'<p class="mission-empty" role="status">'+lifeEscape([!taskState?"Tasks unavailable":null,!calendar?"Calendar unavailable":null,!debtReady?"Debt dates unavailable":null].filter(Boolean).join(" · ")+". Next actions may be incomplete.")+'</p>':"";
+  const content=incomplete+(rows||(!agendaIncomplete?'<p class="mission-empty">No tasks, bills or events due in the next 7 days. Open EVA to plan your day.</p>':""));
+  if(agenda.innerHTML!==content)agenda.innerHTML=content;
  }
  missionWatchPastRendered=view;missionRefreshWatch();
  if(typeof watchViewRendered==="function")watchViewRendered("dashboardScreen");
@@ -367,9 +447,9 @@ function renderMcFinanceHub(){
  if(storageGet(KEY_LOGIN)!=="true"||!document.getElementById("mcPersonalBalance"))return;
  const data=cfLoad(),asOf=cfToday();
  for(const [scope,label] of [["personal","Personal"],["business","Business"]]){
-  const overview=cfAccountOverview(data[scope],asOf);
-  missionSet("mc"+label+"Balance",overview.active.length?cfDisplaySen(overview.netSen):"—");
-  missionSet("mc"+label+"Accounts",overview.active.length+" active today · "+overview.futureCount+" future excluded");
+  const state=missionFinanceOverview(data,scope,asOf),overview=state.ledger;
+  missionSet("mc"+label+"Balance",state.ok&&overview.active.length?cfDisplaySen(overview.netSen):"—");
+  missionSet("mc"+label+"Accounts",state.ok?overview.active.length+" active today · "+overview.futureCount+" future excluded":state.reason);
  }
  const button=document.getElementById("mcFinanceMask");
  if(button){button.textContent=cfAccountAmountsHidden?"Show balances":"Hide balances";button.setAttribute("aria-pressed",String(cfAccountAmountsHidden))}

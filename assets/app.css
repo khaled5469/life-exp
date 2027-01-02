@@ -1891,3 +1891,7 @@ body.light .eva-teaser-eyes,body.light .eva-teaser-smile{filter:none}
 #healthRouteScreen .health-focus-grid strong{display:block;font-size:1.35rem;overflow-wrap:anywhere}
 #healthRouteScreen .cashflow-form-actions {flex-wrap:wrap}
 #lifeRouteHistory .account-row-name{min-width:0;overflow-wrap:anywhere}
+
+/* Unreadable finance data must not appear to be an empty ledger. */
+.cf-storage-warning{color:var(--text);border:1px solid #cf9140;border-radius:12px;padding:12px;margin:0 0 12px;font-size:.85rem;line-height:1.5;background:var(--panel);overflow-wrap:anywhere}
+.cf-storage-warning[hidden]{display:none!important}

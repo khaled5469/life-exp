@@ -3,7 +3,8 @@ const app=require('./source.cjs').readAppSource(),section=(s,e)=>app.slice(app.i
 let today='2027-01-02',data,saved=0,closed=0,rendered=0,notices=[];
 const el={};
 const get=id=>el[id]||(el[id]={value:'',textContent:'',dataset:{},addEventListener(){},reportValidity:()=>true});
-const ctx=vm.createContext({structuredClone,cfToday:()=>today,cfLoad:()=>structuredClone(data),cfSave:d=>{saved++;data=structuredClone(d);return true},cfCloseModal:()=>closed++,document:{getElementById:get},lifeToast:v=>notices.push(v),cfEscape:String,cfShowModal(){},cfScope:'personal',cfSpace:()=>structuredClone(data.personal)});
+const snapshots=new WeakMap();
+const ctx=vm.createContext({structuredClone,cfToday:()=>today,cfLoad:()=>{const d=structuredClone(data);snapshots.set(d,true);return d},cfReadSnapshots:snapshots,localStorage:{getItem:k=>k==="login"?"true":"synthetic account"},KEY_LOGIN:"login",KEY_ACCOUNT:"account",activeScreenId:"plannerScreen",lifeFeatureEnabled:()=>true,cfSave:d=>{saved++;data=structuredClone(d);return true},cfCloseModal:()=>{closed++;vm.runInContext("plannerContext=null",ctx)},document:{getElementById:get},lifeToast:v=>notices.push(v),cfEscape:String,cfShowModal(){},cfScope:'personal',cfSpace:()=>structuredClone(data.personal)});
 for(const [s,e] of [['function lifeValidDate(value)','function healthDiaryLoad('],['/* FINANCIAL PLANNER */','/* DEBT TRACKER */'],['/* DEBT TRACKER */','function cfToday()'],['function cfToSen(','function cfDateKey('],['function cfValidateBackup(payload)','function cfDuplicateBackupFeedback(']])vm.runInContext(section(s,e),ctx);
 vm.runInContext('renderPlanner=()=>{}',ctx);
 const run=c=>vm.runInContext(c,ctx);
@@ -18,7 +19,7 @@ function fixture(){
 const copy=scope=>{
  ctx.cfScope=scope;run('openPlannerSettings()');get('plannerStartDate').dataset.lifeDateValue=data[scope].planner.startDate;get('plannerHorizon').value='30';get('plannerIncludeDebt').value='yes';run('plannerCopyLedgerOpening()');
 };
-const save=()=>run('savePlannerSettings({preventDefault(){},currentTarget:{reportValidity(){return true}}})');
+const save=()=>run('savePlannerSettings({preventDefault(){},currentTarget:document.getElementById("plannerSettingsForm")})');
 test('exact scope balance includes negative accounts but excludes archive, unassigned, and future entries',()=>{
  fixture();ctx.space=data.personal;assert.equal(run('plannerLedgerOpening(space).sen'),11001);
  ctx.space=data.business;assert.equal(run('plannerLedgerOpening(space).sen'),-9490);
@@ -38,7 +39,7 @@ test('copy is explicit, cancellation and manual replacement preserve old records
  fixture();copy('personal');assert.equal(data.personal.planner.opening,5);assert.equal(saved,0);
  save();ctx.cfScope='personal';run('openPlannerSettings()');get('plannerStartDate').dataset.lifeDateValue='2027-01-04';get('plannerOpeningInput').value='110.01';get('plannerHorizon').value='30';get('plannerIncludeDebt').value='yes';save();
  assert.equal(data.personal.planner.startDate,'2027-01-04');assert.deepEqual(data.personal.planner.openingSnapshot,{date:'2027-01-02',sen:11001});
- get('plannerOpeningInput').value='21.25';save();assert.equal(data.personal.planner.opening,21.25);assert.equal(data.personal.planner.openingSnapshot,undefined);
+ run("openPlannerSettings()");get('plannerOpeningInput').value='21.25';save();assert.equal(data.personal.planner.opening,21.25);assert.equal(data.personal.planner.openingSnapshot,undefined);
 });
 test('empty, corrupt or overflowed source is not silently copied as zero; actual zero and negative are permitted',()=>{
  fixture();ctx.space=empty();assert.match(run('plannerLedgerOpening(space).reason'),/No active accounts/);

@@ -28,6 +28,33 @@ function plannerLedgerText(source){
  return source.ok?"Current recorded active balance · "+plannerDateText(source.date)+": "+cfSenMoney(BigInt(source.sen))+". Manual ledger, not a bank balance. Archived, unassigned and future entries excluded.": "Active balance unavailable for copying. "+source.reason;
 }
 function plannerRead(space){return plannerValid(space.planner)?structuredClone(space.planner):{startDate:cfToday(),days:30,opening:0,includeDebt:true,items:[]}}
+// A default plan is safe only when no saved plan exists. Unreadable data
+// must not turn into an apparent zero balance or replace a saved plan.
+function plannerReadState(scope){
+ const data=cfLoad(),space=data[scope];
+ if(!cfReadSnapshots.has(data)||!space)return {ok:false,reason:"Finance records unavailable. Your existing records were not changed."};
+ if(Object.hasOwn(space,"planner")&&!plannerValid(space.planner))return {ok:false,reason:"Saved forecast could not be read. Its data was preserved. Restore a known-good backup if needed."};
+ return {ok:true,data,space,plan:plannerRead(space),exists:Object.hasOwn(space,"planner")};
+}
+function plannerContextStart(kind){
+ try{
+  const account=localStorage.getItem(KEY_ACCOUNT);
+  if(!account||localStorage.getItem(KEY_LOGIN)!=="true"||activeScreenId!=="plannerScreen"||!lifeFeatureEnabled("planner")||!["personal","business"].includes(cfScope))return null;
+  return {kind,scope:cfScope,account};
+ }catch(error){return null}
+}
+function plannerContextCurrent(context){
+ const fresh=plannerContextStart(context?.kind);
+ return !!context&&!!fresh&&fresh.scope===context.scope&&fresh.account===context.account;
+}
+function plannerFormCurrent(context,formId){
+ return plannerContext===context&&plannerContextCurrent(context)&&!!context.form&&document.getElementById(formId)===context.form;
+}
+function plannerReviewStale(){lifeToast("Forecast review changed. Nothing was changed. Close and reopen the current forecast.");return false}
+function plannerSettingsFingerprint(state){
+ if(!state.exists)return null;
+ const {items,...settings}=state.plan;return JSON.stringify(settings);
+}
 function plannerPlusDays(date,days){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
 function plannerDateText(date){return date.split("-").reverse().join("/")}
 function plannerOccurrences(item,start,end){
@@ -86,7 +113,17 @@ function setPlannerScope(scope){
  renderPlanner();
 }
 function renderPlanner(){
- const space=cfSpace(),plan=plannerRead(space),forecast=plannerForecast(space,plan),money=c=>cfMoney(c/100);
+ const state=plannerReadState(cfScope);
+ if(!state.ok){
+  for(const id of ["plannerRange","plannerOpening","plannerIncome","plannerExpense","plannerClosing"])document.getElementById(id).textContent="—";
+  const status=document.getElementById("plannerStatus");status.classList.add("planner-warning");status.textContent=state.reason;
+  document.getElementById("plannerDebtNote").textContent="Forecast unavailable.";
+  const source=document.getElementById("plannerOpeningSource");if(source)source.textContent="";
+  document.getElementById("plannerSchedule").textContent="Unavailable";
+  document.getElementById("plannerItems").textContent="Unavailable";
+  return;
+ }
+ const {space,plan}=state,forecast=plannerForecast(space,plan),money=c=>cfMoney(c/100);
  document.getElementById("plannerRange").textContent=plannerDateText(forecast.start)+" – "+plannerDateText(forecast.end);
  document.getElementById("plannerOpening").textContent=money(forecast.opening);
  let source=document.getElementById("plannerOpeningSource");
@@ -106,10 +143,14 @@ function renderPlanner(){
 function plannerFormDate(id){const el=document.getElementById(id);return el.dataset.lifeDateValue??el.value}
 function plannerClearDate(id){const el=document.getElementById(id);el.value="";if(el.dataset.lifeDateValue!==undefined)el.dataset.lifeDateValue=""}
 function openPlannerSettings(){
- const space=cfSpace(),p=plannerRead(space),live=plannerLedgerOpening(space);plannerContext={scope:cfScope,snapshot:p.openingSnapshot||null};
+ const context=plannerContextStart("settings");if(!context)return plannerReviewStale();
+ const state=plannerReadState(context.scope);if(!state.ok)return lifeToast(state.reason);
+ const p=state.plan,live=plannerLedgerOpening(state.space);
+ plannerContext={...context,settings:plannerSettingsFingerprint(state),snapshot:p.openingSnapshot||null};
  const body='<form id="plannerSettingsForm" onsubmit="savePlannerSettings(event)"><div class="field"><label for="plannerStartDate">Forecast starts</label><input id="plannerStartDate" type="date" value="'+cfEscape(p.startDate)+'"></div><div class="field"><label for="plannerOpeningInput">Available cash at start (RM)</label><input id="plannerOpeningInput" required type="number" step="0.01" min="-10000000" max="10000000" value="'+cfEscape(p.opening)+'"><small id="plannerSnapshotStatus" class="small" role="status" style="display:block;margin:4px 0">'+cfEscape(plannerSnapshotText(p.openingSnapshot,p.startDate))+'</small><small id="plannerLiveOpening" class="small" style="display:block;margin:4px 0">'+cfEscape(plannerLedgerText(live))+'</small><button type="button" id="plannerUseLedgerOpening" class="secondary full" onclick="plannerCopyLedgerOpening()" '+(live.ok?"":"disabled")+'>Use today’s active recorded balance</button><small class="small">Copies the amount only. Forecast start date stays unchanged. Review planned income and payments, including today’s due items, against recorded transactions to avoid double counting. Save to keep the amount fixed.</small></div><div class="field"><label for="plannerHorizon">Forecast period</label><select id="plannerHorizon">'+PLANNER_HORIZONS.map(days=>'<option value="'+days+'" '+(days===p.days?"selected":"")+'>'+days+' days</option>').join("")+'</select></div><div class="field"><label for="plannerIncludeDebt">Include known debt due dates</label><select id="plannerIncludeDebt"><option value="yes" '+(p.includeDebt?"selected":"")+'>Include</option><option value="no" '+(!p.includeDebt?"selected":"")+'>Exclude</option></select><small class="small">Do not add the same debt payment again as a planned expense. Only recorded next due dates are used.</small></div><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
  cfShowModal("Forecast settings",body);
- document.getElementById("plannerOpeningInput").addEventListener("input",()=>{plannerContext.snapshot=null;plannerRefreshOpeningStatus()});
+ const review=plannerContext;review.form=document.getElementById("plannerSettingsForm");
+ document.getElementById("plannerOpeningInput").addEventListener("input",()=>{if(plannerFormCurrent(review,"plannerSettingsForm")){review.snapshot=null;plannerRefreshOpeningStatus()}});
  document.getElementById("plannerStartDate").addEventListener("change",plannerRefreshOpeningStatus);
 }
 function plannerRefreshOpeningStatus(){
@@ -117,16 +158,20 @@ function plannerRefreshOpeningStatus(){
  if(status&&plannerContext)status.textContent=plannerSnapshotText(plannerContext.snapshot,plannerFormDate("plannerStartDate"));
 }
 function plannerCopyLedgerOpening(){
- if(!plannerContext||!document.getElementById("plannerSettingsForm"))return;
- const fresh=plannerLedgerOpening(cfLoad()[plannerContext.scope]);
+ if(!plannerFormCurrent(plannerContext,"plannerSettingsForm"))return plannerReviewStale();
+ const state=plannerReadState(plannerContext.scope);
+ const fresh=!state.ok?{ok:false,reason:state.reason}:plannerSettingsFingerprint(state)!==plannerContext.settings?{ok:false,reason:"Forecast settings changed. Reopen and review the latest settings."}:plannerLedgerOpening(state.space);
  document.getElementById("plannerLiveOpening").textContent=plannerLedgerText(fresh);
  if(!fresh.ok){lifeToast(fresh.reason);return}
  document.getElementById("plannerOpeningInput").value=(fresh.sen/100).toFixed(2);
  plannerContext.snapshot={date:fresh.date,sen:fresh.sen};plannerRefreshOpeningStatus();
 }
 function savePlannerSettings(event){
- event.preventDefault();if(!event.currentTarget.reportValidity()||!plannerContext)return;
- const data=cfLoad(),scope=plannerContext.scope,p=plannerRead(data[scope]),startDate=plannerFormDate("plannerStartDate"),opening=Number(document.getElementById("plannerOpeningInput").value),days=Number(document.getElementById("plannerHorizon").value);
+ event.preventDefault();if(!plannerFormCurrent(plannerContext,"plannerSettingsForm")||event.currentTarget!==plannerContext.form)return plannerReviewStale();
+ if(!event.currentTarget.reportValidity())return;
+ const state=plannerReadState(plannerContext.scope);if(!state.ok)return lifeToast(state.reason);
+ if(plannerSettingsFingerprint(state)!==plannerContext.settings)return plannerReviewStale();
+ const {data,plan:p}=state,scope=plannerContext.scope,startDate=plannerFormDate("plannerStartDate"),opening=Number(document.getElementById("plannerOpeningInput").value),days=Number(document.getElementById("plannerHorizon").value);
  Object.assign(p,{startDate,opening,days,includeDebt:document.getElementById("plannerIncludeDebt").value==="yes"});
  const snapshot=plannerContext.snapshot;
  if(snapshot&&opening===snapshot.sen/100)p.openingSnapshot={...snapshot};else delete p.openingSnapshot;
@@ -134,24 +179,37 @@ function savePlannerSettings(event){
  data[scope].planner=p;if(cfSave(data)){cfCloseModal();renderPlanner();lifeToast("Forecast updated")}
 }
 function openPlannerItem(id=null){
- const p=plannerRead(cfSpace()),old=id?p.items.find(e=>e.id===String(id)):null;
- plannerContext={scope:cfScope,id:old?.id||null};
+ const context=plannerContextStart("item");if(!context)return plannerReviewStale();
+ const state=plannerReadState(context.scope);if(!state.ok)return lifeToast(state.reason);
+ const p=state.plan,old=id===null?null:p.items.find(e=>e.id===String(id));
+ if(id!==null&&!old)return plannerReviewStale();
+ plannerContext={...context,id:old?.id??null,fingerprint:old?JSON.stringify(old):null};
  const body='<form id="plannerItemForm" onsubmit="savePlannerItem(event)"><div class="field"><label for="plannerItemName">Description</label><input id="plannerItemName" maxlength="120" required placeholder="e.g. Payday, rent or groceries" value="'+cfEscape(old?.name||"")+'"></div><div class="debt-form-grid"><div class="field"><label for="plannerItemType">Type</label><select id="plannerItemType"><option value="income" '+(old?.type==="income"?"selected":"")+'>Income</option><option value="expense" '+(old?.type!=="income"?"selected":"")+'>Expense</option></select></div><div class="field"><label for="plannerItemAmount">Amount (RM)</label><input id="plannerItemAmount" type="number" required step="0.01" min="0.01" max="10000000" value="'+cfEscape(old?.amount??"")+'" placeholder="0.00"></div><div class="field"><label for="plannerItemDate">First date</label><input id="plannerItemDate" type="date" value="'+cfEscape(old?.date||p.startDate)+'"></div><div class="field"><label for="plannerRepeat">Repeat</label><select id="plannerRepeat">'+[["once","One-time"],["weekly","Weekly"],["monthly","Monthly"]].map(([key,label])=>'<option value="'+key+'" '+((old?.repeat||"once")===key?"selected":"")+'>'+label+'</option>').join("")+'</select></div><div class="field full-width"><label for="plannerItemEnd">Stop after (optional)</label><input id="plannerItemEnd" type="date" value="'+cfEscape(old?.endDate||"")+'"><button type="button" class="secondary" onclick="plannerClearDate(\'plannerItemEnd\')">Clear date</button></div></div><p class="small">Planning only; this never creates, changes or pays a transaction.</p><div class="cashflow-form-actions"><button type="button" class="secondary" onclick="cfCloseModal()">Cancel</button><button type="submit" class="save-button">Save</button></div></form>';
  cfShowModal(old?"Edit planned item":"Add planned item",body);
+ plannerContext.form=document.getElementById("plannerItemForm");
 }
 function savePlannerItem(event){
- event.preventDefault();if(!event.currentTarget.reportValidity()||!plannerContext)return;
- const {scope,id}=plannerContext,data=cfLoad(),p=plannerRead(data[scope]);
+ event.preventDefault();if(!plannerFormCurrent(plannerContext,"plannerItemForm")||event.currentTarget!==plannerContext.form)return plannerReviewStale();
+ if(!event.currentTarget.reportValidity())return;
+ const {scope,id,fingerprint}=plannerContext,state=plannerReadState(scope);if(!state.ok)return lifeToast(state.reason);
+ const {data,plan:p}=state;
  const name=document.getElementById("plannerItemName").value.trim(),raw=document.getElementById("plannerItemAmount").value;
- const item={id:id||("plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),name,type:document.getElementById("plannerItemType").value,amount:Number(raw),date:plannerFormDate("plannerItemDate"),repeat:document.getElementById("plannerRepeat").value,endDate:plannerFormDate("plannerItemEnd")};
- if(id){const index=p.items.findIndex(e=>e.id===id);if(index<0){lifeToast("This planned item no longer exists.");return}p.items[index]=item}else p.items.push(item);
+ const item={...(id!==null?p.items.find(e=>e.id===id):{}),id:id??("plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),name,type:document.getElementById("plannerItemType").value,amount:Number(raw),date:plannerFormDate("plannerItemDate"),repeat:document.getElementById("plannerRepeat").value,endDate:plannerFormDate("plannerItemEnd")};
+ if(id!==null){const index=p.items.findIndex(e=>e.id===id);if(index<0||JSON.stringify(p.items[index])!==fingerprint)return plannerReviewStale();p.items[index]=item}else p.items.push(item);
  if(!name||raw===""||!plannerValid(p)){lifeToast("Check the description, amount and dates.");return}
  data[scope].planner=p;if(cfSave(data)){cfCloseModal();renderPlanner();lifeToast("Planned item saved")}
 }
 async function deletePlannerItem(id){
- const scope=cfScope;
+ const context=plannerContextStart("delete");if(!context)return plannerReviewStale();
+ const initial=plannerReadState(context.scope);if(!initial.ok)return lifeToast(initial.reason);
+ const old=initial.plan.items.find(e=>e.id===String(id));if(!old)return plannerReviewStale();
+ const fingerprint=JSON.stringify(old);
  if(!await lifeConfirm("Delete this planned item and its future occurrences? Your saved transactions are unaffected.","Delete planned item?"))return;
- const data=cfLoad(),p=plannerRead(data[scope]);p.items=p.items.filter(e=>e.id!==id);data[scope].planner=p;
+ if(!plannerContextCurrent(context))return plannerReviewStale();
+ const fresh=plannerReadState(context.scope);if(!fresh.ok)return lifeToast(fresh.reason);
+ const {data,plan:p}=fresh,current=p.items.find(e=>e.id===String(id));
+ if(!current||JSON.stringify(current)!==fingerprint)return plannerReviewStale();
+ p.items=p.items.filter(e=>e.id!==String(id));data[context.scope].planner=p;
  if(cfSave(data)){renderPlanner();lifeToast("Planned item deleted")}
 }
 
@@ -941,7 +999,7 @@ function renderCashFlowHistory(asOf=cfToday()){
 }
 function cfEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function cfShowModal(title,body){if(typeof lifeExpenseLocationClose==="function")lifeExpenseLocationClose();let modal=document.getElementById("cfModal");if(!modal){modal=document.createElement("div");modal.id="cfModal";modal.className="cf-modal";modal.onclick=e=>{if(e.target===modal)cfCloseModal()};document.body.appendChild(modal)}modal.innerHTML='<div class="cf-modal-card"><div class="life-dialog-head"><h2>'+cfEscape(title)+'</h2><button type="button" class="popup-close-button life-dialog-close" onclick="cfCloseModal()" aria-label="Close">×</button></div>'+body+'</div>';document.body.style.overflow="hidden"}
-function cfCloseModal(){debtScheduleReview=null;cfStatementDraft?.readAbort?.abort();cfStatementDraft=null;if(typeof lifeExpenseLocationClose==="function")lifeExpenseLocationClose();cfTransactionReview=null;if(typeof healthFoodDraft!=="undefined")healthFoodDraft=null;receiptResetDraft();const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
+function cfCloseModal(){debtScheduleReview=null;cfStatementDraft?.readAbort?.abort();cfStatementDraft=null;plannerContext=null;if(typeof lifeExpenseLocationClose==="function")lifeExpenseLocationClose();cfTransactionReview=null;if(typeof healthFoodDraft!=="undefined")healthFoodDraft=null;receiptResetDraft();const m=document.getElementById("cfModal");if(m)m.remove();document.body.style.overflow=""}
 let cfTransactionReview=null;
 // Read exact raw bytes and preserve other scopes and extension fields. Do
 // not use the display fallback to overwrite malformed stored finance data.
@@ -1053,7 +1111,7 @@ function openCashFlowTransactionForm(id,presetType,presetAccountId=null){
 function cfRenderCategorySelect(type,selected){const select=document.getElementById("cfFormCategory");if(!select)return;const cats=cfGetCategories(type);select.innerHTML='<option value="">Uncategorized</option>'+cats.map(c=>'<option value="'+cfEscape(c)+'">'+cfEscape(c)+'</option>').join("");select.value=selected===null||selected===""?"":cats.includes(selected)?selected:(cats[0]||"");select.dataset.lastCategory=select.value;if(select._lifeSelectButton)lifeSelectSync(select)}
 function cfUpdateCategoryOptions(){const type=document.getElementById("cfFormType").value,select=document.getElementById("cfFormCategory"),previous=select.dataset.lastCategory||select.value;cfRenderCategorySelect(type,cfGetCategories(type).includes(previous)?previous:null)}
 async function cfHandleCategoryChange(){const select=document.getElementById("cfFormCategory");if(!select)return;if(select.value!=="__add_category__"){select.dataset.lastCategory=select.value;return}await cfAddCategory(document.getElementById("cfFormType").value,select.dataset.lastCategory||"")}
-async function cfAddCategory(type,returnTo=""){const values=await lifeAskForm("Add category",[{label:"Category name",required:true,placeholder:"Enter category name"}],"Add category");if(!values){cfRenderCategorySelect(type,returnTo);return}const name=values[0].trim(),space=cfSpace();if(!name){lifeToast("Please enter a category name.");cfRenderCategorySelect(type,returnTo);return}if(cfGetCategories(type,space).some(x=>x.toLowerCase()===name.toLowerCase())){lifeToast("This category already exists.");cfRenderCategorySelect(type,returnTo);return}space.categories[type].push(name);const data=cfLoad();data[cfScope]=space;if(cfSave(data)){cfRenderCategorySelect(type,name);lifeToast("Category added.")}else cfRenderCategorySelect(type,returnTo)}
+async function cfAddCategory(type,returnTo=""){const values=await lifeAskForm("Add category",[{label:"Category name",required:true,placeholder:"Enter category name"}],"Add category");if(!values){cfRenderCategorySelect(type,returnTo);return}const name=values[0].trim(),data=cfLoad(),space=data[cfScope];if(!name){lifeToast("Please enter a category name.");cfRenderCategorySelect(type,returnTo);return}if(cfGetCategories(type,space).some(x=>x.toLowerCase()===name.toLowerCase())){lifeToast("This category already exists.");cfRenderCategorySelect(type,returnTo);return}space.categories[type].push(name);if(cfSave(data)){cfRenderCategorySelect(type,name);lifeToast("Category added.")}else cfRenderCategorySelect(type,returnTo)}
 function cfManageCategories(type="expense"){
  const t=type==="income"?"income":"expense",space=cfSpace(),custom=space.categories[t]||[];
  const defaults=CF_CATEGORIES[t].map(n=>`<div class="cf-category-manage-row cf-category-default"><span>${cfEscape(n)}</span><small>Default</small></div>`).join("");
@@ -1061,7 +1119,7 @@ function cfManageCategories(type="expense"){
  const body=`<div class="cf-category-type-tabs"><button type="button" class="${t==="income"?"active":""}" onclick="cfManageCategories('income')">Income</button><button type="button" class="${t==="expense"?"active":""}" onclick="cfManageCategories('expense')">Expense</button></div><p class="small">Default categories cannot be edited or deleted. Deleting a custom category keeps history and sets its category to null.</p><div class="cf-category-manage-list">${defaults}${rows}</div><button type="button" class="primary full" style="margin-top:14px" onclick="cfAddCategory('${t}').then(()=>cfManageCategories('${t}'))">＋ Add category</button>`;
  lifeOpenDialog("Manage categories",body);
 }
-async function cfEditCategory(type,oldName){const values=await lifeAskForm("Edit category",[{label:"Category name",required:true,value:oldName}],"Save");if(!values)return;const name=values[0].trim(),space=cfSpace();if(!name)return lifeToast("Please enter a category name.");if(cfGetCategories(type,space).some(x=>x.toLowerCase()===name.toLowerCase()&&x!==oldName)){lifeToast("This category already exists.");return}if(name===oldName){cfManageCategories(type);return}space.categories[type]=(space.categories[type]||[]).map(x=>x===oldName?name:x);(space.transactions||[]).forEach(t=>{if(t.type===type&&t.category===oldName)t.category=name});if(type==="expense")(space.budgets||[]).forEach(b=>{if(b.category===oldName)b.category=name});const data=cfLoad();data[cfScope]=space;if(cfSave(data)){renderCashFlow();cfManageCategories(type);lifeToast("Category updated.")}}
+async function cfEditCategory(type,oldName){const values=await lifeAskForm("Edit category",[{label:"Category name",required:true,value:oldName}],"Save");if(!values)return;const name=values[0].trim(),data=cfLoad(),space=data[cfScope];if(!name)return lifeToast("Please enter a category name.");if(cfGetCategories(type,space).some(x=>x.toLowerCase()===name.toLowerCase()&&x!==oldName)){lifeToast("This category already exists.");return}if(name===oldName){cfManageCategories(type);return}space.categories[type]=(space.categories[type]||[]).map(x=>x===oldName?name:x);(space.transactions||[]).forEach(t=>{if(t.type===type&&t.category===oldName)t.category=name});if(type==="expense")(space.budgets||[]).forEach(b=>{if(b.category===oldName)b.category=name});if(cfSave(data)){renderCashFlow();cfManageCategories(type);lifeToast("Category updated.")}}
 async function cfDeleteCategory(type,name){if(!await lifeConfirm('Delete "'+name+'"? Existing transactions and budgets will be kept, but their category will be set to null.',"Delete category?"))return;const data=cfLoad(),space=data[cfScope];(space.transactions||[]).forEach(t=>{if(t.type===type&&t.category===name)t.category=null});if(type==="expense")(space.budgets||[]).forEach(b=>{if(b.category===name)b.category=null});space.categories[type]=(space.categories[type]||[]).filter(x=>x!==name);if(cfSave(data)){renderCashFlow();cfManageCategories(type);lifeToast("Category deleted. History was preserved.")}}
 let cfTransactionSaving=false;
 async function saveCashFlowTransaction(event){
@@ -1180,11 +1238,13 @@ async function openCashFlowTransfer(id=null,presetId=null){
 }
 function cfBalanceDifference(recorded,statement){return cfSenNumber((cfToSen(statement)||0n)-(cfToSen(recorded)||0n))}
 async function cfCompareManagedBalance(){
- const a=managedAccount(),scope=cfScope;if(!a)return;
+ const context=cfAccountActionContext();if(!context)return cfAccountActionStale();
+ const {scope,managed:id}=context,data=cfLoad(),a=cfAccountActionRow(data[scope],id);if(!cfReadSnapshots.has(data)||!a)return cfAccountActionStale();
  const result=await lifeAskForm("Compare statement balance",[{label:"Statement date",type:"date",value:cfToday(),required:true},{label:"Actual balance (RM)",type:"number",step:"0.01",value:"",required:true,placeholder:"Enter your bank or cash balance"}],"Compare");
  if(!result)return;const amount=Number(result[1]),date=result[0];
  if(!lifeValidDate(date)||date>cfToday()||!result[1].trim()||!Number.isFinite(amount)||Math.abs(amount)>1000000000)return lifeToast("Enter a valid statement date and balance.");
- const current=cfLoad()[scope],account=current.accounts.find(x=>String(x.id)===String(a.id));if(!account)return;
+ if(!cfAccountActionLive(context))return cfAccountActionStale();
+ const latest=cfLoad(),current=latest[scope],account=cfAccountActionRow(current,id);if(!cfReadSnapshots.has(latest)||!account||JSON.stringify(account)!==JSON.stringify(a))return cfAccountActionStale();
  const recorded=cfAccountStats(current,account,date).balanceSen,diff=(cfToSen(amount)||0n)-recorded;
  lifeOpenDialog("Balance check",'<p class="small">'+cfEscape(account.name)+' · '+cfEscape(plannerDateText(date))+'</p><div class="account-overview-split"><div><span>Recorded balance</span><strong>'+cfSenMoney(recorded)+'</strong></div><div><span>Actual balance</span><strong>'+cfSenMoney(cfToSen(amount)||0n)+'</strong></div></div><p class="account-overview-balance">'+(diff===0n?"Balances match":cfSenMoney(diff<0n?-diff:diff)+" difference")+'</p><p class="small">'+(diff===0n?"No difference found in the recorded total. This does not verify individual transactions.":diff>0n?"Actual balance is higher. Review missing income or transfers, duplicate expenses, and the opening balance.":"Actual balance is lower. Review missing expenses or transfers, duplicate income, and the opening balance.")+' Opening balance is carried in without a recorded date. Nothing was changed. Use account history to review. </p><button type="button" class="secondary full" onclick="lifeCloseDialog(null)">Done</button>');
 }
@@ -1437,52 +1497,91 @@ function addManagedAccountTransaction(){
 function viewManagedAccountHistory(){
  const a=managedAccount();if(a)openCashFlowHistory(a.id,"account");
 }
-async function manageArchiveCashFlowAccount(){
- const scope=cfScope,id=cfManagedAccountId,data=cfLoad(),space=data[scope],a=space.accounts.find(x=>String(x.id)===String(id));if(!a)return;
- if(!a.archived&&space.accounts.filter(x=>!x.archived).length<=1){lifeToast("Keep at least one active account.");return}
- if(!a.archived&&!await lifeConfirm("Archive "+a.name+"? Its transaction history is preserved, but the balance is removed from active account totals.","Archive account?"))return;
- const latest=cfLoad(),current=latest[scope].accounts.find(x=>String(x.id)===String(id));if(!current)return;
- current.archived=!a.archived;
- if(cfSave(latest)){renderCashFlowAccounts();renderCashFlowAccountManager();lifeToast(current.archived?"Account archived. History kept.":"Account restored.")}
+// An account dialog belongs to the precise signed-in profile, scope and
+// visible route that opened it. Do not reinterpret a late confirmation.
+function cfAccountActionContext(){
+ try{
+  const account=localStorage.getItem(KEY_ACCOUNT),screen=activeScreenId;
+  if(!account||localStorage.getItem(KEY_LOGIN)!=="true"||!["personal","business"].includes(cfScope))return null;
+  if(screen!=="cashFlowAccountManagerScreen"&&(screen!=="cashFlowScreen"||cfTab!=="accounts"))return null;
+  return {account,scope:cfScope,screen,tab:cfTab,managed:cfManagedAccountId};
+ }catch(error){return null}
 }
-async function manageEditCashFlowAccount(){const id=cfManagedAccountId;await editCashFlowAccount(id);if(document.getElementById("cashFlowAccountManagerScreen")?.classList.contains("active"))renderCashFlowAccountManager()}
-async function manageDeleteCashFlowAccount(){const id=cfManagedAccountId;await deleteCashFlowAccount(id);const exists=(cfSpace().accounts||[]).some(a=>String(a.id)===String(id));if(!exists){cfManagedAccountId=null;showScreen("cashFlowScreen");setCashFlowTab("accounts")}else renderCashFlowAccountManager()}
+function cfAccountActionLive(context){
+ const current=cfAccountActionContext();
+ return !!context&&!!current&&Object.keys(context).every(k=>context[k]===current[k]);
+}
+function cfAccountActionStale(){lifeToast("Account review changed. Nothing was changed. Reopen the account and review again.");return false}
+function cfAccountActionRow(space,id){
+ if(id===null||id===undefined)return null;
+ const rows=space.accounts.filter(a=>a.id!==undefined&&a.id!==null&&String(a.id)===String(id));
+ if(rows.length!==1||typeof rows[0].name!=="string"||!rows[0].name.trim())return null;
+ const name=rows[0].name.trim().toLowerCase();
+ return space.accounts.filter(a=>typeof a.name==="string"&&a.name.trim().toLowerCase()===name).length===1?rows[0]:null;
+}
+async function manageArchiveCashFlowAccount(){
+ const context=cfAccountActionContext();if(!context)return cfAccountActionStale();
+ const {scope,managed:id}=context,data=cfLoad(),space=data[scope],a=cfAccountActionRow(space,id);
+ if(!cfReadSnapshots.has(data)||!a)return cfAccountActionStale();
+ const reviewed=JSON.stringify(a);
+ if(!a.archived&&space.accounts.filter(x=>!x.archived).length<=1){lifeToast("Keep at least one active account.");return false}
+ if(!a.archived&&!await lifeConfirm("Archive "+a.name+"? Its transaction history is preserved, but the balance is removed from active account totals.","Archive account?"))return false;
+ if(!cfAccountActionLive(context))return cfAccountActionStale();
+ const latest=cfLoad(),current=cfAccountActionRow(latest[scope],id);
+ if(!cfReadSnapshots.has(latest)||!current||JSON.stringify(current)!==reviewed)return cfAccountActionStale();
+ // Another window may have archived a different account during the dialog.
+ if(!current.archived&&latest[scope].accounts.filter(x=>!x.archived).length<=1){lifeToast("Keep at least one active account. Review current accounts before archiving.");return false}
+ current.archived=!current.archived;
+ if(!cfSave(latest))return false;
+ renderCashFlowAccounts();renderCashFlowAccountManager();lifeToast(current.archived?"Account archived. History kept.":"Account restored.");return true;
+}
+async function manageEditCashFlowAccount(){const context=cfAccountActionContext(),id=cfManagedAccountId;if(await editCashFlowAccount(id)&&cfAccountActionLive(context))renderCashFlowAccountManager()}
+async function manageDeleteCashFlowAccount(){const context=cfAccountActionContext(),id=cfManagedAccountId;if(await deleteCashFlowAccount(id)&&cfAccountActionLive(context))closeCashFlowAccountManager()}
 async function addCashFlowAccount(){
+ const context=cfAccountActionContext();if(!context)return cfAccountActionStale();
  const values=await lifeAskForm("Add account",[{label:"Account name",placeholder:"e.g. Maybank, Touch 'n Go",required:true},{label:"Account type",type:"select",options:[{value:"Cash",label:"Cash"},{value:"Bank",label:"Bank"},{value:"E-wallet",label:"E-wallet"},{value:"Savings",label:"Savings"},{value:"Other",label:"Other"}],value:"Bank"}],"Add account");
- if(!values)return;
+ if(!values)return false;
+ if(!cfAccountActionLive(context))return cfAccountActionStale();
  const name=values[0].trim(),type=values[1]||"Bank",opening=0;
- if(!name)return lifeToast("Please enter an account name.");
- const data=cfLoad(),space=data[cfScope];
- if(space.accounts.some(a=>(a.name||"").trim().toLowerCase()===name.toLowerCase()))return lifeToast("An account with this name already exists.");
+ if(!name||!CF_ACCOUNT_GROUPS.includes(type)){lifeToast("Please enter an account name and type.");return false}
+ const data=cfLoad(),space=data[context.scope];
+ if(space.accounts.some(a=>typeof a.name==="string"&&a.name.trim().toLowerCase()===name.toLowerCase())){lifeToast("An account with this name already exists.");return false}
  space.accounts.push({id:"account-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,type,opening});
- if(cfSave(data)){renderCashFlowAccounts();lifeToast("Account added.")}
+ if(!cfSave(data))return false;
+ renderCashFlowAccounts();lifeToast("Account added.");return true;
 }
 async function editCashFlowAccount(id){
- let review;try{review=debtPayRead(cfScope)}catch(e){return lifeToast("Finance records could not be checked.")}
- const data=review.data,space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
- if(!account)return lifeToast("Account not found.");
+ const context=cfAccountActionContext();if(!context)return cfAccountActionStale();
+ let review;try{review=debtPayRead(context.scope)}catch(e){lifeToast("Finance records could not be checked.");return false}
+ const data=review.data,space=data[context.scope],account=cfAccountActionRow(space,id);
+ if(!account)return cfAccountActionStale();
  const values=await lifeAskForm("Edit account",[{label:"Account name",value:account.name||"",required:true},{label:"Account type",type:"select",options:[{value:"Cash",label:"Cash"},{value:"Bank",label:"Bank"},{value:"E-wallet",label:"E-wallet"},{value:"Savings",label:"Savings"},{value:"Other",label:"Other"}],value:account.type||"Bank"}],"Save changes");
- if(!values)return;
- const name=values[0].trim(),type=values[1]||"Bank",opening=0;
- if(!name)return lifeToast("Please enter an account name.");
- if(space.accounts.some(a=>String(a.id)!==String(id)&&(a.name||"").trim().toLowerCase()===name.toLowerCase()))return lifeToast("Another account already uses this name.");
+ if(!values)return false;
+ if(!cfAccountActionLive(context))return cfAccountActionStale();
+ const name=values[0].trim(),type=values[1]||"Bank";
+ if(!name||!CF_ACCOUNT_GROUPS.includes(type)){lifeToast("Please enter an account name and type.");return false}
+ if(space.accounts.some(a=>String(a.id)!==String(id)&&typeof a.name==="string"&&a.name.trim().toLowerCase()===name.toLowerCase())){lifeToast("Another account already uses this name.");return false}
  const oldName=account.name;account.name=name;account.type=type;
  if(oldName!==name)(space.transactions||[]).forEach(t=>{if(t.account===oldName)t.account=name;if(t.type==="transfer"&&t.toAccount===oldName)t.toAccount=name});
- if(debtPayWrite(review,data)){renderCashFlowAccounts();lifeToast("Account updated.")}
+ if(!debtPayWrite(review,data))return false;
+ renderCashFlowAccounts();lifeToast("Account updated.");return true;
 }
 async function deleteCashFlowAccount(id){
- let review;try{review=debtPayRead(cfScope)}catch(e){return lifeToast("Finance records could not be checked.")}
- const data=review.data,space=data[cfScope],account=space.accounts.find(a=>String(a.id)===String(id));
- if(!account)return lifeToast("Account not found.");
- if(!account.archived&&space.accounts.filter(a=>!a.archived).length<=1)return lifeToast("Keep at least one active account. Restore or add another first.");
- if(space.transactions.some(t=>debtPaymentLinked(t)&&(String(t.debtPayment?.accountId)===String(id)||cfTransactionLinked(t,account.name))))return lifeToast("This account has linked debt payments. Archive it instead to preserve their history.");
- if(space.transactions.some(t=>t.type==="transfer"&&cfTransactionLinked(t,account.name)))return lifeToast("This account has linked transfers. Archive it instead to preserve both sides of each transfer.");
+ const context=cfAccountActionContext();if(!context)return cfAccountActionStale();
+ let review;try{review=debtPayRead(context.scope)}catch(e){lifeToast("Finance records could not be checked.");return false}
+ const data=review.data,space=data[context.scope],account=cfAccountActionRow(space,id);
+ if(!account)return cfAccountActionStale();
+ if(!account.archived&&space.accounts.filter(a=>!a.archived).length<=1){lifeToast("Keep at least one active account. Restore or add another first.");return false}
+ if(space.transactions.some(t=>debtPaymentLinked(t)&&(String(t.debtPayment?.accountId)===String(id)||cfTransactionLinked(t,account.name)))){lifeToast("This account has linked debt payments. Archive it instead to preserve their history.");return false}
+ if(space.transactions.some(t=>t.type==="transfer"&&cfTransactionLinked(t,account.name))){lifeToast("This account has linked transfers. Archive it instead to preserve both sides of each transfer.");return false}
  const linked=(space.transactions||[]).filter(t=>t.account===account.name).length;
  const message=linked?"Delete "+account.name+"? "+linked+" linked transaction(s) will remain in your history but will no longer be linked to an account.":"Delete "+account.name+"? This cannot be undone.";
- if(!await lifeConfirm(message,"Delete account?"))return;
+ if(!await lifeConfirm(message,"Delete account?"))return false;
+ if(!cfAccountActionLive(context))return cfAccountActionStale();
  space.accounts=space.accounts.filter(a=>String(a.id)!==String(id));
  if(linked)(space.transactions||[]).forEach(t=>{if(t.account===account.name)t.account=""});
- if(debtPayWrite(review,data)){renderCashFlowAccounts();lifeToast("Account deleted.")}
+ if(!debtPayWrite(review,data))return false;
+ renderCashFlowAccounts();lifeToast("Account deleted.");return true;
 }
 // Recurring monthly category limits: past months use the current limits,
 // never pretend that a historical budget snapshot has been saved.
