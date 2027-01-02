@@ -102,7 +102,7 @@ test("shareable auto-sync report only includes whitelisted status codes and coun
  f.ctx.data={state:"waiting",lastCompleted:1999999999999,results:{battery:"73%",firmware:"AB281JCCV001162",heart:"77 bpm",steps:"2027-01-01 5150 steps"},outcomes:{battery:"received",firmware:"received",steps:"validated",heart:"77 bpm",sleep:"incomplete"},pending:{steps:2,heart:-1,oxygen:"88%"}};
  f.ctx.link={available:true,state:"connected",name:"PRIVATE-WATCH-ID"};
  const report=vm.runInContext("autoWatchDiagnosticText(data,link,autoWatchStoredSummary(),'saved')",f.ctx);
- assert.match(report,/Battery: received/);assert.match(report,/Steps: validated · pending 2 · stored 1/);assert.match(report,/Heart rate: unknown · pending 0 · stored 0/);
+ assert.match(report,/Battery: received/);assert.match(report,/Steps: validated · pending 2 · stored 1/);assert.match(report,/Heart rate: unknown · pending unknown · stored 0/);
  assert.doesNotMatch(report,/73%|AB281JCCV001162|77 bpm|2027-01-01|PRIVATE-WATCH-ID|5150|1999999999999|1000|88%/);
 });
 test("connected-watch recognition polls only while signed in, visible and not restoring data; permission is opt-in",()=>{
@@ -178,7 +178,7 @@ test("stored diagnostics show unknown for corrupt or unverified counts instead o
  assert.equal(summary().metrics.steps.count,null);assert.equal(summary().metrics.steps.invalid,true);assert.equal(summary().metrics.heart.count,1);
  f.readFail(true);assert.equal(summary().readable,false);f.readFail(false);assert.equal(summary().metrics.heart.count,1);
  const report=vm.runInContext("autoWatchDiagnosticText({}, {}, autoWatchStoredSummary(), 'invalid-existing')",f.ctx);
- assert.match(report,/Steps: unknown · pending 0 · stored unknown/);assert.match(report,/Last local save attempt this session: invalid-existing/);
+ assert.match(report,/Steps: unknown · pending unknown · stored unknown/);assert.match(report,/Last local save attempt this session: invalid-existing/);
 });
 
 test("per-type auto-save evidence separates exact added/refreshed/kept counts and ack retries",()=>{
@@ -231,7 +231,7 @@ test("safe per-type evidence cannot expose payload or arbitrary native text and 
  const f=fixture();
  f.pending.steps=payload([step(8,5150)]);assert.equal(f.run(),true);
  const report=vm.runInContext("autoWatchDiagnosticText({}, {}, autoWatchStoredSummary(), autoWatchSaveOutcome)",f.ctx);
- assert.match(report,/Steps: unknown · pending 0 · stored 2 · local attempt merged-acknowledged · 1 new · 0 refreshed · 0 kept/);
+ assert.match(report,/Steps: unknown · pending unknown · stored 2 · local attempt merged-acknowledged · 1 new · 0 refreshed · 0 kept/);
  assert.doesNotMatch(report,/5150|01234567|2027-01-01|1000/);
  f.ctx.fake={steps:{status:"merged-acknowledged",added:0,replaced:0,kept:2,secret:"PRIVATE"},heart:{status:"PRIVATE",added:99999},oxygen:{status:"invalid-pending",added:5150}};
  const unsafe=vm.runInContext("autoWatchDiagnosticText({}, {}, autoWatchStoredSummary(), 'PRIVATE', fake)",f.ctx);
@@ -306,4 +306,39 @@ test("failed or acknowledgement-only sync does not invalidate a clean view",()=>
  assert.equal(f.run("autoWatchTick()"),true);assert.equal(f.run("watchViewNeedsRefresh('healthScreen')"),false);
  f.pending.steps=payload([step(8,250)]);f.fail(true);assert.equal(f.run("autoWatchTick()"),false);
  assert.equal(f.run("watchViewNeedsRefresh('healthScreen')"),false);assert.equal(f.run("watchViewNeedsRefresh('dashboardScreen')"),false);
+});
+
+function pendingRetryFixture(){
+ const f=fixture(),bridge=f.ctx.window.LifeExpAndroid;let detection=0,requests=0,reads=0,refreshes=0,modal=false,known=true;
+ bridge.refreshConnectedWatchDetection=()=>detection++;bridge.requestAutoWatchSync=()=>requests++;
+ bridge.getPersistentWatchStatus=()=>JSON.stringify({active:false,state:"unavailable"});
+ bridge.getAutoWatchStatus=()=>JSON.stringify({enabled:true,state:"retry",pending:known?Object.fromEntries(Object.keys(f.pending).map(k=>[k,1])):undefined});
+ const get=bridge.getAutoWatchRecords;bridge.getAutoWatchRecords=type=>{reads++;return get(type)};
+ f.ctx.document.getElementById=id=>modal&&id==="lifeDialogOverlay"?{}:null;
+ f.ctx.watchRefreshVisibleUi=()=>refreshes++;
+ return {f,bridge,can:()=>vm.runInContext("canSavePendingWatchNow()",f.ctx),retry:()=>vm.runInContext("retryWatchPendingSave()",f.ctx),resetCooldown:()=>vm.runInContext("autoWatchPendingManualAt=0",f.ctx),known:v=>known=v,modal:v=>modal=v,get detection(){return detection},get requests(){return requests},get reads(){return reads},get refreshes(){return refreshes}};
+}
+test("explicit pending retry bypasses local backoff, works disconnected and never restores or requests BLE",()=>{
+ const q=pendingRetryFixture(),f=q.f;
+ f.pending.steps=payload([step(8,500)]);f.fail(true);assert.equal(f.run(),false);assert.equal(f.writes,1);assert.equal(f.acks.length,0);assert.equal(f.restores,1);assert.equal(q.detection,1);
+ assert.ok(vm.runInContext("autoWatchRetryAt>Date.now()",f.ctx));
+ f.fail(false);assert.equal(q.can(),true);
+ assert.equal(q.retry(),true);assert.equal(f.writes,2);assert.deepEqual(f.acks,["steps"]);assert.equal(f.saved.steps.length,2);assert.equal(f.restores,1);assert.equal(q.detection,1);assert.equal(q.requests,0);assert.equal(q.refreshes,1);
+ assert.equal(q.can(),false);const reads=q.reads;assert.equal(q.retry(),false);assert.equal(q.reads,reads);
+ assert.equal(vm.runInContext("autoWatchRetryAt",f.ctx),0);
+});
+test("explicit local retry honors authentication, visibility, busy/modal, queue knowledge and bridge capabilities",()=>{
+ const q=pendingRetryFixture(),f=q.f;f.pending.steps=payload([step(8,25)]);
+ f.login(false);assert.equal(q.retry(),false);f.login(true);f.hidden(true);assert.equal(q.retry(),false);f.hidden(false);f.busy(true);assert.equal(q.retry(),false);f.busy(false);q.modal(true);assert.equal(q.retry(),false);q.modal(false);q.known(false);assert.equal(q.retry(),false);q.known(true);
+ const ack=q.bridge.acknowledgeAutoWatchRecords;delete q.bridge.acknowledgeAutoWatchRecords;assert.equal(q.retry(),false);q.bridge.acknowledgeAutoWatchRecords=ack;
+ assert.equal(q.reads,0);assert.equal(f.writes,0);assert.equal(f.acks.length,0);assert.equal(f.restores,0);assert.equal(q.detection,0);assert.equal(q.requests,0);
+ assert.equal(q.retry(),true);f.pending.steps=payload([step(9,50)]);const reads=q.reads;assert.equal(q.retry(),false);assert.equal(q.reads,reads);q.resetCooldown();assert.equal(q.retry(),true);
+});
+test("retry never acknowledges unsaved invalid or blocked records; ack failure retries no-op safely",()=>{
+ const q=pendingRetryFixture(),f=q.f,bridge=q.bridge;
+ f.seed({...f.saved,sleep:"damaged"});f.pending.steps=payload([step(8,500)]);f.pending.heart="bad snapshot";f.pending.sleep=payload([{...base,deep:30,light:100,rem:20,awake:0}]);
+ let ackAttempts=0;const ack=bridge.acknowledgeAutoWatchRecords;bridge.acknowledgeAutoWatchRecords=(type,token)=>{ackAttempts++;assert.equal(type,"steps");return false};
+ assert.equal(q.retry(),true);assert.equal(f.writes,1);assert.equal(ackAttempts,1);assert.equal(f.acks.length,0);assert.equal(f.saved.sleep,"damaged");assert.ok(f.pending.steps&&f.pending.heart&&f.pending.sleep);
+ bridge.acknowledgeAutoWatchRecords=ack;q.resetCooldown();assert.equal(q.retry(),true);assert.equal(f.writes,1);assert.deepEqual(f.acks,["steps"]);assert.ok(f.pending.heart&&f.pending.sleep);assert.equal(f.saved.steps.length,2);
+ q.resetCooldown();assert.equal(q.retry(),false);assert.equal(f.writes,1);assert.deepEqual(f.acks,["steps"]);assert.equal(q.requests,0);assert.equal(f.restores,0);assert.equal(q.detection,0);
 });

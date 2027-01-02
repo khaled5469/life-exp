@@ -29,7 +29,7 @@ test("merge preserves retained records byte-for-byte, absent arrays and unrelate
 test("a damaged affected array or limit aborts the entire merge, but no-op does not create arrays",()=>{
  ctx.existing={steps:[base],vitals:[{bad:true}]};ctx.incoming={steps:[{...base,hour:8}],vitals:[{source:"ute-watch",metric:"heart",date:base.date,time:"09:00",value:80,observedAt:200}]};
  assert.throws(()=>vm.runInContext("watchTransferMerge(existing,incoming)",ctx),/needs review/);assert.equal(ctx.existing.steps.length,1);
- assert.deepEqual(execute("watchTransferMerge(existing,{})",{existing:{unrelated:1}}),{data:{unrelated:1},summary:{added:0,newer:0,kept:0}});
+ assert.deepEqual(execute("watchTransferMerge(existing,{})",{existing:{unrelated:1}}),{data:{unrelated:1},summary:{added:0,newer:0,kept:0},preview:[]});
  vm.runInContext("WATCH_HISTORY_LIMITS.steps=1",ctx);
  assert.throws(()=>vm.runInContext("watchTransferMerge({steps:[baseStep]},{steps:[{...baseStep,hour:8}]})",Object.assign(ctx,{baseStep:base})),/limit/);
  vm.runInContext("WATCH_HISTORY_LIMITS.steps=87600",ctx);
@@ -44,12 +44,12 @@ test("future sport cannot be disguised with a different date extension; invalid 
 });
 const source=["health","wearable","watch-transfer"].map(n=>fs.readFileSync(path.join(__dirname,"../assets",n+".js"),"utf8")).join("\n");
 function importFixture(){
- let saved=JSON.stringify({steps:[{...base,extra:true}],entries:[{meal:"original"}],sleep:"damaged"}),logged=true,day=base.date,busyAtConfirm=false,confirm=true,change=null,writes=0,failRead=false,failWrite=false,unconfirmed=false,notices=[],refreshes=0;
+ let saved=JSON.stringify({steps:[{...base,extra:true}],entries:[{meal:"original"}],sleep:"damaged"}),logged=true,day=base.date,busyAtConfirm=false,confirm=true,change=null,writes=0,failRead=false,failWrite=false,unconfirmed=false,notices=[],refreshes=0,confirmations=[],dialogs=[];
  const localStorage={getItem(){if(failRead)throw Error("read failure");return saved}};
- const ctx=vm.createContext({window:{localStorage},localStorage,KEY_LOGIN:"login",lifeDateToday:()=>day,storageGet:k=>k==="login"?(logged?"true":null):saved,storageSet:(k,v)=>{writes++;if(failWrite)return false;if(!unconfirmed)saved=v;return true},lifeSaveBusy:false,lifeToast:s=>notices.push(s),lifeConfirm:async()=>{busyAtConfirm=ctx.lifeSaveBusy;if(change)change();return confirm},LIFE_SAVE_MAX_BYTES:128*1024*1024});
+ const ctx=vm.createContext({window:{localStorage},localStorage,KEY_LOGIN:"login",lifeDateToday:()=>day,storageGet:k=>k==="login"?(logged?"true":null):saved,storageSet:(k,v)=>{writes++;if(failWrite)return false;if(!unconfirmed)saved=v;return true},lifeSaveBusy:false,lifeToast:s=>notices.push(s),lifeConfirm:async(message,title,multiline)=>{confirmations.push({message,title,multiline});busyAtConfirm=ctx.lifeSaveBusy;if(change)change();return confirm},lifeOpenDialog:(title,body)=>dialogs.push({title,body}),lifeEscape:s=>String(s),LIFE_SAVE_MAX_BYTES:128*1024*1024});
  vm.runInContext(source,ctx);ctx.renderHealthDiary=()=>refreshes++;
  const run=(data,size=500)=>{ctx.event={target:{files:[{size,text:async()=>JSON.stringify({format:"life-exp-watch-history",version:1,data})}],value:"chosen"}};return vm.runInContext("importWatchHistory(event)",ctx)};
- return {ctx,run,notices,get saved(){return JSON.parse(saved)},get writes(){return writes},get busyAtConfirm(){return busyAtConfirm},get refreshes(){return refreshes},change:v=>change=v,confirm:v=>confirm=v,seed:v=>saved=JSON.stringify(v),logout:()=>logged=false,day:v=>day=v,failRead:v=>failRead=v,failWrite:v=>failWrite=v,unconfirmed:v=>unconfirmed=v};
+ return {ctx,run,notices,confirmations,dialogs,get saved(){return JSON.parse(saved)},get writes(){return writes},get busyAtConfirm(){return busyAtConfirm},get refreshes(){return refreshes},change:v=>change=v,confirm:v=>confirm=v,seed:v=>saved=JSON.stringify(v),logout:()=>logged=false,day:v=>day=v,failRead:v=>failRead=v,failWrite:v=>failWrite=v,unconfirmed:v=>unconfirmed=v};
 }
 test("file import confirms exact write before announcing or rendering success; equal retry is no-op",async()=>{
  const f=importFixture();const incoming={steps:[{...base,hour:8,steps:24}]};
@@ -73,4 +73,26 @@ test("import cancel, stale bytes, date rollover and logout never overwrite; fail
   assert.equal(f.saved.steps.length,1,mode);assert.equal(f.refreshes,0,mode);assert.equal(f.ctx.lifeSaveBusy,false,mode);
   assert.ok(!f.notices.some(n=>/history merged/.test(n)),mode);
  }
+});
+
+test("preview separates all five metrics, ranges, equal-time conflicts, older and identical records",()=>{
+ const old="2026-12-30",v=(metric,date,time,value,observedAt)=>({source:"ute-watch",metric,date,time,value,observedAt});
+ const d={source:"ute-watch",date:base.date,deep:30,light:100,awake:2,rem:25,observedAt:100};
+ const w={source:"ute-watch",start:base.date+"T07:30:00",mode:3,spanSeconds:200,durationSeconds:null,steps:0,kcal:10,distanceMeters:0,jumps:15,avgHr:null,minHr:null,maxHr:null,observedAt:100};
+ const existing={steps:[{...base,extension:true},{...base,hour:8},{...base,hour:9,observedAt:200}],vitals:[v("heart",base.date,"09:00",80,100),v("oxygen",base.date,"09:00",98,100)],sleep:[d],watchSports:[w],entries:[{secret:"not merged"}]};
+ const incoming={steps:[{...base,extension:"ignored"},{...base,hour:8,steps:999},{...base,hour:9,steps:30},{...base,date:old,hour:10}],vitals:[v("heart",base.date,"09:00",81,101),v("oxygen",base.date,"09:00",97,100)],sleep:[{...d,deep:40}],watchSports:[{...w,jumps:16}]};
+ const r=execute("watchTransferMerge(existing,incoming)",{existing,incoming});
+ assert.deepEqual(r.summary,{added:1,newer:1,kept:6});
+ assert.deepEqual(r.preview.map(x=>x.id),["steps","heart","oxygen","sleep","sports"]);
+ assert.deepEqual(r.preview[0],{id:"steps",first:old,last:base.date,added:1,newer:0,identical:1,older:1,conflict:1});
+ assert.equal(r.preview[1].newer,1);assert.equal(r.preview[2].conflict,1);assert.equal(r.preview[3].conflict,1);assert.equal(r.preview[4].conflict,1);
+ assert.equal(r.data.steps.find(x=>x.hour===8).steps,100);assert.equal(r.data.sleep[0].deep,30);assert.equal(r.data.watchSports[0].jumps,15);assert.equal(r.data.vitals.find(x=>x.metric==="oxygen").value,98);assert.equal(r.data.vitals.find(x=>x.metric==="heart").value,81);assert.deepEqual(r.data.entries,existing.entries);
+ const text=vm.runInContext("watchTransferReviewText(watchTransferMerge(existing,incoming))",ctx);
+ assert.match(text,/Steps · 2026-12-30 to 2027-01-01/);assert.match(text,/1 identical kept · 1 older kept · 1 same-time conflict kept locally/);assert.doesNotMatch(text,/999|secret|extension/);
+});
+test("empty backup and conflict-only / duplicate-only preview never ask confirmation or write; mixed preview confirms once",async()=>{
+ const f=importFixture();await f.run({});assert.equal(f.confirmations.length,0);assert.equal(f.writes,0);assert.match(f.notices.at(-1),/No watch history records/);
+ await f.run({steps:[{...base,steps:999}]});assert.equal(f.confirmations.length,0);assert.equal(f.writes,0);assert.match(f.dialogs.at(-1).body,/1 same-time conflict kept locally/);assert.match(f.notices.at(-1),/same-time conflict/);assert.equal(f.saved.steps[0].steps,100);
+ await f.run({steps:[base]});assert.equal(f.confirmations.length,0);assert.equal(f.writes,0);assert.match(f.dialogs.at(-1).body,/1 identical kept/);
+ await f.run({steps:[{...base,steps:999},{...base,hour:8,steps:20}]});assert.equal(f.confirmations.length,1);assert.equal(f.confirmations[0].multiline,true);assert.match(f.confirmations[0].message,/1 new · 1 same-time conflict kept locally/);assert.equal(f.writes,1);assert.equal(f.saved.steps[0].steps,100);assert.match(f.notices.at(-1),/same-time conflict/);
 });

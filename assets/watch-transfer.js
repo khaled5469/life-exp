@@ -28,7 +28,13 @@ function watchTransferParse(payload,today=lifeDateToday()){
  * normalized, including untouched extension fields and absent arrays. */
 function watchTransferMerge(existing,incoming,today=lifeDateToday()){
  if(!existing||typeof existing!=="object"||Array.isArray(existing))throw Error("Local diary unreadable");
- const fresh=watchTransferRecords(incoming,today),data={...existing},summary={added:0,newer:0,kept:0};
+ const fresh=watchTransferRecords(incoming,today),data={...existing},summary={added:0,newer:0,kept:0},preview={};
+ const metric=(field,r)=>field==="vitals"?r.metric:types[field];
+ function previewRow(field,r){
+  const id=metric(field,r),date=field==="watchSports"?r.start.slice(0,10):r.date;
+  if(!preview[id])preview[id]={id,first:date,last:date,added:0,newer:0,identical:0,older:0,conflict:0};
+  const row=preview[id];if(date<row.first)row.first=date;if(date>row.last)row.last=date;return row;
+ }
  const types={steps:"steps",vitals:"heart",sleep:"sleep",watchSports:"sports"};
  for(const [field,records] of Object.entries(fresh)){
   if(!records.length)continue;
@@ -38,15 +44,34 @@ function watchTransferMerge(existing,incoming,today=lifeDateToday()){
   const {key,limit}=local,byKey=new Map(local.existing.map(r=>[key(r),r]));
   let changed=false;
   for(const r of records){
-   const id=key(r),prior=byKey.get(id);
-   if(!prior){summary.added++;byKey.set(id,r);changed=true}
-   else if(r.observedAt>prior.observedAt){summary.newer++;byKey.set(id,r);changed=true}
-   else summary.kept++;
+   const id=key(r),prior=byKey.get(id),row=previewRow(field,r);
+   if(!prior){summary.added++;row.added++;byKey.set(id,r);changed=true}
+   else if(r.observedAt>prior.observedAt){summary.newer++;row.newer++;byKey.set(id,r);changed=true}
+   else{
+    summary.kept++;
+    // The incoming row is canonical; compare only its known fields, never
+    // extensions or object key ordering. Equal-time conflicts do not win.
+    if(r.observedAt<prior.observedAt)row.older++;
+    else if(Object.keys(r).some(k=>r[k]!==prior[k]))row.conflict++;
+    else row.identical++;
+   }
   }
   if(byKey.size>limit)throw Error("Watch history storage limit");
   if(changed)data[field]=[...byKey.values()].sort((a,b)=>key(a).localeCompare(key(b)));
  }
- return {data,summary};
+ return {data,summary,preview:["steps","heart","oxygen","sleep","sports"].filter(id=>preview[id]).map(id=>preview[id])};
+}
+function watchTransferConflictCount(result){return result.preview.reduce((n,r)=>n+r.conflict,0)}
+function watchTransferReviewText(result,readOnly=false){
+ const labels={steps:"Steps",heart:"Heart rate",oxygen:"Blood oxygen",sleep:"Sleep",sports:"Workout sessions"},s=result.summary;
+ const lines=[s.added+" new record"+(s.added===1?"":"s")+" · "+s.newer+" newer replacement"+(s.newer===1?"":"s")+" · "+s.kept+" existing kept."];
+ for(const r of result.preview){
+  lines.push("",labels[r.id]+" · "+r.first+(r.last===r.first?"":" to "+r.last),
+   [[r.added,"new"],[r.newer,"newer"],[r.identical,"identical kept"],[r.older,"older kept"],[r.conflict,"same-time conflict"+(r.conflict===1?"":"s")+" kept locally"]].filter(([n])=>n>0).map(([n,label])=>n+" "+label).join(" · "));
+ }
+ if(watchTransferConflictCount(result))lines.push("","Same-time conflicts have different values at the same observation timestamp. The local version stays unchanged.");
+ lines.push("",readOnly?"Nothing will be imported. Your saved records stay unchanged.":"Confirm this backup belongs to your own watch. Other diary data, profile, finance and connection stay unchanged.");
+ return lines.join("\n");
 }
 function watchTransferReadLocal(){
  const {raw,data}=autoWatchLocalDiary();
@@ -54,7 +79,7 @@ function watchTransferReadLocal(){
 }
 function openWatchHistoryTransfer(){
  if(storageGet(KEY_LOGIN)!=="true")return;
- lifeOpenDialog("Watch history backup",'<p class="small">Export saved watch steps, heart and oxygen readings, sleep and workout sessions only. No profile, finances, meals, PIN or Bluetooth selection included. The JSON file is private and unencrypted.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportWatchHistory()">Export watch history</button><button type="button" class="secondary" onclick="document.getElementById(\'watchTransferFile\').click()">Merge watch history</button></div><button type="button" class="secondary full" onclick="openWatchStorageReview()">Review saved storage / recovery</button><p class="small">Choose a watch-only backup or full LIFE EXP save from your own watch. New records are added; only newer observations replace matching records. Nothing is deleted or summed. Only affected history must reconcile; damaged affected records are kept and the merge is stopped.</p><input id="watchTransferFile" class="hidden" type="file" accept=".json,application/json" onchange="importWatchHistory(event)">');
+ lifeOpenDialog("Watch history backup",'<p class="small">Export saved watch steps, heart and oxygen readings, sleep and workout sessions only. No profile, finances, meals, PIN or Bluetooth selection included. The JSON file is private and unencrypted.</p><div class="cashflow-form-actions"><button type="button" class="primary" onclick="exportWatchHistory()">Export watch history</button><button type="button" class="secondary" onclick="document.getElementById(\'watchTransferFile\').click()">Merge watch history</button></div><button type="button" class="secondary full" onclick="openWatchStorageReview()">Review saved storage / recovery</button><p class="small">Choose a watch-only backup or full LIFE EXP save from your own watch. New records are added; only newer observations replace matching records. Nothing is deleted or summed. Review affected metrics and dates before confirming. Same-time conflicts keep your saved value. Damaged affected records are kept and the merge is stopped.</p><input id="watchTransferFile" class="hidden" type="file" accept=".json,application/json" onchange="importWatchHistory(event)">');
 }
 async function exportWatchHistory(){
  if(storageGet(KEY_LOGIN)!=="true"||lifeSaveBusy)return;
@@ -73,17 +98,23 @@ async function importWatchHistory(event){
  try{
   if(file.size>LIFE_SAVE_MAX_BYTES)throw Error("Too large");
   const payload=JSON.parse(await file.text());
+  if(storageGet(KEY_LOGIN)!=="true")return;
   if(payload?.format===WATCH_HISTORY_FORMAT&&file.size>WATCH_HISTORY_MAX_BYTES)throw Error("Too large");
   const today=lifeDateToday(),incoming=watchTransferParse(payload,today),local=autoWatchLocalDiary(),result=watchTransferMerge(local.data,incoming,today);
-  const s=result.summary;
-  if(!await lifeConfirm(s.added+" new records, "+s.newer+" newer observations, "+s.kept+" existing kept. Confirm this backup belongs to your own watch. Other diary data, profile, finance and connection stay unchanged.","Merge watch history?"))return;
-  // Always recheck, including no-op imports. Never acknowledge native
+  const s=result.summary,conflicts=watchTransferConflictCount(result);
+  if(!result.preview.length){lifeToast("No watch history records in this backup. No changes made.");return}
+  if(s.added+s.newer===0){
+   watchWriteVerified(local.raw,result.data,false);
+   lifeOpenDialog("Watch history unchanged",'<p style="margin:0;white-space:pre-line">'+lifeEscape(watchTransferReviewText(result,true))+'</p>');
+   lifeToast("No changes needed. Existing records kept."+(conflicts?" "+conflicts+" same-time conflict"+(conflicts===1?"":"s")+" kept locally.":""));return;
+  }
+  if(!await lifeConfirm(watchTransferReviewText(result),"Merge watch history?",true))return;
+  // Recheck the exact preview after confirmation. Never acknowledge native
   // pending snapshots from a file import.
   if(lifeDateToday()!==today)throw Error("Date changed");
   watchWriteVerified(local.raw,result.data,s.added+s.newer>0);
-  if(s.added+s.newer===0){lifeToast("No changes needed. Existing records kept.");return}
   try{renderHealthDiary();if(typeof renderMissionDashboard==="function")renderMissionDashboard()}catch(e){}
-  lifeToast("Watch history merged. No duplicates added.");
+  lifeToast("Watch history merged. No duplicates added."+(conflicts?" "+conflicts+" same-time conflict"+(conflicts===1?"":"s")+" kept locally.":""));
  }catch(e){lifeToast("Could not confirm watch history merge. Refresh and check saved history; keep the backup file.")}
  finally{lifeSaveBusy=false}
 }

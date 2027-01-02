@@ -70,3 +70,39 @@ test("changing comparison date clears only five date-specific observations, leav
  f.run('chooseWatchVerificationDate("2027-01-02","watchVerifyToday")');assert.match(f.dialogs.at(-1).body,/0 received steps/);assert.equal(f.commands,0);assert.equal(f.writes,0);
  f.run("watchVerificationReset()");assert.equal(f.run("watchVerificationDate"),null);
 });
+
+test("same-day changed comparison clears only affected observations before reporting",()=>{
+ const f=fixture();
+ f.run('openWatchVerification();chooseWatchVerification("link","match");chooseWatchVerification("steps","match");chooseWatchVerification("heart","different");chooseWatchVerification("oxygen","unavailable")');
+ let d=JSON.parse(f.raw);d.vitals[0].value=88;d.vitals[0].observedAt=123457;f.seed(d);
+ f.run("openWatchVerificationReport()");
+ const report=f.dialogs.at(-1).body;
+ assert.match(report,/Heart rate: Not checked/);assert.match(report,/Steps: Matches/);assert.match(report,/Blood oxygen: No comparable record/);assert.match(report,/Automatic connection: Matches/);assert.match(report,/Saved comparison changed. Recheck: Heart rate\./);
+ assert.doesNotMatch(report,/2027-01-02|88 bpm|87 bpm|09:00|5150|PRIVATE/);
+ assert.equal(f.run("watchVerificationCurrent().checked"),3);
+ f.run("openWatchVerification()");
+ assert.match(f.dialogs.at(-1).body,/88 bpm/);
+ f.run('chooseWatchVerification("heart","match")');assert.equal(f.run("watchVerificationCurrent().checked"),4);assert.equal(f.run("watchVerificationNotice()"),"");
+ assert.equal(f.commands,0);assert.equal(f.writes,0);
+});
+test("stale visible sample cannot receive a new match, unchanged values and unrelated fields do not invalidate",()=>{
+ const f=fixture();f.run('openWatchVerification();chooseWatchVerification("steps","match")');
+ let d=JSON.parse(f.raw);d.vitals[0].value=90;d.steps[0].observedAt=999999;d.entries=[{id:"unrelated",date:day,food:"Fixture",kcal:10}];f.seed(d);
+ f.run('chooseWatchVerification("heart","match")');
+ assert.equal(f.run("watchVerificationAnswers.heart"),undefined);assert.equal(f.run("watchVerificationAnswers.steps"),"match");
+ assert.match(f.dialogs.at(-1).body,/90 bpm/);assert.match(f.dialogs.at(-1).body,/Saved comparison changed. Recheck: Heart rate/);
+ f.run('chooseWatchVerification("heart","match")');assert.equal(f.run("watchVerificationAnswers.heart"),"match");
+ d.vitals="damaged";f.seed(d);f.run("openWatchVerificationReport()");
+ assert.match(f.dialogs.at(-1).body,/Heart rate: Not checked/);assert.match(f.dialogs.at(-1).body,/Steps: Matches/);
+ assert.equal(f.commands,0);assert.equal(f.writes,0);
+});
+test("report copy rechecks observations, refreshes report instead of copying changed evidence",async()=>{
+ const f=fixture();f.run('openWatchVerification();chooseWatchVerification("heart","match");openWatchVerificationReport()');
+ f.elements.autoWatchDiagnosticText={value:f.run("watchVerificationReport(watchVerificationCurrent())")};
+ let d=JSON.parse(f.raw);d.vitals[0].value=91;f.seed(d);let copied=0;
+ f.ctx.navigator={clipboard:{writeText:async()=>copied++}};
+ await f.run("copyWatchVerificationReport()");
+ assert.equal(copied,0);assert.match(f.dialogs.at(-1).body,/Heart rate: Not checked/);assert.doesNotMatch(f.dialogs.at(-1).body,/91 bpm/);
+ f.elements.autoWatchDiagnosticText.value=f.run("watchVerificationReport(watchVerificationCurrent())");
+ await f.run("copyWatchVerificationReport()");assert.equal(copied,1);assert.equal(f.commands,0);assert.equal(f.writes,0);
+});

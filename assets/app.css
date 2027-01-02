@@ -1803,3 +1803,7 @@ body.light .watch-vital-plot-oxygen .watch-vital-lines,body.light .watch-overvie
 .watch-detail-date-nav .life-date-wrap{display:flex;align-items:center;gap:2px;border:1px solid var(--border);border-radius:10px;background:var(--panel);min-width:0}
 .watch-detail-date-nav .life-date-wrap>input{flex:1 1 0%;width:100%;min-width:0;min-height:44px;padding:6px 3px 6px 6px!important;border:0;background:transparent;box-shadow:none}
 .watch-detail-date-nav .life-date-wrap>.life-date-button{position:static;transform:none;flex:0 0 36px;width:36px;min-width:36px;height:42px;min-height:42px;padding:0;border:0;background:transparent}
+
+/* Sync evidence is private to this screen and can contain long device text. */
+#watchAutoSyncResults .watch-function-row small,#watchAutoRecovery{overflow-wrap:anywhere}
+.watch-verify-changed{color:var(--accent);font-weight:600}.watch-verify-changed:empty,#watchVerificationNotice:empty{display:none}
