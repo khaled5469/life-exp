@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK 240
+on:
+  push:
+    branches: [apk-release-build240]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo 'b0661eb4a23581307d70777bf67d9924acceb79e70b09714a24a453aaa1e3c8e  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo 'ff8c99f3a2b3a4f991a7bc577d8cb698f3f5b176d1a91decb198561a36e86738  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-240 LIFE-EXP.apk -R "$GH_REPO" --target c8c9956e5095e799a25733b80e20bb39f094990d --title 'LIFE EXP Alpha 1 · Build 240' --notes 'Five improvements: customizable Finance and Health modules; onboarding visibility choices; visible new-profile local learning default with opt-out; independent Debt, Planner, Nutrition, Workouts and Watch visibility; scoped, count-only E.V.A. observation permissions. Existing records preserved; learning remains local, locked, and does not run a model. 347 JavaScript tests twice, 17 native host/harness checks and 320/390 px synthetic browser tests passed. Export a private backup before updating. Physical Android verification remains recommended.' --latest
