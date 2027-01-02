@@ -1,0 +1,24 @@
+name: Publish verified APK
+on:
+  push:
+    branches: [apk-release-build230]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '65d4be00ac523a7f0dd53acc39681e5173a6e9d50aeaf5d14176530e3563b66e  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo 'f504c1ee4b528eb6f917153e448256045f8caaf2a5796551488b06985048ede1  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-230 LIFE-EXP.apk -R "$GH_REPO" --target 0edc4a8220fadfbabe607a926e0515024d8c4cc6 --title 'LIFE EXP alpha build 230' --notes 'Five tested Watch improvements: clean vital lines with exact inspection markers, dedicated metric detail pages, rolling six-hour hub charts, actual saved-reading freshness, recorded-day date navigation. Ten-minute sync unchanged. 179 JS and 14 native host tests passed; physical watch comparison pending. Export a private backup before updating.' --latest
