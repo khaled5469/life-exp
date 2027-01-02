@@ -7,6 +7,7 @@ function fixture(){
  const localStorage={getItem(){if(fail)throw Error("storage");return raw}};
  const ctx=vm.createContext({window:{localStorage},localStorage,KEY_LOGIN:"login",lifeDateToday:()=>today,storageGet:k=>k==="login"?(logged?"true":null):raw,lifeSaveBusy:false,Blob,lifeToast:s=>messages.push(s),lifeConfirm:async(s)=>{confirmations.push(s);if(change)change();return confirm},lifeDownloadBlob:async(blob,name)=>{downloads.push({name,text:await blob.text()});return "browser"},plannerDateText:s=>s,plannerPlusDays:(date,n)=>new Date(Date.parse(date+"T12:00:00Z")+n*86400000).toISOString().slice(0,10),lifeEscape:s=>String(s),document:{getElementById(id){return elements[id]??= {innerHTML:"",textContent:"",dataset:{},disabled:false,classList:{toggle(){}}}}}});
  vm.runInContext(src,ctx);
+ vm.runInContext("const NativeDate=Date;let testClock=new NativeDate(2027,0,2,15,0,0).getTime();Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[testClock]))}static now(){return testClock}}",ctx);
  return {ctx,elements,downloads,confirmations,messages,get raw(){return raw},run:v=>vm.runInContext(v,ctx),seed:v=>raw=JSON.stringify(v),seedRaw:v=>raw=v,fail:v=>fail=v,today:v=>today=v,logout:()=>logged=false,confirm:v=>confirm=v,change:v=>change=v};
 }
 test("whole-field cache masks duplicates, invalid/future rows, refreshes after raw/day change and read failure",()=>{
@@ -120,4 +121,42 @@ test("metric-specific recorded-date navigation includes real zero, skips empty a
  m=f.run('watchMetricSavedDates(watchDisplaySnapshot(),"heart","2026-12-30")');assert.equal(m.selected,true);assert.match(m.note,/this date has saved readings/);
  f.seed({steps:[{...step,date:older}],vitals:[{...heart,date:old},{...heart,date:old,value:79}]});m=f.run('watchMetricSavedDates(watchDisplaySnapshot(),"heart","2026-12-29")');assert.equal(m.readable,false);assert.equal(m.older,"");assert.equal(m.newer,"");assert.match(m.note,/unavailable/);
  assert.equal(f.run('watchMetricSavedDates(watchDisplaySnapshot(),"steps","2026-12-29").older'),older);
+});
+
+test("one clock-aware projection gives hub/detail/CSV the same past slots, including exact seconds and current hour",()=>{
+ const f=fixture(),sport={source:"ute-watch",observedAt:1000,start:day+"T10:25:31",mode:5,spanSeconds:500,durationSeconds:450,steps:50,kcal:49,distanceMeters:1234,jumps:null,avgHr:78,minHr:71,maxHr:99};
+ f.seed({steps:[{...step,hour:10},{...step,hour:11,steps:999}],vitals:[{...heart,time:"10:25"},{...heart,time:"10:26",value:111},{...oxygen,time:"10:25"}],sleep:[sleep],watchSports:[sport]});
+ const raw=f.raw,expr='watchPastDisplay(watchDisplaySnapshot(),new Date(2027,0,2,10,25,30))',past=f.run(expr);
+ assert.equal(past.records.steps.length,1);assert.equal(past.records.steps[0].steps,0);assert.equal(past.records.vitals.length,2);assert.equal(past.records.sleep.length,1);assert.equal(past.records.watchSports.length,0);
+ assert.equal(f.run('watchFutureCount('+expr+',healthDiaryDay)'),3);
+ assert.equal(f.run(expr),past);assert.equal(f.run('watchPastDisplay(watchDisplaySnapshot(),new Date(2027,0,2,10,25,31)).records.watchSports.length'),1);
+ const back=f.run(expr);assert.equal(back.records.watchSports.length,0);assert.equal(f.run('watchPastDisplay(watchDisplaySnapshot(),new Date(2027,0,2,10,26,0)).records.vitals.length'),3);
+ assert.equal(f.run("watchDisplaySnapshot().records.watchSports.length"),1);assert.equal(f.raw,raw);
+ const model=f.run('watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay,new Date(2027,0,2,10,25,30))');
+ assert.equal(model.rows.steps.value,"0");assert.equal(model.rows.heart.value,"78 bpm");assert.equal(model.rows.sports.value,"—");assert.match(model.rows.sports.detail,/1 future-time record omitted/);
+ const csv=f.run('watchDayCsvSelection(watchDisplaySnapshot(),healthDiaryDay,new Date(2027,0,2,10,25,30))');
+ assert.equal(csv.futureOmitted,3);assert.ok(csv.rows.some(r=>r[1]==="hourly_steps"&&r[6]===0));assert.ok(!csv.rows.some(r=>r[1]==="workout"||r[6]===999||r[6]===111));
+ assert.equal(f.run("watchTransferRecords(JSON.parse(window.localStorage.getItem())).watchSports.length"),1);
+});
+test("future-only selected day hides summary, date index and CSV; local midnight includes date-only sleep and new hour",async()=>{
+ const f=fixture(),old="2027-01-01";
+ f.seed({steps:[{...step,date:old,hour:23,steps:25},{...step,hour:1,steps:100}],vitals:[{...heart,time:"00:01"}],sleep:[]});
+ f.run("testClock=new NativeDate(2027,0,2,0,0,0).getTime();renderStepTracker();renderVitalTracker();renderWatchDaySummary()");
+ assert.equal(f.elements.healthStepTotal.textContent,"No steps recorded");assert.doesNotMatch(f.elements.watchVitalHistory.innerHTML,/78 bpm/);assert.match(f.elements.watchDayCoverage.textContent,/2 future-time records omitted/);
+ assert.equal(f.elements.watchDayCsvExport.disabled,true);assert.deepEqual(Array.from(f.run("watchSavedDateIndex(watchPastDisplay())"),r=>r.date),[old]);
+ await f.run("exportWatchDayCsv()");assert.equal(f.downloads.length,0);assert.match(f.messages.at(-1),/future-time records/);
+ f.seed({steps:[{...step,date:old,hour:23,steps:25},step,{...step,hour:1,steps:100}],vitals:[{...heart,time:"00:01"}],sleep:[sleep]});
+ f.run("renderWatchDaySummary()");assert.equal(f.elements.watchDayCsvExport.disabled,false);
+ assert.equal(f.run("watchPastDisplay().records.steps.length"),2);assert.equal(f.run("watchPastDisplay().records.sleep.length"),1);assert.equal(f.run("watchPastDisplay().records.vitals.length"),0);
+ f.run("testClock+=60000;renderWatchDaySummary();renderVitalTracker()");assert.match(f.elements.watchVitalHistory.innerHTML,/78 bpm/);
+});
+test("CSV describes omitted future rows and exact local as-of scope; changed cutoff aborts confirmation",async()=>{
+ const f=fixture();f.seed({steps:[step,{...step,hour:11,steps:999}],vitals:[{...heart,time:"10:26"}],sleep:[sleep]});
+ f.run("testClock=new NativeDate(2027,0,2,10,25,30).getTime()");
+ const prior=f.raw;await f.run("exportWatchDayCsv()");
+ assert.match(f.confirmations[0],/As of 02\/01\/2027 10:25:30 local time/);assert.match(f.confirmations[0],/2 future-time records omitted.*partial/s);
+ assert.match(f.downloads[0].name,/-partial\.csv$/);assert.doesNotMatch(f.downloads[0].text,/999|heart_rate/);assert.equal(f.raw,prior);
+ f.change(()=>f.run("testClock+=60000"));await f.run("exportWatchDayCsv()");assert.equal(f.downloads.length,1);
+ f.change(null);await f.run("exportWatchDayCsv()");assert.equal(f.downloads.length,2);assert.match(f.downloads[1].text,/heart_rate/);
+ f.change(()=>f.run("testClock-=60000"));await f.run("exportWatchDayCsv()");assert.equal(f.downloads.length,2);assert.equal(f.raw,prior);
 });

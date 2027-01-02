@@ -14,6 +14,7 @@ import org.json.JSONObject;
 final class WatchAutoInbox {
     private static boolean enabled;
     private static WatchAutoSpool spool;
+    private static WatchBatteryHistory battery;private static long batteryRevision;
     private static String owner="";
     private static final Map<String,Pending> batches=new LinkedHashMap<>();
     private static final Map<String,String> results=new LinkedHashMap<>(),outcomes=new LinkedHashMap<>();
@@ -24,11 +25,11 @@ final class WatchAutoInbox {
         final Map<String,JSONObject> rows=new LinkedHashMap<>();
     }
     // Memory-only mode is used by the host protocol harness, not the Android service.
-    static synchronized void begin(){reset();enabled=true;state="waiting";}
+    static synchronized void begin(){reset();battery=new WatchBatteryHistory(null,"");enabled=true;state="waiting";}
     static synchronized void begin(File directory,String linkOwner){
         if(!WatchAutoSpool.validToken(linkOwner))return;
         if(enabled&&linkOwner.equals(owner))return;
-        reset();owner=linkOwner;spool=new WatchAutoSpool(directory,linkOwner);
+        reset();owner=linkOwner;spool=new WatchAutoSpool(directory,linkOwner);battery=new WatchBatteryHistory(directory,linkOwner);
         for(String type:WatchAutoSpool.TYPES){
             WatchAutoSpool.Snapshot saved=spool.read(type);
             if(saved!=null){Pending p=new Pending();p.token=saved.token;p.rows.putAll(saved.rows);batches.put(type,p);}
@@ -36,9 +37,9 @@ final class WatchAutoInbox {
         }
         enabled=true;state="waiting";
     }
-    private static void reset(){enabled=false;state="off";batches.clear();results.clear();outcomes.clear();lastCompleted=0;spool=null;owner="";}
+    private static void reset(){enabled=false;state="off";batches.clear();results.clear();outcomes.clear();lastCompleted=0;spool=null;owner="";battery=null;batteryRevision++;}
     static synchronized void disable(){reset();}
-    static synchronized void disable(File directory){reset();WatchAutoSpool.purge(directory);}
+    static synchronized void disable(File directory){reset();WatchAutoSpool.purge(directory);WatchBatteryHistory.purge(directory);}
     static synchronized boolean active(){return enabled;}
     static synchronized boolean waiting(){return enabled&&"waiting".equals(state);}
     static synchronized void state(String s){if(enabled)state=s;}
@@ -66,6 +67,13 @@ final class WatchAutoInbox {
         if(spool!=null&&!spool.delete(type))return false;
         batches.remove(type);return true;
     }
+    // Actual success from the existing serialized A2 query only.
+    static synchronized void recordBattery(int percent,long at,long elapsed){
+        if(!enabled||battery==null||percent<0||percent>100)return;
+        battery.record(percent,at,elapsed);batteryRevision++;
+    }
+    static synchronized long batteryHistoryRevision(){return batteryRevision;}
+    static synchronized String batteryHistoryJson(){return battery==null?"{\"status\":\"unavailable\",\"samples\":[]}":battery.statusJson();}
     static synchronized String status(){
         JSONObject j=new JSONObject();
         try{

@@ -60,7 +60,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         pendingVitals.remove(metric);vitalTokens.remove(metric);return true;
     }
     private static synchronized void discardVitalPreview(String metric){pendingVitals.remove(metric);vitalTokens.remove(metric);}
-    static synchronized void discardVitalPreviews(){pendingVitals.clear();vitalTokens.clear();discardSleepPreview();discardSportsPreview();}
+    static synchronized void discardVitalPreviews(){pendingVitals.clear();vitalTokens.clear();discardSleepPreview();discardSportsPreview();discardStressPreview();}
     // Process-only pending review. Never include these records in shared diagnostics.
     private static String sleepToken="";
     private static final Map<String,org.json.JSONObject> pendingSleep=new LinkedHashMap<>();
@@ -137,6 +137,42 @@ public final class WearableDiagnosticsActivity extends Activity {
             pendingVitals.put(preview.metric,payload.toString());vitalTokens.put(preview.metric,token);
         }catch(org.json.JSONException e){discardVitalPreview(preview.metric);}
     }
+    // Private, process-only diagnostic summary; never a save or auto-sync inbox.
+    private static String pendingStressPreview="";
+    static synchronized String stressPreviewJson(){return pendingStressPreview;}
+    private static synchronized void discardStressPreview(){pendingStressPreview="";}
+    private static synchronized void publishStressPreview(StressHistoryPreview preview){
+        discardStressPreview();
+        if(preview==null||!preview.previewAllowed()||preview.size()==0)return;
+        try{
+            org.json.JSONObject payload=new org.json.JSONObject();
+            payload.put("interval",preview.interval);payload.put("quality",preview.checksPassed()?"checked":"partial");
+            org.json.JSONArray rows=new org.json.JSONArray();
+            for(int i=0;i<StressHistoryPreview.IDS.length;i++){
+                StressHistoryPreview.Metric m=preview.metrics[i];org.json.JSONObject item=new org.json.JSONObject();
+                item.put("id",StressHistoryPreview.IDS[i]);item.put("count",m.values.size());item.put("missing",m.missing);
+                item.put("invalid",m.invalid);item.put("duplicate",m.duplicate);item.put("conflict",m.conflict);
+                item.put("future",m.future);item.put("old",m.old);
+                if(m.values.isEmpty())item.put("latest",org.json.JSONObject.NULL);
+                else{
+                    Map.Entry<java.time.LocalDateTime,Integer> last=m.values.lastEntry();
+                    org.json.JSONObject reading=new org.json.JSONObject();reading.put("date",last.getKey().toLocalDate().toString());
+                    reading.put("time",String.format(Locale.ROOT,"%02d:%02d",last.getKey().getHour(),last.getKey().getMinute()));
+                    reading.put("value",last.getValue());item.put("latest",reading);
+                }
+                org.json.JSONArray days=new org.json.JSONArray();
+                for(Map.Entry<java.time.LocalDate,StressHistoryPreview.Day> entry:preview.days(i).entrySet()){
+                    StressHistoryPreview.Day d=entry.getValue();org.json.JSONObject day=new org.json.JSONObject();
+                    day.put("date",entry.getKey().toString());day.put("count",d.count);
+                    if(m.mood){day.put("negative",d.moodCounts[0]);day.put("peaceful",d.moodCounts[1]);day.put("positive",d.moodCounts[2]);}
+                    else{day.put("min",d.min);day.put("max",d.max);day.put("mean",d.mean());}
+                    days.put(day);
+                }
+                item.put("days",days);rows.put(item);
+            }
+            payload.put("metrics",rows);pendingStressPreview=payload.toString();
+        }catch(org.json.JSONException e){discardStressPreview();}
+    }
     static synchronized String functionResultsJson(){return new org.json.JSONObject(functionResults).toString();}
     private static synchronized void recordFunction(String id,String value){functionResults.put(id,value);}
     static synchronized String stepPreviewJson(){return pendingStepPreview;}
@@ -145,7 +181,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         pendingStepPreview="";pendingToken="";return true;
     }
     static synchronized void discardStepPreview(){pendingStepPreview="";pendingToken="";}
-    static synchronized void discardFunctionResults(){functionResults.clear();}
+    static synchronized void discardFunctionResults(){functionResults.clear();discardStressPreview();}
     private static synchronized boolean publishStepPreview(LegacyStepProbe probe){
         if(probe==null||!probe.reviewable())return false;
         try{
@@ -412,7 +448,7 @@ public final class WearableDiagnosticsActivity extends Activity {
     private void connect(Candidate c,boolean readCapabilities,boolean readSteps,boolean runFunction){
         if(!foreground||!hasNearby()||(readSteps&&(!legacyVerified||c!=selectedCandidate)))return;
         if(!pausedPersistentLink)pausedPersistentLink=WatchLinkService.pauseForDiagnostics();
-        closeGatt();if(runFunction){discardVitalPreview(requestedFunction);if("sleep".equals(requestedFunction))discardSleepPreview();if("sports".equals(requestedFunction))discardSportsPreview();}functionMode=runFunction;functionPhase=0;firstFeatures=null;functionProbe=null;if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
+        closeGatt();if(runFunction){discardVitalPreview(requestedFunction);if("sleep".equals(requestedFunction))discardSleepPreview();if("sports".equals(requestedFunction))discardSportsPreview();if("stress".equals(requestedFunction))discardStressPreview();}functionMode=runFunction;functionPhase=0;firstFeatures=null;functionProbe=null;if(readSteps){discardStepPreview();reviewButton.setEnabled(false);}stepMode=readSteps;stepPhase=0;stepProbe=null;selectedName=c.name;recordOutcome(selectedName,"checking");recordLink("connecting");capabilityMode=readCapabilities;capabilityButton.setEnabled(false);stepButton.setEnabled(false);
         if(!readCapabilities){legacyVerified=false;discoveryReport="";if(!batchActive){reportText="";diagnosticText="";discoveryDiagnostics="";capabilityDiagnostics="";report.setText("");setCopyEnabled(false);}selectedCandidate=c;}
         status.setText((batchActive?"Test "+(batch.completed()+1)+"/"+batch.total()+" · ":"")+(runFunction?"Connecting for "+UteReadProbe.label(requestedFunction)+" on ":readSteps?"Rechecking legacy step capability on ":readCapabilities?"Checking UTE hardware capabilities on ":"Discovering services on ")+c.name+"…");scanButton.setEnabled(false);stopButton.setEnabled(true);
         try{
@@ -669,6 +705,7 @@ public final class WearableDiagnosticsActivity extends Activity {
         if(result!=null&&result.vital!=null)publishVitalPreview(result.vital);
         if(result!=null&&result.sleep!=null)publishSleepPreview(result.sleep);
         if(result!=null&&result.sports!=null)publishSportsPreview(result.sports);
+        if(result!=null&&result.stress!=null)publishStressPreview(result.stress);
         String summary=result==null?"LIFE EXP watch function test\nFunction: "+UteReadProbe.label(requestedFunction):result.report();
         String single=summary+"\nResult: "+reason;
         String safe=result==null?"Function: "+UteReadProbe.label(requestedFunction)+"\nNo verified query response":result.diagnostics();

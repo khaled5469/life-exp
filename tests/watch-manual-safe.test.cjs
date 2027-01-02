@@ -1,5 +1,5 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
-const health=fs.readFileSync(path.join(__dirname,"../assets/health.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"../assets/wearable.js"),"utf8");
+const health=["health","wearable","watch-transfer"].map(name=>fs.readFileSync(path.join(__dirname,"../assets",name+".js"),"utf8")).join("\n");
 const date="2027-01-02",token="01234567-89ab-cdef-0123-456789abcdef",base={source:"ute-watch",date,observedAt:1000};
 const step=(hour,steps,at=1000)=>({...base,hour,steps,observedAt:at});
 const vital=(metric,time,value,at=1000)=>({...base,metric,time,value,observedAt:at});
@@ -9,7 +9,7 @@ const fixture=()=>{
  const steps={token,records:[step(7,120,2000),step(8,0,2000)]},heart={token,metric:"heart",records:[vital("heart","08:00",82,2000)]};
  const bridge={getStepPreview:()=>JSON.stringify(steps),getVitalPreview:()=>JSON.stringify(heart),clearStepPreview:t=>{clears.push(["steps",t]);return true},clearVitalPreview:(m,t)=>{clears.push([m,t]);return true},getAutoWatchRecords:t=>pending[t]||"",acknowledgeAutoWatchRecords:t=>{acks.push(t);return true}};
  const ctx=vm.createContext({window:{LifeExpAndroid:bridge,localStorage:{getItem(){if(failRead)throw Error("read failed");return JSON.stringify(data)}}},document:{hidden:false},KEY_LOGIN:"login",lifeDateToday:()=>date,storageGet:key=>key==="login"?(logged?"true":null):JSON.stringify(data),storageSet:(k,v)=>{writes++;if(failWrite)return false;if(!unconfirmed)data=JSON.parse(v);return true},lifeToast:s=>messages.push(s),lifeSaveBusy:false,lifeConfirm:async()=>{assert.equal(ctx.lifeSaveBusy,true);if(change)change();return allow},healthTab:"watch",setHealthTab(){},plannerDateText:d=>d});
- vm.runInContext(health,ctx);ctx.renderHealthDiary=()=>{};
+ vm.runInContext(health,ctx);vm.runInContext("const NativeDate=Date;let testClock=new NativeDate(2027,0,2,15,0,0).getTime();Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[testClock]))}static now(){return testClock}}",ctx);ctx.renderHealthDiary=()=>{};
  return {ctx,bridge,steps,heart,clears,acks,pending,messages,run:code=>vm.runInContext(code,ctx),get data(){return data},get writes(){return writes},seed:v=>data=v,allow:v=>allow=v,change:v=>change=v,logout:()=>logged=false,failRead:v=>failRead=v,failWrite:v=>failWrite=v,unconfirmed:v=>unconfirmed=v};
 };
 test("manual step and vital reviews preserve every unrelated field and save only checked records",async()=>{
@@ -46,4 +46,16 @@ test("valid over-limit history may be explicitly trimmed but corrupt target is n
  const f=fixture();f.seed({...f.data,steps:[step(7,100),step(8,200)]});
  f.run("WATCH_HISTORY_LIMITS.steps=1");await f.run("removeHealthStepsDay()");assert.equal(f.writes,1);assert.equal(f.data.steps.length,0);
  f.seed({...f.data,steps:[{...step(7,100),hour:99}]});await f.run("removeHealthStepsDay()");assert.equal(f.writes,1);assert.equal(f.data.steps.length,1);
+});
+
+test("explicit removal leaves hidden future rows untouched even when time advances during confirmation",async()=>{
+ const f=fixture();f.seed({...f.data,steps:[step(7,100),step(16,200)],vitals:[vital("heart","08:00",80),vital("heart","15:01",90),vital("oxygen","08:00",98)]});
+ f.change(()=>f.run("testClock=new NativeDate(2027,0,2,16,0,0).getTime()"));
+ await f.run("removeHealthStepsDay()");assert.equal(f.writes,1);assert.deepEqual(f.data.steps.map(r=>r.hour),[16]);
+ f.run("testClock=new NativeDate(2027,0,2,15,0,0).getTime()");f.change(()=>f.run("testClock=new NativeDate(2027,0,2,15,2,0).getTime()"));
+ await f.run('removeHealthVitalsDay("heart")');assert.equal(f.writes,2);assert.deepEqual(f.data.vitals.map(r=>r.time),["15:01","08:00"]);
+});
+test("clock rollback during confirmation never removes a newly hidden reading",async()=>{
+ const f=fixture();f.seed({...f.data,steps:[step(7,100),step(14,200)]});f.change(()=>f.run("testClock=new NativeDate(2027,0,2,13,0,0).getTime()"));
+ await f.run("removeHealthStepsDay()");assert.equal(f.writes,0);assert.equal(f.data.steps.length,2);assert.match(f.messages.at(-1),/Clock changed/);
 });

@@ -218,6 +218,8 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public String getPersistentWatchStatus(){return WatchLinkService.statusJson();}
         @JavascriptInterface public String getAutoWatchStatus(){return WatchAutoInbox.status();}
+        @JavascriptInterface public long getWatchBatteryHistoryRevision(){return WatchAutoInbox.batteryHistoryRevision();}
+        @JavascriptInterface public String getWatchBatteryHistory(){return WatchAutoInbox.batteryHistoryJson();}
         @JavascriptInterface public String getAutoWatchRecords(String type){return WatchAutoInbox.get(type);}
         @JavascriptInterface public boolean acknowledgeAutoWatchRecords(String type,String token){return WatchAutoInbox.ack(type,token);}
         @JavascriptInterface public void requestAutoWatchSync(){runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.syncNow();}});}
@@ -235,6 +237,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(new Runnable(){@Override public void run(){WatchLinkService.disconnect(MainActivity.this);}});
         }
         @JavascriptInterface public String getWatchFunctionResults(){return WearableDiagnosticsActivity.functionResultsJson();}
+        @JavascriptInterface public String getStressHistoryPreview(){return WearableDiagnosticsActivity.stressPreviewJson();}
         @JavascriptInterface public void openWatchFunction(final String id){
             if(id==null||(!"all".equals(id)&&!UteReadProbe.known(id)))return;
             runOnUiThread(new Runnable(){@Override public void run(){Intent intent=new Intent(MainActivity.this,WearableDiagnosticsActivity.class);intent.putExtra("watchFunction",id);startActivity(intent);}});

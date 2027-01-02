@@ -167,16 +167,17 @@ function missionRefreshWatch(){
  const detail=connected?[battery,auto.state==="syncing"?"Reading history":auto.state==="waiting"?"Auto sync enabled":auto.state==="unsupported"?"History route unverified":"Open watch controls"].filter(Boolean).join(" · "):link.state==="bluetooth-off"?"Turn Bluetooth on to reconnect":link.available?"Open the watch hub":"Android APK required";
  missionSet("missionWatchDetail",detail);
 }
+let missionWatchPastRendered=null;
 function renderMissionDashboard(){
  if(storageGet(KEY_LOGIN)!=="true"||!document.getElementById("missionDate"))return;
- const view=watchDisplaySnapshot(),today=view.today,d=missionDashboardData(cfLoad().personal,{...healthDiaryLoad(),...view.records},evaTaskLoad(),[...calendarLoadEvents(),...calendarDebtEvents()],today);
+ const view=watchPastDisplay(),today=view.today,d=missionDashboardData(cfLoad().personal,{...healthDiaryLoad(),...view.records},evaTaskLoad(),[...calendarLoadEvents(),...calendarDebtEvents()],today);
  const fmt=n=>Number(n).toLocaleString("en-MY"),date=v=>new Date(v+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short"});
  missionSet("missionDate","SYSTEM / "+new Date(today+"T12:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}).toUpperCase());
  missionSet("missionHeadline",d.overdueCount?"Attention needed.":d.taskCount?"Ready for today.":"Your day, organized.");
  missionSet("missionBrief",d.taskCount+" task"+(d.taskCount===1?"":"s")+" due or overdue · "+d.eventCount+" event"+(d.eventCount===1?"":"s")+" in the next 7 days.");
- missionSet("missionSteps",d.step.count?fmt(d.step.total):"—");missionSet("missionStepsNote",!view.fields.steps.readable?watchDisplayNotice(view.fields.steps):watchDisplayAppend(d.step.count?d.step.count+"/24 hours reported today":"No saved steps today",view.fields.steps));
+ missionSet("missionSteps",d.step.count?fmt(d.step.total):"—");missionSet("missionStepsNote",!view.fields.steps.readable?watchDisplayNotice(view.fields.steps):watchAppendFuture(watchDisplayAppend(d.step.count?d.step.count+"/24 hours reported today":"No saved steps today",view.fields.steps),view,today,"steps"));
  missionBar("missionStepsBar",d.step.count?[d.step.count/24*100]:[]); // coverage, not a step goal
- missionSet("missionHeart",d.heart?d.heart.value+" bpm":"—");missionSet("missionHeartNote",!view.fields.vitals.readable?watchDisplayNotice(view.fields.vitals):watchDisplayAppend(d.heart?"Saved · "+date(d.heart.date)+" "+d.heart.time:"No saved reading",view.fields.vitals));missionChart("missionHeartChart",d.heartSeries,26);
+ missionSet("missionHeart",d.heart?d.heart.value+" bpm":"—");missionSet("missionHeartNote",!view.fields.vitals.readable?watchDisplayNotice(view.fields.vitals):watchAppendFuture(watchDisplayAppend(d.heart?"Saved · "+date(d.heart.date)+" "+d.heart.time:"No saved reading",view.fields.vitals),view,today,"heart"));missionChart("missionHeartChart",d.heartSeries,26);
  missionSet("missionKcal",d.mealCount?fmt(Math.round(d.calories))+" kcal":"—");
  missionSet("missionKcalNote",d.target?(d.mealCount?fmt(d.target)+" kcal target":"No meals · "+fmt(d.target)+" kcal target"):(d.mealCount?"Logged today · No target":"No meals logged today"));
  missionBar("missionKcalBar",d.target&&d.mealCount?[d.calories/d.target*100]:[]);
@@ -196,7 +197,7 @@ function renderMissionDashboard(){
   }).join("")||'<p class="mission-empty">No tasks, bills or events due in the next 7 days. Open EVA to plan your day.</p>';
   if(agenda.innerHTML!==rows)agenda.innerHTML=rows;
  }
- missionRefreshWatch();
+ missionWatchPastRendered=view;missionRefreshWatch();
  if(typeof watchViewRendered==="function")watchViewRendered("dashboardScreen");
 }
 function missionOpenAction(button){
@@ -230,8 +231,8 @@ function lifeRefreshLocalCalendar(resume=false){
  const changed=healthUpdateCalendarClock();
  if(typeof activeScreenId==="undefined")return changed;
  const dirty=typeof watchViewNeedsRefresh==="function"&&watchViewNeedsRefresh(activeScreenId);
- if((activeScreenId==="healthScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)))&&(changed||resume||dirty))healthRefreshSelectedView();
- else if(activeScreenId==="dashboardScreen"&&(changed||resume||dirty))renderMissionDashboard();
+ if((activeScreenId==="healthScreen"||(typeof watchIsDetailScreen==="function"&&watchIsDetailScreen(activeScreenId)))&&(changed||resume||dirty||typeof healthRenderedPastView!=="undefined"&&healthRenderedPastView&&typeof watchPastViewChanged==="function"&&watchPastViewChanged(healthRenderedPastView,watchPastDisplay())))healthRefreshSelectedView();
+ else if(activeScreenId==="dashboardScreen"&&(changed||resume||dirty||typeof missionWatchPastRendered!=="undefined"&&missionWatchPastRendered&&watchPastViewChanged(missionWatchPastRendered,watchPastDisplay())))renderMissionDashboard();
  if(typeof refreshWatchRecentCharts==="function")refreshWatchRecentCharts();
  return changed;
 }

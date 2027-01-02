@@ -14,8 +14,8 @@ public final class WatchAutoSyncHarness{
   byte[] a=new byte[20],z=new byte[20];a[15]=0x40;a[8]=4;
   sync.readResult(g,w,a,0);sync.readResult(g,f,z,0);sync.descriptorResult(g,n.getDescriptor(id("2902")),0);sync.descriptorResult(g,bn.getDescriptor(id("2902")),0);h.advance(700);
   check(g.requests.size()==1&&(g.requests.get(0)[0]&255)==0xA2);
-  sync.notification(g,n,b(0xA2,81));h.advance(900);check(g.requests.size()==1); // wait for write ack
-  sync.writeResult(g,w,0);h.advance(800);check(g.requests.size()==2&&(g.requests.get(1)[0]&255)==0xA1);
+  sync.notification(g,n,b(0xA2,81));h.advance(900);check(g.requests.size()==1);check(new JSONObject(WatchAutoInbox.batteryHistoryJson()).getJSONArray("samples").length()==0); // wait for write ack
+  sync.writeResult(g,w,0);check(new JSONObject(WatchAutoInbox.batteryHistoryJson()).getJSONArray("samples").getJSONObject(0).getInt("percent")==81);h.advance(800);check(g.requests.size()==2&&(g.requests.get(1)[0]&255)==0xA1);
   sync.writeResult(g,w,0);sync.notification(g,n,b(0xA1,65,66,67));h.advance(800);
   check(g.requests.size()==3&&(g.requests.get(2)[0]&255)==0xB2);
   sync.writeResult(g,w,0);LocalDate day=LocalDate.now().minusDays(1);

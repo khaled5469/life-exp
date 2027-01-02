@@ -22,6 +22,7 @@ final class WatchAutoSync {
     private BluetoothGatt link;
     private BluetoothGattCharacteristic write,notify,features,bulkNotify;
     private int phase,index;
+    private long batteryObservedAt,batteryObservedElapsed;
     private byte[] first,second;
     private boolean writeAck,done;
     private LegacyStepProbe steps;
@@ -38,7 +39,7 @@ final class WatchAutoSync {
     void stop(){handler.removeCallbacks(start);handler.removeCallbacks(deadline);handler.removeCallbacks(next);handler.removeCallbacks(stepQuiet);link=null;phase=0;steps=null;probe=null;first=null;second=null;}
     private final Runnable start=new Runnable(){@Override public void run(){
         if(!valid(link))return;
-        index=0;phase=1;WatchAutoInbox.started();
+        index=0;phase=1;batteryObservedAt=0;batteryObservedElapsed=0;WatchAutoInbox.started();
         try{if(!link.discoverServices()){failSetup();return;}arm(18000);}
         catch(RuntimeException e){failSetup();}
     }};
@@ -132,6 +133,7 @@ final class WatchAutoSync {
             handler.removeCallbacks(stepQuiet);boolean marker=steps.accept(data);
             if(marker&&steps.reviewable())handler.postDelayed(stepQuiet,2000);
         }else if(probe!=null&&(!bulk||probe.plan.dualNotify())&&probe.accept(data,bulk)){
+            if(probe.exactBattery>=0){batteryObservedAt=System.currentTimeMillis();batteryObservedElapsed=android.os.SystemClock.elapsedRealtime();}
             done=true;if(writeAck)finish(true);
         }
     }
@@ -140,6 +142,7 @@ final class WatchAutoSync {
         String id=IDS[index];
         if(!terminal){WatchAutoInbox.result(id,"No complete response; nothing saved","incomplete");advance();return;}
         if("battery".equals(id)||"firmware".equals(id)){
+            if("battery".equals(id)&&probe.exactBattery>=0&&batteryObservedAt>0)WatchAutoInbox.recordBattery(probe.exactBattery,batteryObservedAt,batteryObservedElapsed);
             WatchAutoInbox.result(id,probe.reading.isEmpty()?"No verified response":probe.reading,probe.reading.isEmpty()?"no-verified-data":"received");
         }else{
             long at=System.currentTimeMillis();LocalDateTime now=LocalDateTime.now();

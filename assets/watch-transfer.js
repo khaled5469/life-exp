@@ -275,29 +275,32 @@ function watchDayCsv(rows){
   return '"'+s.replace(/"/g,'""')+'"';
  }).join(",")).join("\r\n")+"\r\n";
 }
-function watchDayCsvSelection(view,date){
+function watchDayCsvSelection(view,date,now=new Date()){
  if(!lifeValidDate(date)||date>view.today)throw Error("Invalid selected date");
- const data={},excluded=[],overLimit=[];
+ const past=watchPastDisplay(view,now),data={},excluded=[],overLimit=[];
  for(const [field,label] of Object.entries(WATCH_INTEGRITY_FIELDS)){
   const info=view.fields[field];
   if(!info.readable){excluded.push(label);continue}
   if(info.status==="over-limit")overLimit.push(label);
   // The entire source field has already passed strict integrity validation.
   // Only selected-day rows enter the CSV; the backup limit is not a daily limit.
-  data[field]=view.records[field].filter(r=>(field==="watchSports"?r.start.slice(0,10):r.date)===date);
+  data[field]=past.records[field].filter(r=>(field==="watchSports"?r.start.slice(0,10):r.date)===date);
  }
- return {rows:watchDayCsvRows(data,date,view.today),excluded,overLimit};
+ return {rows:watchDayCsvRows(data,date,view.today),excluded,overLimit,futureOmitted:watchFutureCount(past,date)};
 }
 async function exportWatchDayCsv(){
  if(storageGet(KEY_LOGIN)!=="true"||lifeSaveBusy)return;
  const date=healthDiaryDay;
  lifeSaveBusy=true;
  try{
-  const view=watchDisplaySnapshot(),{rows,excluded,overLimit}=watchDayCsvSelection(view,date),raw=view.raw;
-  if(!rows.length){lifeToast(excluded.length?"No verified readings available for this date. Review Watch storage.":"No saved watch readings for this date.");return}
-  if(!await lifeConfirm("Export "+rows.length+" saved measurement rows for "+date+" as a private, unencrypted CSV? It includes only watch history for that local day, not pending readings, your profile, finances or watch identifier. Missing measurements are omitted. Keep the file in trusted storage. Use Watch history backup for a restorable JSON file."+(excluded.length?"\n\nEntire unavailable fields excluded: "+excluded.join(", ")+". This CSV is partial.":"")+(overLimit.length?"\n\nValidated fields above portable backup limit: "+overLimit.join(", ")+".":""),"Export saved watch day?"))return;
+  const view=watchDisplaySnapshot(),now=new Date(),selection=watchDayCsvSelection(view,date,now),{rows,excluded,overLimit,futureOmitted}=selection,raw=view.raw;
+  const partial=excluded.length>0||futureOmitted>0,asOf=watchRecentWindow(now).to.label+":"+String(now.getSeconds()).padStart(2,"0");
+  if(!rows.length){lifeToast(excluded.length?"No verified readings available for this date. Review Watch storage.":futureOmitted?"Only future-time records are saved for this date. They remain in backup.":"No saved watch readings for this date.");return}
+  if(!await lifeConfirm("Export "+rows.length+" saved measurement rows for "+date+" as a private, unencrypted CSV? As of "+asOf+" local time. It includes only watch history for that local day, not pending readings, your profile, finances or watch identifier. Missing measurements and future-time slots are omitted. Current-hour steps may be partial. Keep the file in trusted storage. Use Watch history backup for a restorable JSON file."+(futureOmitted?"\n\n"+futureOmitted+" future-time "+(futureOmitted===1?"record omitted":"records omitted")+" at preview. Kept in backup. This CSV is partial.":"")+(excluded.length?"\n\nEntire unavailable fields excluded: "+excluded.join(", ")+". This CSV is partial.":"")+(overLimit.length?"\n\nValidated fields above portable backup limit: "+overLimit.join(", ")+".":""),"Export saved watch day?"))return;
   if(storageGet(KEY_LOGIN)!=="true"||healthDiaryDay!==date||lifeDateToday()!==view.today||localStorage.getItem(HEALTH_DIARY_KEY)!==raw)throw Error("History or selection changed");
-  if(await lifeDownloadBlob(new Blob([watchDayCsv(rows)],{type:"text/csv;charset=utf-8"}),"life-exp-watch-"+date+(excluded.length?"-partial":"")+".csv")==="browser")lifeToast(excluded.length?"Partial watch day exported. Unavailable fields excluded.":"Saved watch day exported. Keep it private.");
+  // A clock correction or elapsed slot can change membership without a write.
+  if(JSON.stringify(watchDayCsvSelection(watchDisplaySnapshot(),date,new Date()))!==JSON.stringify(selection))throw Error("Clock cutoff changed");
+  if(await lifeDownloadBlob(new Blob([watchDayCsv(rows)],{type:"text/csv;charset=utf-8"}),"life-exp-watch-"+date+(partial?"-partial":"")+".csv")==="browser")lifeToast(partial?"Partial watch day exported. Omitted records remain saved.":"Saved watch day exported. Keep it private.");
  }catch(e){lifeToast("Watch day could not be exported. No records changed. Refresh and try again.")}
  finally{lifeSaveBusy=false}
 }

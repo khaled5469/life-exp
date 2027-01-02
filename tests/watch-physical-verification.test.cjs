@@ -10,6 +10,7 @@ function fixture(){
  const elements={},dialogs=[];
  const ctx=vm.createContext({window:{localStorage,LifeExpAndroid:bridge},localStorage,document:{getElementById:id=>elements[id]??={textContent:"",disabled:false}},KEY_LOGIN:"login",lifeDateToday:()=>day,storageGet:k=>k==="login"?(login?"true":null):raw,storageSet:()=>writes++,lifeSaveBusy:false,lifeEscape:s=>String(s).replace(/[<>]/g,""),lifeOpenDialog:(title,body,actions)=>dialogs.push({title,body,actions}),lifeToast:()=>{},lifeConfirm:async()=>true});
  vm.runInContext(src,ctx);
+ vm.runInContext("const NativeDate=Date;let testClock=new NativeDate(2027,0,2,15,0,0).getTime();Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[testClock]))}static now(){return testClock}}",ctx);
  return {ctx,elements,dialogs,get commands(){return commands},get writes(){return writes},get raw(){return raw},seed:v=>raw=JSON.stringify(v),run:v=>vm.runInContext(v,ctx),login:v=>login=v,pwa:()=>{available=false;delete ctx.window.LifeExpAndroid},link:v=>link=v,auto:v=>auto=v};
 }
 test("validated protocol and stored records do not infer a physical comparison, report is counts-only",()=>{

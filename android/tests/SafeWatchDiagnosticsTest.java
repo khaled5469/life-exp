@@ -66,10 +66,10 @@ public final class SafeWatchDiagnosticsTest {
    for(int i=2;i<stFrame.length;i++)stCrc^=stFrame[i]&255;
    check(!stHistory.accept(stFrame,true));
    check(stHistory.accept(b(0x44,0xFA,0xFD,stCrc),false));
-   check(stHistory.diagnostics().contains("Legacy XOR integrity check: matched")&&!stHistory.diagnostics().contains("63")&&stHistory.completionReason().contains("No decoded stress readings"));
+   check(stHistory.diagnostics().contains("Rejected history frames: 1")&&!stHistory.diagnostics().contains("63")&&stHistory.completionReason().contains("Private values withheld"));
    UteReadProbe corrupt=new UteReadProbe(stPlan);
    corrupt.accept(stFrame,true);corrupt.accept(b(0x44,0xFA,0xFD,stCrc^1),false);
-   check(corrupt.diagnostics().contains("Legacy XOR integrity check: unverified"));
+   check(!corrupt.stress.previewAllowed()&&corrupt.diagnostics().contains("Legacy XOR integrity check: mismatch"));
    UteReadProbe liveSteps=new UteReadProbe(live,"Steps (walk normally when safe)");
    LocalDateTime now=LocalDateTime.now();
    byte[] b1=b(0xB1,now.getYear()>>8,now.getYear(),now.getMonthValue(),now.getDayOfMonth(),now.getHour(),4,0xD2,0,0,0,0,0,0,0,0,0,0);
