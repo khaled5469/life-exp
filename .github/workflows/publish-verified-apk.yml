@@ -1,0 +1,24 @@
+name: Publish verified LIFE EXP APK
+on:
+  push:
+    branches: [apk-release-build235]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo '85d7bc5c65493eb2616bc054c44b99a7b71cd65a93e9da6bbcadc4cfb697ccaf  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo '1df923b97becc1998e049da70bf109e39dad42a293e920d9586a3888a648ee4a  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-235 LIFE-EXP.apk -R "$GH_REPO" --target b871e8a2842753b3ebf2b0d09c74dc527df87fd6 --title "LIFE EXP Alpha Build 235" --notes "Opt-in E.V.A. local learning (count-only, off by default), manual synthetic developer feedback, optional reviewed debt payment expense and safe undo, stale Cash Flow protection, and stale meal diary protection. E.V.A. assistant remains locked; no language-model package or automatic data sharing. 289 web and 16 native host tests passed; no physical APK re-verification." --latest
