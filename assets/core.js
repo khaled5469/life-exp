@@ -131,20 +131,27 @@ function updateBottomNavigation(screenId){
   const settingsActive=screenId==="settingsScreen"||(screenId==="profileEditorScreen"&&editorReturn==="settings");
   const financeActive=screenId==="financeScreen"||screenId==="cashFlowScreen"||screenId==="cashFlowHistoryScreen"||screenId==="cashFlowAccountManagerScreen"||screenId==="debtScreen"||screenId==="plannerScreen";
   const healthActive=screenId==="healthScreen";
+  const evaActive=screenId==="evaHomeScreen";
   const dashboard=document.getElementById("navDashboard");
   const finance=document.getElementById("navFinance");
   const health=document.getElementById("navHealth");
+  const eva=document.getElementById("navEva");
   const profile=document.getElementById("navProfile");
   const settings=document.getElementById("navSettings");
-  const dashboardActive=!profileActive&&!settingsActive&&!financeActive&&!healthActive;
+  const dashboardActive=!profileActive&&!settingsActive&&!financeActive&&!healthActive&&!evaActive;
   dashboard.classList.toggle("active",dashboardActive);
   finance.classList.toggle("active",financeActive);
   health.classList.toggle("active",healthActive);
+  eva.classList.toggle("active",evaActive);
   profile.classList.toggle("active",profileActive);
   settings.classList.toggle("active",settingsActive);
-  [dashboard,finance,health,profile,settings].forEach(button=>button.removeAttribute("aria-current"));
-  const activeButton=financeActive?finance:healthActive?health:profileActive?profile:settingsActive?settings:dashboard;
+  [dashboard,finance,health,eva,profile,settings].forEach(button=>button.removeAttribute("aria-current"));
+  const activeButton=financeActive?finance:healthActive?health:evaActive?eva:profileActive?profile:settingsActive?settings:dashboard;
   activeButton.setAttribute("aria-current","page");
+}
+function openEvaTab(){
+  if(storageGet(KEY_LOGIN)!=="true")return;
+  showScreen("evaHomeScreen");
 }
 function openProfileTab(){
   if(storageGet(KEY_LOGIN)!=="true")return;

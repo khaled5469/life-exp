@@ -62,3 +62,23 @@ test("validated over-limit storage still shows accurate values with warning, nev
  assert.equal(f.elements.healthStepTotal.textContent,"0 steps");assert.match(f.elements.healthStepDetail.textContent,/portable backup limit/);assert.match(f.elements.watchDayMetrics.innerHTML,/portable backup limit/);assert.equal(f.elements.watchDayOlder.dataset.day,"2027-01-01");
  assert.equal(f.run("watchDayCsvSelection(watchDisplaySnapshot(),healthDiaryDay).rows.length"),1);
 });
+test("overview rings describe distinct reported hours, and workout totals only sum known selected-day watch sessions",()=>{
+ const f=fixture(),old="2027-01-01",sport={source:"ute-watch",observedAt:1000,start:day+"T12:34:56",mode:5,spanSeconds:500,durationSeconds:450,steps:50,kcal:49,distanceMeters:1234,jumps:null,avgHr:78,minHr:71,maxHr:99};
+ f.seed({steps:[step,{...step,hour:4,steps:450},{...step,date:old,hour:1,steps:900}],vitals:[heart,{...heart,time:"09:10",value:79},{...heart,time:"14:00",value:80},oxygen],sleep:[sleep],watchSports:[sport,{...sport,start:day+"T13:00:00",distanceMeters:null,kcal:0},{...sport,start:old+"T10:00:00",distanceMeters:9999,kcal:500}]});
+ const m=f.run("watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay)");
+ assert.deepEqual(Array.from(m.coverage,r=>r.count),[2,2,1]);assert.equal(m.rows.steps.value,"450");assert.equal(m.distance.value,"1.23 km");assert.equal(m.distance.note,"1/2 sessions reported");assert.equal(m.energy.value,"49 kcal");assert.equal(m.energy.note,"2/2 sessions reported");assert.equal(m.plots.heart.points.length,3);assert.equal(m.sleep.total,320);
+ f.run("renderWatchDaySummary()");const html=f.elements.watchDayMetrics.innerHTML;assert.match(html,/stroke-dasharray="2 24"/);assert.match(html,/watch-step-reported/);assert.match(html,/watch-step-zero/);assert.match(html,/watch-step-missing/);assert.match(html,/Peak 450 steps/);assert.match(html,/watch-overview-rings[\s\S]*watch-ring-legend[\s\S]*Step hours/);assert.match(html,/Hourly coverage, not activity goals/);assert.match(html,/Not verified · development tests only/);assert.doesNotMatch(html,/9999|500 kcal/);assert.match(html,/data-overview-detail="heart"/);
+});
+test("overview suppresses damaged/future values and never invents missing coverage or totals",()=>{
+ const f=fixture();f.seed({steps:[step,{...step,steps:999}],vitals:[heart,{...heart,value:101}],sleep:"damaged",watchSports:[]});
+ let m=f.run("watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay)");assert.equal(m.rows.steps.value,"—");assert.equal(m.coverage[0].label,"Unavailable");assert.equal(m.coverage[1].label,"Unavailable");assert.equal(m.distance.value,"—");assert.equal(m.distance.note,"Not recorded");assert.equal(m.plots.heart.points.length,0);assert.equal(m.sleep,null);
+ f.run("renderWatchDaySummary()");assert.doesNotMatch(f.elements.watchDayMetrics.innerHTML,/stroke-dasharray|999|101 bpm/);
+ f.seed({steps:[step],vitals:[heart],sleep:[sleep]});f.run('healthSetDiaryDay("2027-01-03");renderWatchDaySummary()');
+ m=f.run("watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay)");assert.ok(Array.from(m.coverage,r=>r.label).every(r=>r==="—"));assert.equal(m.rows.steps.value,"—");assert.equal(m.energy.note,"Choose a saved day");assert.equal(m.plots.heart.points.length,0);assert.match(f.elements.watchDayCoverage.textContent,/today or past dates/);
+});
+
+test("step chart distinguishes a measured zero, missing hours and actual positive values; no chart for empty or unreadable history",()=>{
+ const f=fixture();f.seed({steps:[step]});let m=f.run("watchOverviewModel(watchDisplaySnapshot(),healthDiaryDay)");assert.equal(m.hours.reported,1);f.run("renderWatchDaySummary()");let html=f.elements.watchDayMetrics.innerHTML;assert.match(html,/Peak 0 steps/);assert.equal((html.match(/class="watch-step-zero"/g)||[]).length,1);assert.equal((html.match(/class="watch-step-missing"/g)||[]).length,23);assert.doesNotMatch(html,/class="watch-step-reported"/);
+ f.seed({steps:[]});f.run("renderWatchDaySummary()");assert.doesNotMatch(f.elements.watchDayMetrics.innerHTML,/watch-overview-step-chart/);
+ f.seed({steps:[step,{...step,steps:999}]});f.run("renderWatchDaySummary()");assert.doesNotMatch(f.elements.watchDayMetrics.innerHTML,/watch-overview-step-chart|999/);
+});

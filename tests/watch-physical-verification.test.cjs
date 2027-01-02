@@ -10,7 +10,7 @@ function fixture(){
  const elements={},dialogs=[];
  const ctx=vm.createContext({window:{localStorage,LifeExpAndroid:bridge},localStorage,document:{getElementById:id=>elements[id]??={textContent:"",disabled:false}},KEY_LOGIN:"login",lifeDateToday:()=>day,storageGet:k=>k==="login"?(login?"true":null):raw,storageSet:()=>writes++,lifeSaveBusy:false,lifeEscape:s=>String(s).replace(/[<>]/g,""),lifeOpenDialog:(title,body,actions)=>dialogs.push({title,body,actions}),lifeToast:()=>{},lifeConfirm:async()=>true});
  vm.runInContext(src,ctx);
- return {ctx,elements,dialogs,get commands(){return commands},get writes(){return writes},get raw(){return raw},run:v=>vm.runInContext(v,ctx),login:v=>login=v,pwa:()=>{available=false;delete ctx.window.LifeExpAndroid},link:v=>link=v,auto:v=>auto=v};
+ return {ctx,elements,dialogs,get commands(){return commands},get writes(){return writes},get raw(){return raw},seed:v=>raw=JSON.stringify(v),run:v=>vm.runInContext(v,ctx),login:v=>login=v,pwa:()=>{available=false;delete ctx.window.LifeExpAndroid},link:v=>link=v,auto:v=>auto=v};
 }
 test("validated protocol and stored records do not infer a physical comparison, report is counts-only",()=>{
  const f=fixture(),m=f.run("watchVerificationCurrent()");
@@ -47,4 +47,26 @@ test("browser guide and signed-out state cannot record observations; unknown bri
 test("new watch selection clears old self-reports and only existing, explicit selection command is called",()=>{
  const f=fixture();f.run('chooseWatchVerification("steps","match");keepWatchConnected()');
  assert.equal(f.run("watchVerificationCurrent().checked"),0);assert.equal(f.commands,1);
+});
+
+test("private comparison uses only selected validated local date, zero and latest samples/stages; report remains counts-only",()=>{
+ const f=fixture(),old="2027-01-01",base={source:"ute-watch",observedAt:123456,date:day};
+ const sport={source:"ute-watch",observedAt:123456,start:day+"T12:34:56",mode:5,spanSeconds:500,durationSeconds:450,steps:654,kcal:65,distanceMeters:1234,jumps:null,avgHr:86,minHr:71,maxHr:98};
+ f.seed({steps:[{...base,hour:7,steps:5150},{...base,hour:8,steps:0},{...base,date:old,hour:1,steps:999}],vitals:[{...base,metric:"heart",time:"09:00",value:87},{...base,metric:"heart",time:"10:10",value:88},{...base,metric:"oxygen",time:"09:00",value:97}],sleep:[{...base,deep:41,light:212,rem:71,awake:16}],watchSports:[sport]});
+ const prior=f.raw,m=f.run("watchVerificationComparison(watchDisplaySnapshot(),healthDiaryDay)");
+ assert.equal(m.date,day);assert.equal(m.older,old);assert.equal(m.newer,"");assert.match(m.details.steps,/5,150 received steps · 2\/24 reported hours · latest reported hour 08:00: 0 steps/);
+ assert.match(m.details.heart,/10:10 · 88 bpm · 2 saved readings/);assert.match(m.details.oxygen,/09:00 · 97%/);assert.match(m.details.sleep,/5h 24m reported asleep.*Deep 41 min.*Awake 16 min/);assert.match(m.details.sports,/12:34:56.*Recorded duration 7 min 30 sec.*1.23 km/);
+ f.run("openWatchVerification()");assert.match(f.dialogs.at(-1).body,/Private comparison · 2027-01-02/);assert.match(f.dialogs.at(-1).body,/88 bpm/);
+ f.run("openWatchVerificationReport()");assert.doesNotMatch(f.dialogs.at(-1).body,/2027-01-02|5,150|88 bpm|97%|12:34:56|1.23 km|Deep 41 min/);
+ assert.equal(f.raw,prior);assert.equal(f.commands,0);assert.equal(f.writes,0);
+});
+test("changing comparison date clears only five date-specific observations, leaves selected Health day and report private",()=>{
+ const f=fixture(),old="2027-01-01",base={source:"ute-watch",observedAt:123456,date:day};
+ f.seed({steps:[{...base,hour:7,steps:0},{...base,date:old,hour:1,steps:999}],vitals:[{...base,metric:"heart",time:"09:00",value:87},{...base,metric:"heart",time:"09:00",value:88}],sleep:"damaged"});
+ f.run('openWatchVerification();chooseWatchVerification("link","match");chooseWatchVerification("steps","match");chooseWatchVerification("heart","different")');
+ f.run('chooseWatchVerificationDate("2026-12-30","watchVerifyOlder")');assert.equal(f.run("watchVerificationDate"),day);assert.equal(f.run("watchVerificationCurrent().checked"),3);
+ f.run('chooseWatchVerificationDate("2027-01-01","watchVerifyOlder")');assert.equal(f.run("watchVerificationDate"),old);assert.equal(f.run("healthDiaryDay"),day);assert.equal(f.run("watchVerificationCurrent().checked"),1);assert.equal(f.run("watchVerificationAnswers.link"),"match");
+ const body=f.dialogs.at(-1).body;assert.match(body,/999 received steps/);assert.match(body,/Saved history needs review/);assert.doesNotMatch(body,/87 bpm|88 bpm/);
+ f.run('chooseWatchVerificationDate("2027-01-02","watchVerifyToday")');assert.match(f.dialogs.at(-1).body,/0 received steps/);assert.equal(f.commands,0);assert.equal(f.writes,0);
+ f.run("watchVerificationReset()");assert.equal(f.run("watchVerificationDate"),null);
 });

@@ -366,9 +366,9 @@ const WATCH_VERIFY_TASKS=[
  {id:"sports",name:"Watch workouts",check:"Compare the same saved session by local start date/time. Check activity, steps, distance, recorded duration and reported energy only where both sources show them. A clock span is not measured workout duration.",kind:"history"}
 ];
 const WATCH_VERIFY_CHOICES={unreviewed:"Not checked",match:"Matches / works as expected",different:"Differs / did not work",unavailable:"No comparable record / cannot test"};
-let watchVerificationAnswers={};
+let watchVerificationAnswers={},watchVerificationDate=null;
 function watchVerificationChoice(value){return Object.hasOwn(WATCH_VERIFY_CHOICES,value)?value:"unreviewed"}
-function watchVerificationReset(){watchVerificationAnswers={};renderWatchVerificationSummary()}
+function watchVerificationReset(){watchVerificationAnswers={};watchVerificationDate=null;renderWatchVerificationSummary()}
 function watchVerificationModel(link,auto,view,answers,now=Date.now(),evidence=autoWatchSaveEvidence){
  const native=link?.available===true,states=["connected","connecting","reconnecting","paused","bluetooth-off","unavailable","off"],autoStates=["waiting","syncing","paused","retry","unsupported","off"];
  const connection=!native?"APK required":states.includes(link.state)?(link.state==="connected"&&link.active!==true?"unknown":link.state):"unknown";
@@ -414,10 +414,59 @@ function chooseWatchVerification(id,value){
  if(status)status.textContent=count+" of "+WATCH_VERIFY_TASKS.length+" observations recorded.";
  const clear=document.getElementById("watchVerificationClear");if(clear)clear.disabled=!count;
 }
+/* Private on-device comparison only. This model is never passed to the
+ * shared verification report. Show equivalent local slots and samples, not
+ * fresh live measurements or predictions from missing/invalid history. */
+function watchVerificationComparison(view,date){
+ const dates=watchSavedDateIndex(view).map(r=>r.date),records=view.records,fields=view.fields;
+ const first=date<=view.today&&lifeValidDate(date)?date:view.today;
+ const fmt=n=>n.toLocaleString("en-MY"),details={};
+ const older=dates.find(d=>d<first)||"",newer=dates.filter(d=>d>first).at(-1)||"";
+ for(const [id,field] of Object.entries({steps:"steps",heart:"vitals",oxygen:"vitals",sleep:"sleep",sports:"watchSports"})){
+  if(!fields[field].readable){details[id]=watchDisplayNotice(fields[field]);continue}
+  let detail="No saved record for this date.";
+  if(id==="steps"){
+   const m=watchStepHourModel(records.steps,first),latest=m.hours.filter(r=>r.steps!==null).at(-1);
+   if(latest)detail=fmt(m.total)+" received steps · "+m.reported+"/24 reported hours · latest reported hour "+String(latest.hour).padStart(2,"0")+":00: "+fmt(latest.steps)+" steps";
+  }else if(id==="heart"||id==="oxygen"){
+   const m=healthVitalDaily(records.vitals,id,first);
+   if(m.latest)detail=m.latest.time+" · "+m.latest.value+healthVitalUnit(id)+" · "+m.count+" saved "+(m.count===1?"reading":"readings")+" (latest sample)";
+  }else if(id==="sleep"){
+   const row=records.sleep.find(r=>r.date===first);
+   if(row)detail=healthSleepDuration(row)+" reported asleep · "+healthSleepDetail(row);
+  }else{
+   const sessions=records.watchSports.filter(r=>r.start.slice(0,10)===first).sort((a,b)=>a.start.localeCompare(b.start)),row=sessions.at(-1);
+   if(row)detail=sessions.length+" saved "+(sessions.length===1?"session":"sessions")+" · latest "+row.start.slice(11)+" · "+healthSportsName(row.mode)+" · "+healthSportsDetail(row);
+  }
+  details[id]=watchDisplayAppend(detail,fields[field]);
+ }
+ return {date:first,today:view.today,older,newer,details};
+}
+function watchVerificationClearHistoryAnswers(){
+ for(const task of WATCH_VERIFY_TASKS)if(task.kind==="history")delete watchVerificationAnswers[task.id];
+ renderWatchVerificationSummary();
+}
+function chooseWatchVerificationDate(date,control){
+ if(storageGet(KEY_LOGIN)!=="true")return;
+ const view=watchDisplaySnapshot();
+ if(date!==view.today&&!watchSavedDateIndex(view).some(r=>r.date===date))return lifeToast("That saved date is no longer available. Refresh current status.");
+ if(date===watchVerificationDate)return;
+ watchVerificationDate=date;
+ // Date-specific comparison must be reported afresh. Connection/sync
+ // observations are independent of date and stay as explicitly recorded.
+ watchVerificationClearHistoryAnswers();
+ openWatchVerification();
+ if(typeof window.setTimeout==="function")window.setTimeout(()=>{const button=document.getElementById(control);if(button&&!button.disabled)button.focus();else document.getElementById("watchVerifyDate")?.focus()},50);
+}
 function openWatchVerification(){
  if(storageGet(KEY_LOGIN)!=="true")return;
- const m=watchVerificationCurrent(),rows=m.rows.map(r=>'<div class="watch-verify-row"><label for="watchVerify-'+r.id+'"><strong>'+lifeEscape(r.name)+'</strong></label><p class="small">'+lifeEscape(r.check)+'</p><p class="small">'+lifeEscape(r.detail)+'</p><select id="watchVerify-'+r.id+'" data-verify-task="'+r.id+'" onchange="chooseWatchVerification(this.dataset.verifyTask,this.value)" '+(m.native?"":"disabled")+'>'+Object.entries(WATCH_VERIFY_CHOICES).map(([value,label])=>'<option value="'+value+'" '+(value===r.answer?"selected":"")+'>'+lifeEscape(label)+'</option>').join("")+'</select></div>').join("");
- lifeOpenDialog("Verify your watch",'<p class="small">Use this guide on your Aolon GT6 Pro. Record only what you personally observe. No readings are entered, and no watch commands are sent. Observations reset on reload, sign out or watch selection changes.</p>'+(m.native?'':'<p class="small">Browser guide only. Open the updated Android APK to record observations.</p>')+'<p id="watchVerificationProgress" role="status" class="small">'+m.checked+' of '+m.rows.length+' observations recorded.</p><div class="watch-verify-list">'+rows+'</div><p class="small">These checks are not medical validation. Blood pressure, stress and breathing remain unverified; the displayed temperature is weather.</p><button class="secondary full" type="button" onclick="openWatchVerification()">Refresh current status</button><button id="watchVerificationClear" class="secondary full" type="button" '+(!m.native||!m.checked?"disabled":"")+' onclick="watchVerificationReset();openWatchVerification()">Clear checklist</button>','<div class="life-dialog-actions"><button class="secondary" type="button" onclick="lifeCloseDialog(null)">Close</button><button class="primary" type="button" onclick="openWatchVerificationReport()">Preview report</button></div>');
+ const view=watchDisplaySnapshot(),compare=watchVerificationComparison(view,watchVerificationDate||healthDiaryDay);
+ if(watchVerificationDate&&watchVerificationDate!==compare.date)watchVerificationClearHistoryAnswers();
+ watchVerificationDate=compare.date;
+ const nav=(id,label,date)=>'<button type="button" id="'+id+'" class="secondary" data-verify-date="'+lifeEscape(date)+'" onclick="chooseWatchVerificationDate(this.dataset.verifyDate,this.id)" '+(!date||date===compare.date?"disabled":"")+'>'+label+'</button>';
+ const dateMarkup='<div class="watch-verify-date"><strong id="watchVerifyDate" tabindex="-1">Private comparison · '+lifeEscape(compare.date)+'</strong><p class="small">Selected saved-day examples below stay on this device, and are excluded from the copied report. Changing date clears only the five history comparison choices.</p><div class="watch-verify-date-nav">'+nav("watchVerifyOlder","Older saved",compare.older)+nav("watchVerifyToday","Today",compare.today)+nav("watchVerifyNewer","Newer saved",compare.newer)+'</div></div>';
+ const m=watchVerificationCurrent(),rows=m.rows.map(r=>'<div class="watch-verify-row"><label for="watchVerify-'+r.id+'"><strong>'+lifeEscape(r.name)+'</strong></label><p class="small">'+lifeEscape(r.check)+'</p><p class="small">'+lifeEscape(r.detail)+'</p>'+(r.kind==="history"?'<p class="watch-verify-sample"><strong>Saved comparison</strong><span>'+lifeEscape(compare.details[r.id])+'</span></p>':'')+'<select id="watchVerify-'+r.id+'" data-verify-task="'+r.id+'" onchange="chooseWatchVerification(this.dataset.verifyTask,this.value)" '+(m.native?"":"disabled")+'>'+Object.entries(WATCH_VERIFY_CHOICES).map(([value,label])=>'<option value="'+value+'" '+(value===r.answer?"selected":"")+'>'+lifeEscape(label)+'</option>').join("")+'</select></div>').join("");
+ lifeOpenDialog("Verify your watch",'<p class="small">Use this guide on your Aolon GT6 Pro. Record only what you personally observe. No readings are entered, and no watch commands are sent. Observations reset on reload, sign out or watch selection changes.</p>'+(m.native?'':'<p class="small">Browser guide only. Open the updated Android APK to record observations.</p>')+'<p id="watchVerificationProgress" role="status" class="small">'+m.checked+' of '+m.rows.length+' observations recorded.</p>'+dateMarkup+'<div class="watch-verify-list">'+rows+'</div><p class="small">These checks are not medical validation. Blood pressure, stress and breathing remain unverified; the displayed temperature is weather.</p><button class="secondary full" type="button" onclick="openWatchVerification()">Refresh current status</button><button id="watchVerificationClear" class="secondary full" type="button" '+(!m.native||!m.checked?"disabled":"")+' onclick="watchVerificationReset();openWatchVerification()">Clear checklist</button>','<div class="life-dialog-actions"><button class="secondary" type="button" onclick="lifeCloseDialog(null)">Close</button><button class="primary" type="button" onclick="openWatchVerificationReport()">Preview report</button></div>');
 }
 function openWatchVerificationReport(){
  if(storageGet(KEY_LOGIN)!=="true")return;
@@ -524,7 +573,7 @@ function renderVitalTracker(){
   const day=healthVitalDaily(rows,metric,healthDiaryDay),p=healthVitalPreview(metric),unit=healthVitalUnit(metric);
   const text=!readable?"History unavailable":day.count?day.latest.value+unit:"No saved readings";
   const detail=!readable?watchDisplayNotice(field):watchDisplayAppend(day.count?day.count+" readings · "+day.min+unit+" – "+day.max+unit+" · mean "+day.mean+unit+" · latest "+day.latest.time:"No readings saved for this day.",field);
-  return '<div class="panel health-watch-card"><div class="section-heading"><h2>'+healthVitalName(metric)+'</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div><strong>'+lifeEscape(text)+'</strong><p class="small">'+lifeEscape(detail)+'</p>'+
+  return '<div class="panel health-watch-card" id="watch'+(metric==="heart"?"Heart":"Oxygen")+'Detail"><div class="section-heading"><h2>'+healthVitalName(metric)+'</h2><span class="small">'+lifeEscape(healthDiaryDay)+'</span></div><strong>'+lifeEscape(text)+'</strong><p class="small">'+lifeEscape(detail)+'</p>'+
    watchVitalPlotMarkup(rows,metric,healthDiaryDay)+
    (p?'<button type="button" class="primary full" data-vital="'+metric+'" onclick="reviewHealthVitals(this.dataset.vital)">Compare &amp; save '+p.records.length+' readings</button><p class="small">Compare the displayed time/value with Aolon first.</p>':'')+
    (day.count?'<details><summary class="small">View saved readings</summary><div style="max-height:240px;overflow:auto">'+day.items.map(r=>'<div class="watch-function-row"><span>'+lifeEscape(r.time)+'</span><strong>'+r.value+unit+'</strong></div>').join("")+'</div></details><button type="button" class="secondary full" data-vital="'+metric+'" onclick="removeHealthVitalsDay(this.dataset.vital)">Remove this day’s readings</button>':'')+'</div>';
@@ -880,12 +929,85 @@ function selectSavedWatchDay(date){
  if(storageGet(KEY_LOGIN)!=="true"||!lifeValidDate(date)||date>lifeDateToday())return;
  healthSelectDay(date);
 }
+/* A compact selected-day overview from the same strict saved projection.
+ * Rings represent reported hourly coverage, never fitness goals. Workout
+ * distance/energy are watch-reported session subtotals, not daily estimates. */
+function watchOverviewModel(view,date){
+ const valid=lifeValidDate(date)&&date<=view.today,all=view.records,fields=view.fields,model=watchDayModel(all,date,view.today);
+ const rows=Object.fromEntries(["steps","heart","oxygen","sleep","sports"].map((id,i)=>[id,{...model.rows[i],field:fields[{steps:"steps",heart:"vitals",oxygen:"vitals",sleep:"sleep",sports:"watchSports"}[id]]}]));
+ const steps=valid&&fields.steps.readable?all.steps.filter(r=>r.date===date):[];
+ const vitals=valid&&fields.vitals.readable?all.vitals.filter(r=>r.date===date):[];
+ const sleep=valid&&fields.sleep.readable?all.sleep.find(r=>r.date===date):null;
+ const sessions=valid&&fields.watchSports.readable?all.watchSports.filter(r=>r.start.slice(0,10)===date):[];
+ const coverage=[{id:"steps",name:"Step hours",field:fields.steps,count:steps.length},{id:"heart",name:"Heart hours",field:fields.vitals,count:new Set(vitals.filter(r=>r.metric==="heart").map(r=>r.time.slice(0,2))).size},{id:"oxygen",name:"Oxygen hours",field:fields.vitals,count:new Set(vitals.filter(r=>r.metric==="oxygen").map(r=>r.time.slice(0,2))).size}].map(r=>({...r,label:!valid?"—":!r.field.readable?"Unavailable":r.count?r.count+"/24":"Not recorded"}));
+ const total=(key,format)=>{
+  const reported=sessions.filter(r=>r[key]!==null);
+  const note=!valid?"Choose a saved day":!fields.watchSports.readable?"History unavailable":reported.length?reported.length+"/"+sessions.length+" sessions reported":"Not recorded";
+  return {value:reported.length?format(reported.reduce((n,r)=>n+r[key],0)):"—",note};
+ };
+ const plots=Object.fromEntries(["heart","oxygen"].map(id=>[id,watchVitalPlotModel(vitals,id,date,view.today)]));
+ const detail=id=>!valid?"Choose today or a saved date.":!rows[id].field.readable?watchDisplayNotice(rows[id].field):watchDisplayAppend(rows[id].detail,rows[id].field);
+ for(const id of Object.keys(rows)){rows[id].detail=detail(id);if(!valid||!rows[id].field.readable)rows[id].value="—"}
+ return {rows,coverage,plots,hours:watchStepHourModel(steps,date),sleep:sleep?watchSleepStageModel(sleep):null,distance:total("distanceMeters",n=>(n/1000).toFixed(2)+" km"),energy:total("kcal",n=>n.toLocaleString("en-MY")+" kcal")};
+}
+function watchOverviewStepChart(hours){
+ if(!hours.reported)return "";
+ const peak=Math.max(...hours.hours.filter(r=>r.steps!==null).map(r=>r.steps));
+ const bars=hours.hours.map(({hour,steps})=>{
+  const x=8+hour*11.5;
+  if(steps===null)return '<line class="watch-step-missing" x1="'+x+'" x2="'+(x+7)+'" y1="59" y2="59"/>';
+  if(steps===0)return '<circle class="watch-step-zero" cx="'+(x+3.5)+'" cy="59" r="2.4"/>';
+  const h=Math.max(1,53*steps/hours.max);
+  return '<rect class="watch-step-reported" x="'+x+'" y="'+(60-h).toFixed(2)+'" width="7" height="'+h.toFixed(2)+'" rx="1.8"/>';
+ }).join("");
+ return '<div class="watch-overview-step-chart"><div class="watch-step-chart-title"><strong>Hourly steps</strong><small>Peak '+peak.toLocaleString("en-MY")+' steps</small></div><svg viewBox="0 0 288 65" role="img" aria-label="'+hours.reported+' reported hours of 24; maximum reported hour '+peak+' steps; dashes are missing, dots are reported zero.">'+bars+'</svg><div class="watch-step-chart-times" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div><small>Actual hourly samples · dash: missing · dot: reported zero. Scale follows the peak hour.</small></div>';
+}
+function watchOverviewMarkup(m){
+ const val=v=>lifeEscape(v),rings=m.coverage.map((r,i)=>{
+  const radius=[47,36,25][i],shape=' cx="56" cy="56" r="'+radius+'" pathLength="24"';
+  return '<circle class="watch-ring-track"'+shape+'/>'+(r.count?'<circle class="watch-ring-fill ring-'+r.id+'"'+shape+' stroke-dasharray="'+r.count+' 24" transform="rotate(-90 56 56)"/>':'');
+ }).join("");
+ const legend=m.coverage.map(r=>'<span><i class="ring-'+r.id+'" aria-hidden="true"></i><span class="watch-ring-legend-copy">'+val(r.name)+'<b>'+val(r.label)+'</b></span></span>').join("");
+ const metric=(label,item)=>'<span class="watch-overview-workout-total"><small>'+label+'</small><b>'+val(item.value)+'</b><small>'+val(item.note)+'</small></span>';
+ const hero='<div class="watch-day-metric watch-activity-overview"><div class="watch-overview-activity-main"><div class="watch-overview-activity-copy"><span class="watch-overview-label">ACTIVITY / STEPS</span><strong>'+val(m.rows.steps.value)+'</strong><small>'+val(m.rows.steps.detail)+'</small>'+metric("Workout distance",m.distance)+metric("Workout energy",m.energy)+'</div><div class="watch-overview-rings"><svg viewBox="0 0 112 112" aria-hidden="true">'+rings+'</svg><small>Reported hours</small><div class="watch-ring-legend">'+legend+'</div></div></div>'+watchOverviewStepChart(m.hours)+'<small>Hourly coverage, not activity goals. Distance and energy are saved workout values only.</small><button class="secondary full" type="button" data-overview-detail="steps" onclick="openWatchOverviewDetail(this.dataset.overviewDetail)">Hourly steps ›</button></div>';
+ const points=id=>{
+  const p=m.plots[id];if(!p.points.length)return "";
+  return '<span class="watch-overview-mini watch-overview-mini-'+id+'"><svg viewBox="0 0 300 96" aria-hidden="true"><g class="watch-vital-grid"><line x1="8" x2="292" y1="48" y2="48"/></g><g class="watch-vital-points">'+p.points.map(x=>'<circle cx="'+x.x.toFixed(2)+'" cy="'+x.y.toFixed(2)+'" r="4.5"/>').join("")+'</g></svg><small>'+val(p.min+healthVitalUnit(id)+" – "+p.max+healthVitalUnit(id))+'</small></span>';
+ };
+ const sleep=m.sleep&&m.sleep.total>0?'<span class="watch-overview-sleep" aria-hidden="true">'+m.sleep.stages.filter(r=>r.minutes>0).map(r=>'<i class="stage-'+r.key+'" style="flex-grow:'+r.minutes+'"></i>').join("")+'</span>':"";
+ const card=(id,chart="")=>'<button class="watch-day-metric watch-overview-card" type="button" data-overview-detail="'+id+'" onclick="openWatchOverviewDetail(this.dataset.overviewDetail)"><span>'+val(m.rows[id].name)+' <b aria-hidden="true">›</b></span><strong>'+val(m.rows[id].value)+'</strong>'+chart+'<small>'+val(m.rows[id].detail)+'</small></button>';
+ const stress='<button class="watch-day-metric watch-overview-card watch-overview-stress" type="button" data-overview-detail="stress" onclick="openWatchOverviewDetail(this.dataset.overviewDetail)"><span>Stress <b aria-hidden="true">›</b></span><strong>—</strong><small>Not verified · development tests only</small></button>';
+ return hero+card("sleep",sleep)+card("heart",points("heart"))+card("oxygen",points("oxygen"))+stress+card("sports");
+}
+function syncWatchDevelopmentDisclosure(){
+ const disclosure=document.getElementById("watchDevelopmentDisclosure"),summary=document.getElementById("watchDevelopmentSummary");
+ if(!disclosure||!summary)return;
+ summary.setAttribute("aria-expanded",String(disclosure.open));
+ // Native details excludes collapsed content from keyboard traversal. If
+ // code closes it with a focused descendant, return focus to its summary.
+ if(!disclosure.open&&document.getElementById("watchDevelopmentBody")?.contains(document.activeElement))summary.focus();
+}
+function openWatchDevelopment(){
+ if(storageGet(KEY_LOGIN)!=="true"||healthTab!=="watch")return;
+ const disclosure=document.getElementById("watchDevelopmentDisclosure"),summary=document.getElementById("watchDevelopmentSummary");
+ if(!disclosure||!summary)return;
+ disclosure.open=true;syncWatchDevelopmentDisclosure();
+ summary.focus({preventScroll:true});summary.scrollIntoView({block:"start",behavior:"auto"});
+}
+function openWatchOverviewDetail(id){
+ if(storageGet(KEY_LOGIN)!=="true"||healthTab!=="watch")return;
+ if(id==="stress"||id==="development")return openWatchDevelopment();
+ const target=document.getElementById({steps:"watchHourlySteps",heart:"watchHeartDetail",oxygen:"watchOxygenDetail",sleep:"watchSleepHistory",sports:"watchSportsHistory",connection:"watchConnectionSettings"}[id]);
+ if(!target)return;
+ const details=target.closest("details");if(details)details.open=true;
+ target.setAttribute("tabindex","-1");target.focus({preventScroll:true});target.scrollIntoView({block:"start",behavior:"auto"});
+}
 function renderWatchDaySummary(){
  const host=document.getElementById("watchDayMetrics");if(!host)return;
  const view=watchDisplaySnapshot(),today=view.today,model=watchDayModel(view.records,healthDiaryDay,today),fields=[view.fields.steps,view.fields.vitals,view.fields.vitals,view.fields.sleep,view.fields.watchSports];
  const unavailable=fields.filter(r=>!r.readable).length;
  watchSetText(document.getElementById("watchDayDate"),plannerDateText(healthDiaryDay));
- host.innerHTML=model.rows.map((r,i)=>'<div class="watch-day-metric"><span>'+lifeEscape(r.name)+'</span><strong>'+lifeEscape(r.value)+'</strong><small>'+lifeEscape(fields[i].readable?watchDisplayAppend(r.detail,fields[i]):watchDisplayNotice(fields[i]))+'</small></div>').join("");
+ watchSetMarkup(host,watchOverviewMarkup(watchOverviewModel(view,healthDiaryDay)));
  watchSetText(document.getElementById("watchDayCoverage"),healthDiaryDay>today?"Watch history is only available for today or past dates. Choose a saved date.":unavailable?model.count+" verified data types for this day · "+unavailable+" unavailable. Review Watch storage.":model.count?model.count+" of 5 data types saved for this day.":"No saved watch readings for this day.");
  for(const [id,date] of [["watchDayOlder",model.older],["watchDayNewer",model.newer]]){
   const b=document.getElementById(id);b.dataset.day=date;b.disabled=!date;b.title=date?plannerDateText(date):"No verified saved day";
