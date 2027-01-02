@@ -1,0 +1,24 @@
+name: Publish verified APK
+on:
+  push:
+    branches: [apk-release-build231]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish exact signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = khaled5469/life-exp
+          cd release-assets
+          cat part-000 part-001 > LIFE-EXP.apk.gz
+          echo 'e1cc9d38e7f3dbdc2587b5e1b22c6e1069f4b92f202f597f82828bccdefb75e6  LIFE-EXP.apk.gz' | sha256sum -c -
+          gzip -dc LIFE-EXP.apk.gz > LIFE-EXP.apk
+          echo 'd52fdf78cac4af5fb783af15e773c95f4350aa2e919a3c809c7b5195c107f45d  LIFE-EXP.apk' | sha256sum -c -
+          gh release create build-231 LIFE-EXP.apk -R "$GH_REPO" --target a849f8204e0699cdc836bc239feafcfd5b646ba5 --title 'LIFE EXP alpha build 231' --notes 'Five tested Watch reliability improvements: truthful connection and sync status, read/queue/save evidence, stale comparison protection, conflict-safe backup merge preview, and local-only pending-record save. Ten-minute polling unchanged. 192 JS tests and 14 native host tests passed; physical watch comparison pending. Export a private backup before updating.' --latest
